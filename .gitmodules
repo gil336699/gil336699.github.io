@@ -1,0 +1,9 @@
+[submodule "vendor/voronoi-studio"]
+	path = vendor/voronoi-studio
+	url = https://github.com/gil336699/voronoi-studio.git
+[submodule "vendor/route-map-studio"]
+	path = vendor/route-map-studio
+	url = https://github.com/gil336699/route-map-studio.git
+[submodule "content"]
+	path = content
+	url = https://github.com/gil336699/portfolio-content.git

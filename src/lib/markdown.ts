@@ -1,0 +1,45 @@
+// Turns a post or page body into HTML. Images written as ![alt](./photo.jpg "caption") are resolved
+// next to the Markdown file, get their real width and height, and become a figure when they have a caption.
+import { Marked, type Tokens } from 'marked'
+import { readImage } from './images'
+
+export interface MarkdownContext {
+  /** Folder of the Markdown file on disk. */
+  dir: string
+  /** Public URL of that folder, such as /content/journal/2026-12-05-first-post. */
+  url: string
+  /** File name, for error messages. */
+  file: string
+}
+
+function escapeAttr(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+export function renderMarkdown(body: string, ctx: MarkdownContext): string {
+  const marked = new Marked({
+    gfm: true,
+    renderer: {
+      image({ href, title, text }: Tokens.Image): string {
+        if (!text.trim()) {
+          throw new Error(`${ctx.file}: the image ${href} needs a description, written as ![description](${href})`)
+        }
+        if (/^https?:\/\//.test(href)) {
+          return `<img src="${escapeAttr(href)}" alt="${escapeAttr(text)}" loading="lazy">`
+        }
+        const img = readImage(href, text, ctx)
+        const tag = `<img src="${img.src}" alt="${escapeAttr(img.alt)}" width="${String(img.width)}" height="${String(img.height)}" loading="lazy" decoding="async">`
+        return title
+          ? `<figure class="post-figure">${tag}<figcaption>${escapeAttr(title)}</figcaption></figure>`
+          : `<figure class="post-figure">${tag}</figure>`
+      },
+      // A paragraph that holds only an image becomes the figure itself, since a figure can't sit inside <p>.
+      paragraph(token: Tokens.Paragraph): string {
+        const inner = this.parser.parseInline(token.tokens)
+        const onlyImage = token.tokens.length === 1 && token.tokens[0]?.type === 'image'
+        return onlyImage ? `${inner}\n` : `<p>${inner}</p>\n`
+      },
+    },
+  })
+  return marked.parse(body, { async: false })
+}

@@ -1,0 +1,153 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { loadContent } from './content'
+import { parseFrontmatter } from './frontmatter'
+import { MAX_IMAGE_BYTES } from './images'
+import { glb } from './models.fixture'
+import { renderMarkdown } from './markdown'
+
+// A 1 x 1 PNG.
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+
+let root: string
+
+function file(path: string, text: string | Buffer) {
+  const full = join(root, path)
+  mkdirSync(join(full, '..'), { recursive: true })
+  writeFileSync(full, text)
+}
+
+function work(slug: string, head: string, body = 'Text.') {
+  file(`work/${slug}/pic.png`, PNG)
+  file(`work/${slug}/index.md`, `---\n${head}\n---\n${body}\n`)
+}
+
+beforeEach(() => {
+  root = mkdtempSync(join(tmpdir(), 'site-'))
+  file('site.yaml', 'name: Test\ntagline: T\nheroTitle: H\nheroText: Hello\nurl: https://example.org/\nlinks: []\n')
+  file('pages/about.md', '---\nsheet: A-800\ntitle: About\n---\nAbout me.\n')
+  file('pages/contact.md', '---\nsheet: A-900\ntitle: Contact\n---\nWrite.\n')
+})
+
+afterEach(() => rmSync(root, { recursive: true, force: true }))
+
+const head = (sheet: string, extra = '') =>
+  `sheet: ${sheet}\ntitle: A work\nfield: medical\nkind: Figure\nimage: ./pic.png\nalt: A picture\nsummary: One line${extra}`
+
+describe('loading content', () => {
+  it('reads works with image sizes and sorts them by sheet', () => {
+    work('b', head('M-102'))
+    work('a', head('M-101'))
+    const c = loadContent(root)
+    expect(c.works.map((w) => w.sheet)).toEqual(['M-101', 'M-102'])
+    expect(c.works[0]?.image).toEqual({ src: '/content/work/a/pic.png', alt: 'A picture', width: 1, height: 1 })
+    expect(c.site.url).toBe('https://example.org')
+  })
+
+  it('hides draft works from the live site but keeps their numbers reserved', () => {
+    work('a', head('M-101', '\ndraft: true'))
+    expect(loadContent(root).works).toHaveLength(0)
+    expect(loadContent(root, { includeDrafts: true }).works).toHaveLength(1)
+    work('b', head('M-101'))
+    expect(() => loadContent(root)).toThrow(/already used/)
+  })
+
+  it('names the file and field when something is missing', () => {
+    work('a', 'sheet: M-101\ntitle: A work\nfield: medical\nimage: ./pic.png\nalt: A picture\nsummary: One line')
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md: "kind" is missing or empty')
+  })
+
+  it('reads a 3D model beside the sheet, with its size in mm', () => {
+    work('a', head('M-101', '\nmodel: ./tray.glb'))
+    file('work/a/tray.glb', glb({ asset: { version: '2.0' }, scenes: [{ extras: { sizeMm: [10, 20, 30] } }] }))
+    expect(loadContent(root).works[0]?.model).toEqual({ src: '/content/work/a/tray.glb', bytes: expect.any(Number) as number, sizeMm: [10, 20, 30] })
+    work('b', head('M-102'))
+    expect(loadContent(root).works[1]?.model).toBeUndefined()
+  })
+
+  it('names the sheet when its model is missing', () => {
+    work('a', head('M-101', '\nmodel: ./tray.glb'))
+    expect(() => loadContent(root)).toThrow("content/work/a/index.md: can't find the model ./tray.glb")
+  })
+
+  it('rejects an unknown field', () => {
+    work('a', head('M-101').replace('field: medical', 'field: medicine'))
+    expect(() => loadContent(root)).toThrow(/"field" should be one of medical, design, fun/)
+  })
+
+  it('rejects an image with no description', () => {
+    work('a', head('M-101').replace('alt: A picture', 'alt: ""'))
+    expect(() => loadContent(root)).toThrow(/"alt" is missing or empty/)
+  })
+
+  it('rejects images that are too big', () => {
+    work('a', head('M-101'))
+    file('work/a/pic.png', Buffer.alloc(MAX_IMAGE_BYTES + 1))
+    expect(() => loadContent(root)).toThrow(/is 0\.9 MB, more than 0\.9 MB\. Run "npm run shrink"/)
+  })
+
+  it('refuses a photo with GPS location data', () => {
+    const exif = [0x45, 0x78, 0x69, 0x66, 0, 0, 0x4d, 0x4d, 0, 42, 0, 0, 0, 8, 0, 1, 0x88, 0x25, 0, 4, 0, 0, 0, 1, 0, 0, 0, 26, 0, 0, 0, 0]
+    const photo = Buffer.from([0xff, 0xd8, 0xff, 0xe1, 0, exif.length + 2, ...exif, 0xff, 0xda, 0, 2])
+    work('a', head('M-101').replace('./pic.png', './photo.jpg'))
+    file('work/a/photo.jpg', photo)
+    expect(() => loadContent(root)).toThrow(/has GPS location data/)
+  })
+
+  it('refuses an iPhone HEIC photo and points to the shrink script', () => {
+    work('a', head('M-101').replace('./pic.png', './IMG_0001.HEIC'))
+    file('work/a/IMG_0001.HEIC', Buffer.alloc(10))
+    expect(() => loadContent(root)).toThrow(/IMG_0001\.HEIC is an iPhone HEIC photo.*npm run shrink/)
+  })
+
+  it('refuses files that are not web images', () => {
+    work('a', head('M-101').replace('./pic.png', './scan.tiff'))
+    file('work/a/scan.tiff', Buffer.alloc(10))
+    expect(() => loadContent(root)).toThrow(/scan\.tiff isn't a web image/)
+  })
+
+  it('rejects folder names that would make odd web addresses', () => {
+    work('My Work', head('M-101'))
+    expect(() => loadContent(root)).toThrow(/lowercase letters, numbers and hyphens/)
+  })
+
+  it('numbers published posts only, so drafts never shift the numbers', () => {
+    const post = (slug: string, date: string, draft = false) =>
+      file(`journal/${slug}/index.md`, `---\ntitle: ${slug}\ndate: ${date}\ntopic: Notes\nsummary: S${draft ? '\ndraft: true' : ''}\n---\nBody.\n`)
+    post('first', '2026-01-01')
+    post('draft', '2026-01-02', true)
+    post('second', '2026-01-03')
+    expect(loadContent(root).posts.map((p) => p.rev)).toEqual(['R-02', 'R-01'])
+    expect(loadContent(root, { includeDrafts: true }).posts.map((p) => p.rev)).toEqual(['R-02', 'Draft', 'R-01'])
+  })
+
+  it('rejects a date that is not YYYY-MM-DD', () => {
+    file('journal/a/index.md', '---\ntitle: A\ndate: 5 Dec 2026\ntopic: Notes\nsummary: S\n---\n')
+    expect(() => loadContent(root)).toThrow(/written as YYYY-MM-DD/)
+  })
+})
+
+describe('headers and Markdown', () => {
+  it('needs a header between two --- lines', () => {
+    expect(() => parseFrontmatter('title: x', 'a.md')).toThrow(/must start with a header/)
+    expect(parseFrontmatter('---\ntitle: x\n---\nBody', 'a.md')).toEqual({ data: { title: 'x' }, body: 'Body' })
+  })
+
+  it('turns a captioned image into a figure with its size, outside any paragraph', () => {
+    file('journal/p/pic.png', PNG)
+    const html = renderMarkdown('![A dot](./pic.png "The caption")', { dir: join(root, 'journal/p'), url: '/content/journal/p', file: 'p.md' })
+    expect(html).toContain('<figure class="post-figure"><img src="/content/journal/p/pic.png" alt="A dot" width="1" height="1"')
+    expect(html).toContain('<figcaption>The caption</figcaption>')
+    expect(html).not.toContain('<p><figure')
+  })
+
+  it('refuses an image without a description', () => {
+    expect(() => renderMarkdown('![](./pic.png)', { dir: root, url: '/x', file: 'p.md' })).toThrow(/needs a description/)
+  })
+
+  it('refuses an image outside the post folder', () => {
+    expect(() => renderMarkdown('![A](../other/pic.png)', { dir: root, url: '/x', file: 'p.md' })).toThrow(/same folder/)
+  })
+})

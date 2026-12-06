@@ -1,0 +1,39 @@
+{
+  // The park generator and the two engines it borrows (git submodules in vendor/), checked as their own project
+  // with the engines' settings: Voronoi Studio's code is strict but doesn't use noUncheckedIndexedAccess, so it
+  // can't be checked with the site's stricter settings. The site uses this project through its declarations.
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.park.tsbuildinfo",
+    "outDir": "./node_modules/.tmp/park",
+    "emitDeclarationOnly": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "allowImportingTsExtensions": true,
+    "strict": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": ["node"]
+  },
+  "include": ["src/park", "src/lib/keyplan.ts"],
+  // only the engine files the park reaches (tsc lists any it misses)
+  "files": [
+    "vendor/voronoi-studio/src/voronoi/density.ts",
+    "vendor/voronoi-studio/src/voronoi/diagram.ts",
+    "vendor/voronoi-studio/src/voronoi/field.ts",
+    "vendor/voronoi-studio/src/voronoi/geometry.ts",
+    "vendor/voronoi-studio/src/voronoi/picture.ts",
+    "vendor/voronoi-studio/src/voronoi/random.ts",
+    "vendor/voronoi-studio/src/voronoi/region.ts",
+    "vendor/voronoi-studio/src/voronoi/relax.ts",
+    "vendor/voronoi-studio/src/voronoi/seeding.ts",
+    "vendor/voronoi-studio/src/voronoi/shape.ts",
+    "vendor/voronoi-studio/src/voronoi/stretch.ts",
+    "vendor/route-map-studio/src/map/geo.ts",
+    "vendor/route-map-studio/src/map/graph.ts",
+    "vendor/route-map-studio/src/map/icons.ts",
+    "vendor/route-map-studio/src/map/types.ts"
+  ]
+}

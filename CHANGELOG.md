@@ -1,0 +1,107 @@
+# Changelog
+
+## 0.6.0 2026-12-06
+
+A work can show its 3D model.
+
+- A 3D model under a work's picture, drawn like a set of drawings (3D viewer boards V-1 and V-2):
+  - **Lines or Clay.** Lines inks the folds and outlines on the paper, black on white or white on the blueprint. Clay shades the form in soft grey on the white mat. The pick follows you from sheet to sheet.
+  - Clay shades smooth, like Shade Smooth with Smooth by Angle in Blender: curves shade as one surface, and edges that fold more than 60°, such as a tray's bed edge, stay crisp. The shading is worked out on the full-detail print before it is simplified, so it follows the print's real curves without blotches.
+  - **Plan, Front, Side or Axonometric.** The flat views have red dimensions in millimetres and a block scale bar.
+  - The axonometric turns slowly like a turntable, once every 40 seconds. Dragging, a flat view or Pause stops it, and the Left and Right arrow keys turn it 15° at a time.
+- The model loads only as it comes into view, from its own file, so pages without a model are unchanged. With Save-Data on it waits for a "View in 3D" button. With reduced motion it stands still until you press Turn.
+- The sea slug tray has its model. The lily pad tray (still a draft) has one too, and a new draft, the mushroom penholder (F-406), shows a third.
+- `npm run model` turns a printable STL into a small model for the site: 14 to 48 MB STL files come out at 0.75 to 1.05 MB. The build refuses a model over 1.5 MB, or one without its size in millimetres, and says how to fix it.
+- The site script is 3.6 KB compressed, up from 1.9 KB, because it now loads the viewer.
+- The texts, pictures and models now live in a private repository, brought in as a submodule, so the public repository holds only the code. The build reads the content with a read-only deploy key. The live site looks the same.
+
+## 0.5.3 2026-12-05
+
+- The red walk to your garden now winds along the paths between the gardens and ends beside yours. It used to take the shortest way, which for Tools, the Journal and About meant running the whole bottom wall like a red underline and stopping at the wall below the garden. Over the 24 parks, the share of walking along the wall went from 56 % to 2.6 %, and walks ending on the wall from 72 of 144 to 1.
+- Park files are a little bigger with the longer walks (3.3 to 3.6 KB compressed), and the home page is 8.0 KB compressed.
+
+## 0.5.2 2026-12-05
+
+- The key plan's wall now stands wholly outside the park. Its line used to sit on the park's edge, half of it over the path along the wall, which made that path look narrower than the paths between lawns. Now every path looks the same width. The plan is 154 px wide instead of 152 px, to hold the whole wall.
+
+## 0.5.1 2026-12-05
+
+- The key plan's park is calmer: lawns, the lake and the fountain in flat tones. The trees, boat, island, ripples and the lake's deeper middle are gone, because at 152 px they read as noise. The lawns lost their outlines and the wall is thinner.
+- The key plan stays full size at every window width. Between about 1025 and 1700 px wide the footer used to squeeze it to 78 to 147 px, and its links fell below 24 px. The footer now keeps two rows of three cells up to 1184 px, and above that the Sheet cell is never narrower than the plan.
+- Fixed: in 0.5.0 some outlines were written wrong (0 .24 came out as 0.24), so browsers drew some lawns, the lake and some invisible link areas cut short, and logged errors.
+- A tab left open across a release now drops the park it saved and shows one from the new release. Before, it kept drawing the old park under the new styles.
+- Each page is about 1.5 KB smaller compressed than in 0.5.0 (home 9.1 to 7.6 KB), and a build takes about 4 seconds less.
+
+## 0.5.0 2026-12-05
+
+The key plan is a park.
+
+- The key plan in the footer is now a small park instead of a floor plan:
+  - a gate and a fountain for Home;
+  - a lettered garden for Medical, Design, Fun projects, Tools, the Journal and About;
+  - a lake in the middle with an island and a boat;
+  - trees, and paths of one width.
+- The garden you are in is hatched in red, with a red walk to it from the gate. It used to be a hatched room.
+- Every reload or visit shows a different park, and it stays the same while you browse. The gardens keep their places and letters, so it still works as a map. Without JavaScript every page shows the same park.
+- Every garden is a link with a tooltip, as the rooms were. Each link reaches past its lawn, over half the paths round it and a square about 25 px round its letter, so in the full-size footer every link holds a 24 px square (WCAG 2.2) and a tap anywhere on the plan goes somewhere.
+- The printed sheet shows the park you saw, in millimetres, without links.
+- The park is made at build time with two of Gil's apps, Voronoi Studio (the cells) and Route Map Studio (the walks), as git submodules. Clone with `--recurse-submodules`. A build takes about 8 seconds longer. Each page carries the park, so it is about 4.6 KB bigger compressed: the home page goes from 4.5 to 9.1 KB.
+
+## 0.4.3 2026-12-05
+
+- The Calibrate button and its bank-card dialog are gone from the footer. The zones and the scale bar on screen use the browser's millimetre, which the footer already calls nominal; printed sheets are true size as before. A calibration saved by an earlier version is ignored.
+- The page script is 1.3 KB compressed, down from 2.1 KB.
+
+## 0.4.2 2026-12-05
+
+- The logo in the header is red on white paper, the site's one accent colour, like the draft stamp. On the blueprint it stays white, like the lines on a real blueprint. It used to be black on white.
+
+## 0.4.1 2026-12-05
+
+- The header shows logo 3, Gil's redrawn GiL with arched openings and the C cut as a slot into the right-hand column. It is one colour, black on white and white on the blueprint. It replaces logo 1, whose C sat on a red panel. The tab icon is still logo 2.
+
+## 0.4.0 2026-12-05
+
+Gil's logo, a blueprint dark mode and one tidy set of type sizes.
+
+- The header carries Gil's logo, GiL with a red C, beside the name. It used to be the name alone.
+- The browser tab shows logo 2, the bold G in a square ring, redrawn on whole pixels so it stays sharp at 16 px. It replaces the old circle-and-line icon. Phones get a home-screen icon too.
+- Dark mode is now a blueprint: white lines on blue, with the red lightened so it stays readable. It used to be near-black grey. Pictures keep their white mats, so the art's colors don't change.
+- Every font size is now one of seven named sizes. Small text that was fixed in px (tooltips, the stamp, the section numbers) now grows with your browser's text size, and controls share one size instead of 14 px here and 15 px there.
+- The printed sheet's lettering uses the ISO 3098 drafting sizes, measured as capital height, so labels, zones, the title and the sheet number are 1.8, 2.5, 3.5 and 5 mm. Labels no longer run into their values, and long titles drop to 2.5 mm to stay on one line.
+- Fixed: a work with a two-line title printed onto a second, almost empty sheet. The plate now shrinks to fit.
+- Fixed: between about 1100 and 1500 px wide, the footer's key plan ran past the sheet's frame. It now shrinks to its cell.
+- Fixed: with large browser text, the title strips under the cards pushed the home page wider than a phone screen.
+
+## 0.3.0 2026-12-05
+
+Three annotations from real drawing sets: a scale bar, a key plan and a draft stamp.
+
+- A block scale bar under Zones in the footer shows one 50 mm zone in 10 mm blocks, or 20 mm on narrow screens. Calibrate makes it true size. Printed sheets carry a 100 mm reference bar, to check a print came out at actual size.
+- A key plan under Sheet in the footer draws the whole site as a small floor plan, with the room you are in hatched in red. Each room links to its section and has a tooltip. Printed sheets carry it beside the title block.
+- Drafts carry a red "In preparation" box stamp while writing. The live site never shows it.
+- The bar's blocks and the hatch print even with "Background graphics" off, and follow dark mode and forced colors.
+- The About legend explains the scale bar and the key plan.
+
+## 0.2.0 2026-12-05
+
+Zone marks in real millimetres, on all four edges, as on an ISO 5457 drawing sheet.
+
+- The zone marks are now 50 mm fields counted out from a centring mark in the middle of each edge, numbered along the top and bottom and lettered down both sides. Phones show the top and right edges only.
+- Calibrate, in the footer title block, makes the zones true 50 mm on your screen with a bank card, or a ruler on a narrow screen. It is saved for that screen and zoom level.
+- Printing gives a true-size A3 landscape sheet with a frame, zone band, centring marks and a title block on every page. A work prints as one drawing, the plate beside its notes; journal pictures sit in a row.
+- One small script (1.9 KB compressed) draws the screen zones and runs the dialog. Pages still read fully without it.
+- The About legend explains the zone marks and Calibrate.
+
+## 0.1.0 2026-12-05
+
+First version of the site, laid out as a drawing set.
+
+- Eight works on numbered sheets (M-100 medical, D-200 design, F-400 fun), each with a big plate, a title block and notes.
+- A Tools sheet with eight apps, their versions and links to their code.
+- A journal numbered as a revision log, with the first entry on how the site was designed.
+- About and Contact pages, and a page for addresses that don't exist.
+- Light and dark mode, tooltips on every header link, filter and contact link, and Esc to hide them.
+- Works at any width from 320 px phones to wide screens, with no JavaScript needed.
+- Posting is one folder with a text file and pictures. Drafts show only while writing.
+- The build refuses pictures that are too big, have no description, are HEIC or carry GPS location. `npm run shrink` fixes phone photos.

@@ -1,0 +1,56 @@
+// Renders every page to HTML. Used by the build (scripts/prerender.mjs) and by npm run dev.
+import { renderToStaticMarkup } from 'react-dom/server'
+import { loadContent, type LoadOptions } from './lib/content'
+import { parkPool } from './park/pool'
+import { buildRoutes } from './routes'
+
+export interface RenderedPage {
+  path: string
+  /** Full address on the live site, used for the sitemap and link previews. */
+  url: string
+  title: string
+  description: string
+  head: string
+  html: string
+}
+
+function esc(s: string): string {
+  return s.replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+}
+
+export function renderSite(contentRoot: string, options: LoadOptions = {}): RenderedPage[] {
+  const content = loadContent(contentRoot, options)
+  const base = content.site.url
+  return buildRoutes(content).map((r) => {
+    const url = `${base}${r.path === '/404.html' ? '/' : r.path}`
+    const head = [
+      `<link rel="canonical" href="${esc(url)}">`,
+      `<meta property="og:title" content="${esc(r.title)}">`,
+      `<meta property="og:description" content="${esc(r.description)}">`,
+      `<meta property="og:url" content="${esc(url)}">`,
+      `<meta property="og:type" content="website">`,
+      r.image ? `<meta property="og:image" content="${esc(base + r.image)}">` : '',
+      `<meta name="twitter:card" content="${r.image ? 'summary_large_image' : 'summary'}">`,
+    ].filter(Boolean).join('\n')
+    // React adds a preload hint for the lead image at the top of the markup; it belongs in <head>.
+    const markup = renderToStaticMarkup(r.element)
+    const preloads = markup.match(/<link rel="preload"[^>]*>/g) ?? []
+    const html = preloads.reduce((h, l) => h.replace(l, ''), markup)
+    return { path: r.path, url, title: r.title, description: r.description, head: [head, ...preloads].join('\n'), html }
+  })
+}
+
+/** Puts one rendered page into the HTML shell from index.html. */
+export function fillTemplate(template: string, page: RenderedPage): string {
+  return template
+    // Replacer functions, so a "$" in a post is never read as a replace pattern.
+    .replace('<!--title-->', () => esc(page.title))
+    .replace('<!--description-->', () => esc(page.description))
+    .replace('<!--head-->', () => page.head)
+    .replace('<!--app-->', () => page.html)
+}
+
+/** The parks the key plan swaps between, one file each: /park/0.svg, /park/1.svg ... */
+export function renderParks(): { path: string; body: string }[] {
+  return parkPool().map((p, i) => ({ path: `/park/${String(i)}.svg`, body: p.svg }))
+}

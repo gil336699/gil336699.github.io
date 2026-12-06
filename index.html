@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title><!--title--></title>
+    <meta name="description" content="<!--description-->">
+    <meta name="theme-color" content="#f4f4f4" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#133a6b" media="(prefers-color-scheme: dark)">
+    <link rel="icon" href="/favicon.ico" sizes="32x32">
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+    <link rel="stylesheet" href="/src/styles/site.css">
+    <!--head-->
+    <script>
+      // Esc hides tooltips (WCAG 1.4.13); moving the pointer or focus shows them again.
+      addEventListener('keydown', (e) => { if (e.key === 'Escape') document.documentElement.classList.add('tips-off') })
+      addEventListener('pointermove', () => document.documentElement.classList.remove('tips-off'))
+      addEventListener('focusin', () => document.documentElement.classList.remove('tips-off'))
+    </script>
+  </head>
+  <body>
+<!--app-->
+    <script type="module" src="/src/client/main.ts"></script>
+  </body>
+</html>

@@ -1,0 +1,640 @@
+/* Gil Chen, drawing set. One stylesheet; every color, size and line weight is a token here.
+   Proportion: module 8 px; type 16 to 18 px on a 1.2 to 1.333 scale (320 to 1440 px wide);
+   grid 12 columns with 24 px gutters, 8 columns under 64rem, 4 under 40rem.
+   Light mode is black ink on white paper with one redline; dark mode is a blueprint, white on blue. */
+
+:root {
+  color-scheme: light dark;
+  --page: #f4f4f4;
+  --paper: #ffffff;
+  --ink: #111111;
+  --ink-2: #5c5c5c;
+  --line: #111111;
+  --hair: #d6d6d6;
+  --red: #b3261e;
+  --logo: var(--red);        /* Gil's mark, in the one red; white on the blueprint, which draws in white */
+  --mat: #ffffff;
+  --mat-black: #111111;
+  /* ink on the white mat, which stays white in dark mode: the 3D viewer's clay look draws with these */
+  --mat-ink: #111111;
+  --mat-ink-2: #5c5c5c;
+  --mat-red: #b3261e;
+  /* the key plan's park: lawns and the lake, in flat tones (Park plan boards P-3 and K-1) */
+  --park-lawn: #d6d6d6;
+  --park-water: #aeaeae;
+
+  --sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Helvetica Neue", Arial, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+
+  /* Type: every font size on the screen is one of these, in rem so it follows the reader's own text size.
+     The steps are one fluid scale (proportion.py fluid, 320 to 1440 px wide): 16 px body on a 1.2 ratio on
+     a phone, 18 px on a 1.333 ratio on a wide screen. Step 3 is skipped, so page titles stand well clear of
+     section headings. Two sizes sit beside the scale on purpose: --step-ui for controls and title-block
+     text, a little under body text, and --step-note for marks drawn on the sheet (zone numbers, scale bar
+     numbers, key plan rooms), which keep one size like the annotations on a drawing. --step-note is in px
+     because the marks it labels are drawn in px; page zoom still scales both. Weights: 400 and 600.
+     The printed sheet sets its lettering in millimetres instead (see @media print). */
+  --step-note: 11px;                                           /* 11 px: marks drawn on the sheet */
+  --step--1: clamp(0.8125rem, 0.8rem + 0.05vw, 0.84rem);       /* 13 px: mono labels, numbers, captions */
+  --step-ui: clamp(0.875rem, 0.8571rem + 0.0893vw, 0.9375rem); /* 14 to 15 px: nav, filters, title blocks */
+  --step-0: clamp(1rem, 0.9643rem + 0.1786vw, 1.125rem);       /* 16 to 18 px: body text */
+  --step-1: clamp(1.2rem, 1.1144rem + 0.428vw, 1.5rem);        /* 19 to 24 px: leads, the name, h3 */
+  --step-2: clamp(1.44rem, 1.2803rem + 0.7986vw, 2rem);        /* 23 to 32 px: section headings */
+  --step-4: clamp(2.0736rem, 1.6512rem + 2.112vw, 3.552rem);   /* 33 to 57 px: page titles */
+
+  --space-2xs: 0.5rem;
+  --space-xs: 0.75rem;
+  --space-s: 1rem;
+  --space-m: 1.5rem;
+  --space-l: 2rem;
+  --space-xl: clamp(2rem, 1.6071rem + 1.9643vw, 3.375rem);
+  --space-2xl: clamp(3rem, 2.5714rem + 2.1429vw, 4.5rem);
+
+  --margin: clamp(1rem, 0.5rem + 2.5vw, 3rem);
+  --gutter: clamp(1rem, 0.86rem + 0.7vw, 1.5rem);
+  --frame: clamp(0.5rem, 0.36rem + 0.7vw, 1.5rem);
+  --rule: 1px;
+  --rule-heavy: 1.5px;
+  --target: 28px;
+  --ease: 140ms ease-out;
+  /* one millimetre, the unit the scale bars are drawn in: exact on paper, nominal on screen */
+  --mm: 1mm;
+}
+
+/* Dark mode is a blueprint: white lines on blue, as on a cyanotype print (Dark mode board 1, B, classic
+   blueprint). The red is lightened to keep 4.5:1 on the blue. The picture mats stay white and black, so the
+   art keeps its own colours, like prints pinned to a blueprint. src/styles/tokens.test.ts checks every pair. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #133a6b;
+    --paper: #1b4a86;
+    --ink: #ffffff;
+    --ink-2: #c6daf2;
+    --line: #e6effa;
+    --hair: #4a72a8;
+    --red: #ffa597;
+    --logo: var(--ink);
+    --park-lawn: #4a72a8;
+    --park-water: #133a6b;      /* the blueprint's page blue */
+  }
+}
+
+@media (pointer: coarse) {
+  :root { --target: 44px; }
+}
+
+@media (prefers-contrast: more) {
+  :root { --ink-2: var(--ink); --hair: var(--line); }
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+body {
+  background: var(--page);
+  color: var(--ink);
+  font: var(--step-0)/1.5 var(--sans);
+  padding: var(--frame);
+  overflow-x: clip;
+}
+b, strong { font-weight: 600; }
+a { color: inherit; text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
+img { display: block; max-width: 100%; height: auto; }
+:focus-visible { outline: 2px solid var(--red); outline-offset: 2px; }
+.mono { font-family: var(--mono); font-size: var(--step--1); letter-spacing: 0.02em; }
+.label { display: block; font: var(--step--1)/1.4 var(--mono); color: var(--ink-2); margin-bottom: 2px; }
+
+.skip {
+  position: absolute; left: var(--frame); top: var(--frame); z-index: 20;
+  background: var(--ink); color: var(--paper); padding: var(--space-2xs) var(--space-s);
+  transform: translateY(-200%);
+}
+.skip:focus { transform: none; }
+
+/* ---------- the sheet ---------- */
+/* The sheet, as in ISO 5457: a thin grid reference border, a band of zone marks on all four edges, then the
+   heavy frame round the drawing space. src/client/main.ts fills the bands with 50 mm fields counted from the
+   centring marks: numbers along the top and bottom, letters down the sides. */
+.sheet {
+  --zone: 22px;
+  position: relative; background: var(--paper); border: var(--rule) solid var(--line); padding: var(--zone);
+  min-height: calc(100vh - 2 * var(--frame)); display: flex; flex-direction: column;
+}
+.frame { border: var(--rule-heavy) solid var(--line); flex: 1; display: flex; flex-direction: column; }
+.wrap { padding: 0 var(--margin); flex: 1; }
+
+.zone-strip { position: absolute; font: var(--step-note)/1 var(--mono); color: var(--ink-2); pointer-events: none; }
+.zone-strip[data-edge="top"], .zone-strip[data-edge="bottom"] { left: 0; right: 0; height: var(--zone); }
+.zone-strip[data-edge="left"], .zone-strip[data-edge="right"] { top: 0; bottom: 0; width: var(--zone); }
+.zone-strip[data-edge="top"] { top: 0; }
+.zone-strip[data-edge="bottom"] { bottom: 0; }
+.zone-strip[data-edge="left"] { left: 0; }
+.zone-strip[data-edge="right"] { right: 0; }
+.zone-strip span { position: absolute; display: grid; place-items: center; }
+.zone-strip[data-edge="top"] span, .zone-strip[data-edge="bottom"] span { top: 0; height: 100%; border-left: var(--rule) solid var(--hair); }
+.zone-strip[data-edge="left"] span, .zone-strip[data-edge="right"] span { left: 0; width: 100%; border-top: var(--rule) solid var(--hair); }
+.zone-strip span:first-child { border: 0; }
+/* centring marks: a heavier line at the middle of each edge, running 10 px past the frame */
+.zone-strip .centre { position: absolute; background: var(--line); }
+.zone-strip[data-edge="top"] .centre, .zone-strip[data-edge="bottom"] .centre { width: var(--rule-heavy); height: calc(var(--zone) + 10px); }
+.zone-strip[data-edge="left"] .centre, .zone-strip[data-edge="right"] .centre { height: var(--rule-heavy); width: calc(var(--zone) + 10px); }
+.zone-strip[data-edge="top"] .centre { top: 0; }
+.zone-strip[data-edge="bottom"] .centre { bottom: 0; }
+.zone-strip[data-edge="left"] .centre { left: 0; }
+.zone-strip[data-edge="right"] .centre { right: 0; }
+
+/* ---------- header title block ---------- */
+.tb-head {
+  display: grid; grid-template-columns: 3fr 2fr 7fr; border-bottom: var(--rule) solid var(--line);
+  padding: 0 var(--margin);
+}
+.tb-head > * { padding: var(--space-s) 0; }
+.tb-head > * + * { border-left: var(--rule) solid var(--line); padding-left: var(--gutter); }
+.brand { text-decoration: none; display: flex; align-items: center; gap: var(--space-s); }
+/* logo 3 at 44 px: its walls come out about 2.2 px, close to the heavy rule */
+.logo { flex: none; width: 2.75rem; height: 2.75rem; fill: var(--logo); }
+.brand-text { min-width: 0; }
+.brand b { display: block; font-size: var(--step-1); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.brand .tagline { display: block; color: var(--ink-2); font-size: var(--step-ui); }
+.tb-sheet .mono { font-size: var(--step-ui); }
+.tb-head nav { display: flex; justify-content: flex-end; align-items: flex-end; gap: 0 clamp(1rem, 2.2vw, 2rem); flex-wrap: wrap; }
+.tb-head nav a {
+  display: inline-flex; align-items: flex-end; min-height: var(--target);
+  text-decoration: none; font-size: var(--step-ui); padding-bottom: 2px; border-bottom: var(--rule-heavy) solid transparent;
+}
+.tb-head nav a:hover { border-bottom-color: var(--ink); }
+.tb-head nav a[aria-current="page"] { color: var(--red); border-bottom-color: var(--red); }
+
+/* ---------- tooltips ---------- */
+.has-tip { position: relative; display: inline-flex; }
+.tip {
+  position: absolute; top: calc(100% + 6px); left: 0; z-index: 10;
+  width: max-content; max-width: min(30ch, 80vw);
+  background: var(--paper); color: var(--ink); border: var(--rule) solid var(--line);
+  font: var(--step--1)/1.35 var(--mono); padding: 6px 8px; text-align: left;
+  opacity: 0; visibility: hidden; pointer-events: none;
+  transition: opacity var(--ease), visibility 0s linear 140ms;
+}
+.tb-head nav .tip, .sec-end .tip, .filters .tip, .tb-zones .tip { left: auto; right: 0; }
+.has-tip:hover .tip, .has-tip:has(:focus-visible) .tip {
+  opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
+}
+.has-tip:has(:focus-visible) .tip { transition-delay: 0ms; }
+html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
+
+/* ---------- hero ---------- */
+.hero {
+  display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter);
+  padding: var(--space-2xl) 0; align-items: end;
+}
+.hero-copy { grid-column: 1 / 8; padding-bottom: var(--space-s); }
+.hero h1 { font-size: var(--step-4); line-height: 1.04; letter-spacing: -0.025em; font-weight: 600;
+  text-wrap: balance;
+}
+.hero-text { margin-top: var(--space-m); font-size: var(--step-1); color: var(--ink-2); max-width: 34em; text-wrap: pretty; }
+.hero-plate { grid-column: 8 / 13; }
+.hero-plate .plate { aspect-ratio: 1 / 1; }
+.plate-link { display: block; }
+
+/* ---------- plates, cards and their title blocks ---------- */
+.plate {
+  border: var(--rule) solid var(--line); background: var(--mat);
+  display: flex; align-items: center; justify-content: center;
+  aspect-ratio: 4 / 3; padding: var(--space-s); overflow: hidden;
+}
+.plate.mat-black { background: var(--mat-black); }
+.plate img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
+
+.card .tag { flex: 1; }
+.tag { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
+.tag > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
+.tag > * + * { border-left: var(--rule) solid var(--line); }
+.tag .no, .page-head .no, .rev .no { font: var(--step--1) var(--mono); color: var(--red); }
+.tag .end { font: var(--step--1) var(--mono); color: var(--ink-2); }
+.tag .title { text-decoration: none; overflow-wrap: anywhere; }
+
+.cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--gutter); padding-bottom: var(--space-2xl); }
+.cards.four { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+.card { position: relative; display: flex; flex-direction: column; }
+.stretch::after { content: ""; position: absolute; inset: 0; }
+.card:hover .title { text-decoration: underline; }
+.card:has(.stretch:focus-visible) { outline: 2px solid var(--red); outline-offset: 3px; }
+.card .stretch:focus-visible { outline: none; }
+.card-extra { padding-top: var(--space-xs); font-size: var(--step-ui); color: var(--ink-2); }
+.card-extra p { margin-bottom: var(--space-2xs); max-width: 44ch; }
+.card-extra .source { position: relative; z-index: 1; color: var(--ink); display: inline-flex; align-items: center; min-height: var(--target); }
+.card-extra .has-tip { position: relative; z-index: 2; }
+
+/* ---------- section marks ---------- */
+.sec { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-s); padding: var(--space-xl) 0 var(--space-m); border-top: var(--rule) solid var(--line); }
+.bubble {
+  flex: none; width: 40px; height: 40px; border: var(--rule-heavy) solid var(--line); border-radius: 50%;
+  display: grid; place-items: center; font: var(--step--1) var(--mono); position: relative;
+}
+.bubble::before { content: ""; position: absolute; left: -6px; right: -6px; top: 50%; height: var(--rule-heavy); background: var(--line); }
+.bubble i { font-style: normal; background: var(--paper); padding: 0 3px; position: relative; }
+.sec h2 { font-size: var(--step-2); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
+.sec-end { margin-left: auto; display: flex; align-items: center; }
+.more { font-size: var(--step-ui); display: inline-flex; align-items: center; min-height: var(--target); }
+
+.filters { display: flex; flex-wrap: wrap; }
+.filters a {
+  border: var(--rule) solid var(--line); padding: 0 var(--space-s); margin-left: -1px; font-size: var(--step-ui);
+  text-decoration: none; display: inline-flex; align-items: center; min-height: var(--target);
+}
+.filters .has-tip:first-child a { margin-left: 0; }
+.filters a:hover { background: var(--hair); }
+.filters a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+
+.legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-l); margin: calc(-1 * var(--space-2xs)) 0 var(--space-m); font-size: var(--step-ui); color: var(--ink-2); }
+.legend div { display: flex; gap: var(--space-2xs); align-items: baseline; }
+.legend dt { color: var(--red); }
+.legend a { display: inline-flex; align-items: center; min-height: var(--target); }
+
+/* ---------- page heads ---------- */
+.page-head { padding: var(--space-2xl) 0 var(--space-xl); max-width: 60rem; }
+.page-head .no { display: block; margin-bottom: var(--space-2xs); }
+.page-head h1 { font-size: var(--step-4); line-height: 1.05; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
+.page-head .lede { margin-top: var(--space-s); font-size: var(--step-1); color: var(--ink-2); max-width: 40em; text-wrap: pretty; }
+
+/* ---------- one sheet ---------- */
+.big-plate { margin-bottom: var(--space-xl); }
+.big-plate .plate { aspect-ratio: auto; padding: var(--space-l); }
+.big-plate img { max-height: 78vh; }
+
+/* The 3D model under the picture (3D viewer boards V-1, look A, and V-2, B): ink lines on the sheet's own paper, so
+   it is black on white and white on the blueprint, with the drawing views and the turntable's Pause in its title
+   block. The canvas, the dimensions and the scale bar are drawn by src/viewer/viewer.ts. */
+.model { margin-bottom: var(--space-xl); container-type: inline-size; }
+.model [hidden] { display: none !important; }
+.model-stage { position: relative; aspect-ratio: 8 / 5; border: var(--rule) solid var(--line); background: var(--paper); overflow: hidden; }
+.model-stage.is-clay { background: var(--mat); --ink: var(--mat-ink); --ink-2: var(--mat-ink-2); --red: var(--mat-red); }
+.model-canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; cursor: grab; }
+.model-canvas:active { cursor: grabbing; }
+.model-canvas:focus-visible { outline-offset: -3px; }
+.model-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+.model-marks text { font-family: var(--mono); font-size: var(--step-note); fill: var(--ink); }
+.model-marks .dim-text { font-size: var(--step--1); fill: var(--red); }
+.model-marks .dim-line { stroke: var(--red); stroke-width: var(--rule); }
+.model-marks .dim-tick { stroke: var(--red); stroke-width: var(--rule-heavy); }
+.model-marks .dim-ext { stroke: var(--red); stroke-width: 0.75px; }
+.model-marks .bar-solid { fill: var(--ink); stroke: var(--ink); stroke-width: var(--rule); }
+.model-marks .bar-open { fill: none; stroke: var(--ink); stroke-width: var(--rule); }
+.model-note {
+  position: absolute; inset: 0; margin: 0; padding: var(--space-s); display: grid; place-items: center;
+  font: var(--step--1) var(--mono); color: var(--ink-2); text-align: center;
+}
+.model-hint { position: absolute; right: var(--space-xs); top: var(--space-2xs); font: var(--step--1) var(--mono); color: var(--ink-2); pointer-events: none; }
+.model-tb { display: flex; flex-wrap: wrap; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
+.model-tb > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
+.model-tb > * + * { border-left: var(--rule) solid var(--line); }
+.model-k { font: var(--step--1) var(--mono); color: var(--red); }
+.model-size { font: var(--step--1) var(--mono); }
+.model-controls { margin-left: auto; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs); }
+.model .seg { display: inline-flex; flex-wrap: wrap; }
+.model button {
+  font-family: inherit; font-size: var(--step-ui); color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); border-radius: 0;
+  padding: 0 var(--space-xs); min-height: var(--target); cursor: pointer;
+}
+.model .seg button + button { margin-left: calc(-1 * var(--rule)); }
+.model button:hover { background: var(--hair); }
+.model .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* On a narrow sheet the view buttons take a row of their own, and the axonometric is called Axo. */
+@container (max-width: 44rem) {
+  .model-controls { flex-basis: 100%; margin-left: 0; border-top: var(--rule) solid var(--line); }
+  .model-tb > .model-controls { border-left: 0; }
+}
+@container (max-width: 26rem) {
+  .model-long { display: none; }
+}
+@container (max-width: 40rem) {
+  .model-stage { aspect-ratio: 4 / 3; }
+}
+.model-load { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: var(--step-ui); padding: 0 var(--space-s); }
+.sheet-body { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter); row-gap: var(--space-l); padding-bottom: var(--space-xl); }
+.sheet-body .tblock { grid-column: 1 / 5; align-self: start; }
+.sheet-body .prose { grid-column: 5 / 12; }
+
+.tblock { border: var(--rule) solid var(--line); font-size: var(--step-ui); }
+.tblock > div { display: grid; grid-template-columns: 5.5rem 1fr; }
+.tblock > div + div { border-top: var(--rule) solid var(--line); }
+.tblock dt, .tblock dd { padding: var(--space-2xs) var(--space-xs); }
+.tblock dt { font: var(--step--1)/1.9 var(--mono); color: var(--ink-2); border-right: var(--rule) solid var(--line); }
+.tblock.inline { display: inline-grid; grid-template-columns: repeat(3, auto); margin-bottom: var(--space-xl); }
+.tblock.inline > div { grid-template-columns: auto auto; border-top: 0; }
+.tblock.inline > div + div { border-left: var(--rule) solid var(--line); }
+@media (max-width: 40rem) {
+  .tblock.inline { display: grid; grid-template-columns: 1fr; }
+  .tblock.inline > div { grid-template-columns: 5.5rem 1fr; }
+  .tblock.inline > div + div { border-left: 0; border-top: var(--rule) solid var(--line); }
+}
+
+/* ---------- writing ---------- */
+.prose { max-width: 66ch; padding-bottom: var(--space-xl); }
+.prose > * + * { margin-top: var(--space-s); }
+.prose h2 { font-size: var(--step-2); line-height: 1.2; margin-top: var(--space-xl); font-weight: 600; }
+.prose h3 { font-size: var(--step-1); margin-top: var(--space-l); font-weight: 600; }
+.prose ul, .prose ol { padding-left: 1.25em; }
+.prose li + li { margin-top: var(--space-2xs); }
+.prose code { font: 0.9em var(--mono); }
+.prose blockquote { border-left: var(--rule-heavy) solid var(--red); padding-left: var(--space-s); color: var(--ink-2); }
+.post-figure { margin: var(--space-l) 0; }
+.post-figure img { border: var(--rule) solid var(--line); background: var(--mat); }
+.post-figure figcaption { font: var(--step--1)/1.5 var(--mono); color: var(--ink-2); margin-top: var(--space-2xs); }
+.post > .prose { margin-left: 0; }
+
+/* ---------- journal as a revision log ---------- */
+table.rev { width: 100%; border-collapse: collapse; margin-bottom: var(--space-2xl); font-size: var(--step-ui); }
+table.rev th { text-align: left; font: var(--step--1) var(--mono); color: var(--ink-2); font-weight: 400; padding: var(--space-2xs) var(--space-xs); border-top: var(--rule-heavy) solid var(--line); border-bottom: var(--rule) solid var(--line); }
+table.rev td { padding: var(--space-s) var(--space-xs); border-bottom: var(--rule) solid var(--hair); vertical-align: baseline; }
+table.rev td.no { width: 5.5rem; }
+table.rev td.d { font: var(--step--1) var(--mono); color: var(--ink-2); width: 9.5rem; white-space: nowrap; }
+table.rev td.k, table.rev th.k { color: var(--ink-2); width: 9rem; }
+table.rev td a { text-decoration: none; font-size: var(--step-0); display: inline-flex; align-items: center; min-height: var(--target); }
+table.rev td a:hover { text-decoration: underline; }
+table.rev.contact th { border: 0; border-bottom: var(--rule) solid var(--hair); width: 9rem; font-size: var(--step--1); padding: var(--space-s) var(--space-xs); }
+table.rev.contact td a { text-decoration: underline; overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: var(--target); }
+table.rev.contact td { min-width: 0; }
+.empty { color: var(--ink-2); padding-bottom: var(--space-2xl); }
+
+.pager { display: flex; justify-content: space-between; gap: var(--gutter); border-top: var(--rule) solid var(--line); padding: var(--space-m) 0 var(--space-xl); }
+.pager a { text-decoration: none; max-width: 45%; }
+.pager a:hover { text-decoration: underline; }
+.pager .next { text-align: right; margin-left: auto; }
+
+/* ---------- footer title block ---------- */
+.tb-foot { display: grid; grid-template-columns: 3fr 2fr 3fr 2fr 3fr 2fr; border-top: var(--rule-heavy) solid var(--line); }
+.tb-foot > div { padding: var(--space-xs) var(--gutter); font-size: var(--step-ui); min-width: 0; }
+.tb-foot > div:first-child { padding-left: var(--margin); }
+.tb-foot > div + div { border-left: var(--rule) solid var(--line); }
+.tb-foot .big { font-size: var(--step-1); font-weight: 600; }
+.tb-foot .links { display: flex; flex-wrap: wrap; gap: 0 var(--space-s); }
+.tb-foot a { overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: var(--target); }
+.tb-zones .mono { display: block; }
+.tb-zones .has-tip { margin-top: 4px; }
+
+/* ---------- scale bar: black and white blocks measured in --mm ---------- */
+.scale-bar { display: block; position: relative; width: calc(var(--len) * var(--mm)); height: 22px; margin: 6px 0 2px; }
+.sb-bar {
+  display: block; height: 6px; box-sizing: border-box; border: var(--rule) solid var(--ink);
+  background: repeating-linear-gradient(90deg, var(--ink) 0 calc(var(--seg) * var(--mm)), transparent 0 calc(2 * var(--seg) * var(--mm)));
+  background-origin: border-box; -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.sb-n { position: absolute; top: 9px; transform: translateX(-50%); font: var(--step-note)/1 var(--mono); color: var(--ink); white-space: nowrap; }
+/* the script fits the footer bar to its cell; without it the bar could be too long for a phone */
+html:not(.js) .tb-zones .scale-bar { display: none; }
+
+/* ---------- key plan: the site as a park, this sheet's garden hatched and a red walk to it from the gate ---------- */
+/* The park is one SVG made at build time (src/park/). Every colour and line weight is set here, so the one file
+   draws in light mode, on the blueprint, on paper and in high contrast. Line weights are in plan units, as
+   multiples of --pk-px, one screen pixel at the full 3.4 px a unit (0.18 mm on paper); a narrower footer scales
+   the lines with the drawing. */
+.kp-nav { margin-top: var(--space-2xs); }
+/* the footer cell is a share of the sheet's width, so the plan shrinks to fit it, never past 3.4 px a unit */
+.tb-num { container-type: inline-size; }
+/* ...but the cell is never narrower than the full-size plan (3.4 px a unit, as below, plus its padding and rule),
+   so every garden's link keeps its 24 px square; the other cells share what is left */
+.tb-foot > .tb-num { min-width: calc(var(--pw) * 3.4px + 2 * var(--gutter) + var(--rule)); }
+.tb-num .keyplan { --u: min(3.4px, calc(100cqi / var(--pw))); }
+.keyplan {
+  --u: 3.4px; --pk-px: 0.294px; --pk-hatch: url(#kpf-hatch);
+  position: relative; display: block;
+  width: calc(var(--pw) * var(--u)); height: calc(var(--ph) * var(--u));
+}
+.kp-art, .kp-art svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.pk * { pointer-events: none; }
+.pk a, .pk a * { pointer-events: auto; }
+.pk a:focus { outline: none; }
+/* each link's invisible area: the garden's whole share of the park, paths and water included */
+.pk-hit { fill: transparent; stroke: none; }
+/* lawns are flat fills with no outline (at 152 px an outline only adds noise); pointing or focusing draws one */
+.pk-lawn { fill: var(--park-lawn); stroke: none; stroke-width: calc(0.8 * var(--pk-px)); }
+.pk a:hover .pk-lawn { stroke: var(--ink); stroke-width: calc(1.5 * var(--pk-px)); }
+.pk a:focus-visible .pk-lawn { stroke: var(--red); stroke-width: calc(2.5 * var(--pk-px)); }
+[data-on] > .pk-lawn { fill: var(--pk-hatch); stroke: var(--red); stroke-width: calc(1.2 * var(--pk-px)); }
+.pk-hatch path { stroke: var(--red); stroke-width: var(--pk-px); }
+.pk-plaza { fill: var(--paper); stroke: var(--ink); stroke-width: var(--pk-px); }
+.pk-ring { fill: none; stroke: var(--ink); stroke-width: var(--pk-px); }
+.pk-spout { fill: var(--ink); }
+[data-on] > .pk-plaza { fill: var(--pk-hatch); stroke: var(--red); }
+[data-on] > .pk-ring { stroke: var(--red); }
+[data-on] > .pk-spout { fill: var(--red); }
+.pk-water { fill: var(--park-water); }
+.pk-walk { display: none; }
+.pk-walk[data-on] { display: inline; }
+.pk-walk path {
+  fill: none; stroke: var(--red); stroke-width: calc(1.6 * var(--pk-px));
+  stroke-dasharray: calc(3 * var(--pk-px)) calc(2 * var(--pk-px)); stroke-linecap: round; stroke-linejoin: round;
+}
+.pk-walk circle { fill: var(--red); stroke: var(--paper); stroke-width: calc(1.2 * var(--pk-px)); }
+/* the wall's width is in the SVG (WALL in src/park/svg.ts): it sits wholly outside the park, and its place depends on it */
+.pk-wall { fill: none; stroke: var(--line); }
+.pk-post { stroke: var(--line); stroke-width: calc(1.5 * var(--pk-px)); }
+/* the letters stand at the same places in every park, knocked out of the lawn they stand on */
+.kp-letter {
+  position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); translate: -50% -50%;
+  display: grid; place-items: center; width: 11px; height: 12px; border-radius: 1.5px;
+  background: var(--paper); font: var(--step-note)/1 var(--mono); color: var(--ink); pointer-events: none;
+  -webkit-print-color-adjust: exact; print-color-adjust: exact;
+}
+.kp-letter.is-here { color: var(--red); font-weight: 600; }
+/* the tooltips hang above the whole plan, lined up with its right edge, so none runs off the page; each shows
+   while its garden is pointed at or focused */
+.keyplan .tip { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; }
+.kp-nav:has(a[data-g="home"]:hover) .tip[data-g="home"],
+.kp-nav:has(a[data-g="M"]:hover) .tip[data-g="M"],
+.kp-nav:has(a[data-g="D"]:hover) .tip[data-g="D"],
+.kp-nav:has(a[data-g="F"]:hover) .tip[data-g="F"],
+.kp-nav:has(a[data-g="T"]:hover) .tip[data-g="T"],
+.kp-nav:has(a[data-g="R"]:hover) .tip[data-g="R"],
+.kp-nav:has(a[data-g="office"]:hover) .tip[data-g="office"] {
+  opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
+}
+/* keyboard focus shows its tip at once, as the other tooltips do */
+.kp-nav:has(a[data-g="home"]:focus-visible) .tip[data-g="home"],
+.kp-nav:has(a[data-g="M"]:focus-visible) .tip[data-g="M"],
+.kp-nav:has(a[data-g="D"]:focus-visible) .tip[data-g="D"],
+.kp-nav:has(a[data-g="F"]:focus-visible) .tip[data-g="F"],
+.kp-nav:has(a[data-g="T"]:focus-visible) .tip[data-g="T"],
+.kp-nav:has(a[data-g="R"]:focus-visible) .tip[data-g="R"],
+.kp-nav:has(a[data-g="office"]:focus-visible) .tip[data-g="office"] {
+  opacity: 1; visibility: visible; transition: opacity var(--ease), visibility 0s;
+}
+.vh { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* ---------- draft stamp, only on drafts and only while writing ---------- */
+.stamp {
+  float: right; margin: 0 0 var(--space-s) var(--space-m); padding: 8px 14px; width: max-content; max-width: 100%;
+  border: 4px double var(--red); background: var(--paper); color: var(--red);
+}
+.stamp b { display: block; font: 600 var(--step-1)/1.2 var(--sans); }
+/* one line where it fits; on a narrow phone, two even lines rather than one word left over */
+.stamp span { display: block; font: var(--step--1)/1.4 var(--mono); margin-top: 2px; text-wrap: balance; }
+
+/* ---------- narrower windows ---------- */
+/* the footer goes to two rows of three below the width where six cells fit with the key plan at full size */
+@media (max-width: 74rem) {
+  .tb-foot { grid-template-columns: 1fr 1fr 1fr; }
+  .tb-foot > div:nth-child(4) { border-left: 0; padding-left: var(--margin); }
+  .tb-foot > div:nth-child(n + 4) { border-top: var(--rule) solid var(--line); }
+}
+
+@media (max-width: 64rem) {
+  .tb-head { grid-template-columns: auto 1fr; }
+  .tb-sheet { display: none; }
+  .hero { grid-template-columns: 1fr; }
+  .hero-copy, .hero-plate { grid-column: 1; }
+  .hero-plate { margin-top: var(--space-xl); max-width: 36rem; }
+  .sheet-body .tblock { grid-column: 1 / -1; max-width: 36rem; }
+  .sheet-body .prose { grid-column: 1 / -1; }
+}
+
+@media (max-width: 40rem) {
+  /* phones follow ISO 5457's rule for small A4 sheets: zone marks on the top and right edges only */
+  .sheet { --zone: 20px; padding: var(--zone) var(--zone) 0 0; border-left: 0; border-bottom: 0; }
+  .zone-strip[data-edge="left"], .zone-strip[data-edge="bottom"] { display: none; }
+  .tb-head { grid-template-columns: 1fr; }
+  .tb-head > * + * { border-left: 0; padding-left: 0; border-top: var(--rule) solid var(--line); }
+  .tb-head nav { justify-content: space-between; padding-top: 0; padding-bottom: 0; }
+  .tb-head nav a { align-items: center; }
+  .sec-end { margin-left: 0; width: 100%; }
+  table.rev thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  table.rev tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: var(--space-s); border-bottom: var(--rule) solid var(--hair); padding: var(--space-xs) 0; }
+  table.rev td { border: 0; padding: 2px 0; width: auto !important; }
+  table.rev td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
+  table.rev.contact tr { grid-template-columns: 1fr; }
+  table.rev.contact th { border: 0; padding: 0; }
+  .tb-foot { grid-template-columns: 1fr 1fr; }
+  .tb-foot > div:first-child { grid-column: 1 / -1; }
+  .tb-foot > div:nth-child(n) { border-left: 0; border-top: var(--rule) solid var(--line); padding-left: var(--margin); }
+  .tb-foot > div:first-child { border-top: 0; }
+  .tb-foot > div:nth-child(odd):not(:first-child) { border-left: var(--rule) solid var(--line); padding-left: var(--gutter); }
+  .tb-foot > div:last-child:nth-child(even) { grid-column: 1 / -1; }
+  .keyplan .tip { right: auto; left: 0; }
+  .stamp { float: none; margin: 0 0 var(--space-s); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; }
+}
+
+@media (forced-colors: active) {
+  .plate, .tag, .tblock, .sheet, .model-stage, .model-tb, .model-tb > *, .model button { border-color: CanvasText; }
+  .model .seg button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .filters a[aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+  .sb-bar {
+    forced-color-adjust: none; border-color: CanvasText;
+    background-image: repeating-linear-gradient(90deg, CanvasText 0 calc(var(--seg) * var(--mm)), Canvas 0 calc(2 * var(--seg) * var(--mm)));
+  }
+  .pk, .kp-letter { forced-color-adjust: none; }
+  .pk-lawn, .pk-plaza { fill: Canvas; stroke: CanvasText; }
+  .pk-ring, .pk-wall, .pk-post { stroke: CanvasText; }
+  .pk-spout { fill: CanvasText; }
+  .pk-water { fill: GrayText; }
+  .pk-hatch path, .pk-walk path, [data-on] > .pk-lawn, [data-on] > .pk-plaza, [data-on] > .pk-ring, .pk a:focus-visible .pk-lawn { stroke: Highlight; }
+  [data-on] > .pk-spout, .pk-walk circle { fill: Highlight; }
+  .pk-walk circle { stroke: Canvas; }
+  .kp-letter { background: Canvas; color: CanvasText; }
+  .kp-letter.is-here { color: Highlight; }
+  .stamp { border-color: CanvasText; }
+  .logo { fill: currentColor; }
+}
+
+/* ---------- print: every page on a true-size ISO 5457 A3 sheet ----------
+   The frame, zone marks and title block are drawn in millimetres by IsoSheet (src/components/zones.tsx) and
+   repeat on each printed page. The content keeps PRINT_INSET (src/lib/zones.ts) from the edges of every page. */
+.iso { display: none; }
+@media print {
+  @page { size: A3 landscape; margin: 0; }
+  :root {
+    --page: #ffffff; --paper: #ffffff; --ink: #111111; --ink-2: #5c5c5c; --line: #111111; --hair: #d6d6d6; --red: #b3261e;
+    --park-lawn: #d6d6d6; --park-water: #aeaeae;
+  }
+  body { padding: 0; background: #ffffff; }
+  .skip, .zone-strip, .tb-head, .tb-foot, .filters, .pager, .tip, .sec-end, .model { display: none !important; }
+  .sheet {
+    padding: 15mm 15mm 39mm 25mm; border: 0; min-height: 0; display: block; background: none;
+    box-decoration-break: clone; -webkit-box-decoration-break: clone;
+  }
+  .frame { border: 0; display: block; }
+  .wrap { padding: 0; }
+  .card, figure, .plate, .tag, tr, .tblock, .legend { break-inside: avoid; }
+  .sec, .page-head { break-after: avoid; }
+  a { text-decoration: none; }
+
+  /* Chromium tests width media queries at about Letter width (816 px) while printing, even on an A3 sheet,
+     so the print layout is set here outright and never depends on the screen breakpoints above. */
+  .page-head { padding: 0 0 6mm; }
+  .sec { padding: 6mm 0 4mm; }
+  .hero { grid-template-columns: repeat(12, 1fr); padding: 0 0 8mm; }
+  .hero-copy { grid-column: 1 / 8; }
+  .hero-plate { grid-column: 8 / 13; margin-top: 0; max-width: none; }
+  .hero-plate .plate { aspect-ratio: auto; height: 110mm; }
+  .cards, .cards.four { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-bottom: 6mm; }
+  /* pictures in a post sit side by side, a row of up to three, short enough to share a sheet with text */
+  .post .prose { max-width: none; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); column-gap: 8mm; }
+  .post .prose > * { grid-column: 1 / -1; max-width: 66ch; }
+  .post .prose > .post-figure { grid-column: auto; max-width: none; }
+  .post .tblock.inline { margin-bottom: 6mm; }
+  .prose h2 { margin-top: 8mm; }
+  .post-figure { margin: 4mm 0; }
+  .post-figure img { max-height: 100mm; width: auto; }
+  /* a work prints as one drawing: the plate on the left, the title block and notes on the right */
+  /* The sheet fills the drawing space (243 mm, less 3 mm so rounding never starts a blank page) and the plate
+     takes what the head leaves, at most 180 mm, so a two-line title doesn't push the plate onto a second sheet. */
+  .sheet-view {
+    display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr; column-gap: 10mm;
+    align-items: start; min-height: 240mm;
+  }
+  .sheet-view > .page-head { grid-column: 1 / -1; }
+  .sheet-view > .big-plate { grid-column: 1; margin: 0; align-self: stretch; }
+  .sheet-view > .big-plate .plate { aspect-ratio: auto; height: 100%; max-height: 180mm; }
+  .sheet-view > .sheet-body { grid-column: 2; display: block; }
+  .sheet-view > .sheet-body .tblock { max-width: none; margin-bottom: 6mm; }
+
+  .iso { display: block; position: fixed; top: 0; left: 0; width: 420mm; height: 297mm; color: #111111; --mm: 1mm; }
+  /* Lettering on the sheet uses ISO 3098-0's nominal sizes, where h is the height of the capitals: 1.8 mm for
+     labels and small marks, 2.5 mm for the zones and the title block, 3.5 mm for the title and 5 mm for the
+     sheet number. font-size-adjust makes the capitals exactly h tall in whichever font the browser prints with;
+     without it the size falls back to h / 0.7, close for San Francisco (0.705) and Menlo (0.729). */
+  .iso {
+    --cap: 1;
+    --h-1-8: calc(1.8mm / var(--cap)); --h-2-5: calc(2.5mm / var(--cap));
+    --h-3-5: calc(3.5mm / var(--cap)); --h-5: calc(5mm / var(--cap));
+    /* Line heights in mm too: a unitless one would multiply the size before font-size-adjust and clip the
+       letters. About 1.7 h, which is 1.2 times the font size in these fonts; the sheet number sits tighter. */
+    --lh-1-8: 3mm; --lh-2-5: 4.2mm; --lh-3-5: 6mm; --lh-5: 6.6mm;
+  }
+  /* important because every font shorthand, the screen rules' included, resets font-size-adjust to none */
+  .iso, .iso * { font-size-adjust: cap-height 1 !important; }
+  @supports not (font-size-adjust: cap-height 1) { .iso { --cap: 0.7; } }
+  .iso-scale, .iso-keyplan { position: absolute; }
+  .iso-scale .label, .iso-keyplan .label { display: block; font: var(--h-1-8)/var(--lh-1-8) var(--mono); color: #5c5c5c; margin: 0 0 1mm; }
+  .iso .scale-bar { height: 6mm; margin: 0; }
+  .iso .sb-bar { height: 1.6mm; border-width: 0.25mm; }
+  .iso .sb-n { top: 2.2mm; font-size: var(--h-1-8); line-height: var(--lh-1-8); }
+  /* no fill, so the 0.7 mm frame line it stands on keeps its full weight */
+  .iso-keyplan { box-sizing: border-box; padding: 1mm 2mm; border: 0.35mm solid #111111; background: none; }
+  /* the printed park at 0.9 mm a unit, about 40 mm wide, with line weights in mm */
+  .iso .keyplan { --u: 0.9mm; --pk-px: 0.2px; --pk-hatch: url(#kpp-hatch); }
+  .iso .kp-letter { width: 2.9mm; height: 3.1mm; border-radius: 0.4mm; font-size: var(--h-1-8); }
+  .iso-band { position: absolute; border: 0.35mm solid #111111; }
+  .iso-frame { position: absolute; border: 0.7mm solid #111111; }
+  .iso-field { position: absolute; display: grid; place-items: center; font: var(--h-2-5)/var(--lh-2-5) var(--sans); }
+  .iso-field.across { border-left: 0.35mm solid #111111; }
+  .iso-field.down { border-top: 0.35mm solid #111111; }
+  .iso-centre { position: absolute; background: #111111; }
+  .iso-title {
+    position: absolute; display: grid; grid-template-columns: 2fr 1fr 1fr 2fr; grid-template-rows: 1fr 1fr;
+    border: 0.7mm solid #111111; background: #ffffff; font: var(--h-2-5)/var(--lh-2-5) var(--sans);
+  }
+  .iso-title > div { padding: 0.9mm 2mm; border-left: 0.35mm solid #111111; border-top: 0.35mm solid #111111; overflow: hidden; }
+  .iso-title > .t-title, .iso-title > div:nth-child(3) { border-left: 0; }
+  .iso-title > .t-title, .iso-title > .t-sheet { border-top: 0; }
+  .iso-title .label { display: block; font: var(--h-1-8)/var(--lh-1-8) var(--mono); color: #5c5c5c; margin: 0; }
+  .iso-title .t-v { display: block; }
+  .t-title { grid-column: 1 / 4; font-size: var(--h-3-5); font-weight: 600; line-height: var(--lh-3-5); }
+  .t-title.long { font-size: var(--h-2-5); line-height: var(--lh-2-5); }
+  .t-title .t-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .t-sheet { font: 600 var(--h-5)/var(--lh-5) var(--mono); }
+  .t-url { font-size: var(--h-1-8); line-height: var(--lh-1-8); overflow-wrap: anywhere; }
+}

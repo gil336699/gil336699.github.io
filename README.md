@@ -1,0 +1,277 @@
+# Gil Chen, portfolio
+
+Medical illustration, design, the tools I build and the things I print, laid out like an architect's drawing set. Each work is a numbered sheet, the header and footer are title blocks, and the journal is the revision log. Everything on the site is a plain text file in `content/`, so posting means adding a folder and running one command.
+
+This repository holds the code, under the MIT License. `content/`, with the texts, pictures and 3D models, is a private repository, [gil336699/portfolio-content](https://github.com/gil336699/portfolio-content), brought in as a git submodule: the pictures and models are on the site, but not here.
+
+**Live site:** https://gil336699.github.io
+
+## Run
+
+You need [Node.js](https://nodejs.org) 22.18 or newer. The key plan's park is made with two of Gil's apps, which come in as git submodules with the content, so clone with them:
+
+```bash
+git clone --recurse-submodules https://github.com/gil336699/gil336699.github.io.git
+npm install
+npm run dev
+```
+
+In a copy cloned without them, run `git submodule update --init` once. The content is private, so only Gil's GitHub account can fetch it; without it there is nothing to build. Then open http://localhost:5210. The dev server shows drafts and reloads when you save a file. The first page takes a few seconds longer while it makes the parks.
+
+## Publish
+
+Every push to `main` builds the site and puts it live through GitHub Pages (`.github/workflows/pages.yml`). It takes about a minute. Only the built site is published; the content's files never go into this repository.
+
+A change in `content/` goes live in two pushes, because this repository pins the content's commit: first the content, then the new pin.
+
+```bash
+cd content
+git add work/<folder>        # name what you add: some drafts stay uncommitted on purpose
+git commit -m "Add the <name> sheet"
+git push
+cd ..
+git add content
+git commit -m "Post the <name> sheet"
+git push
+```
+
+The build fetches the content with a read-only deploy key on portfolio-content, whose private half is the `CONTENT_DEPLOY_KEY` secret of this repository. It can read that one repository and nothing else, and it doesn't expire. To replace it:
+
+```bash
+ssh-keygen -t ed25519 -N "" -C "pages build" -f deploy-key
+gh repo deploy-key add deploy-key.pub --repo gil336699/portfolio-content --title "Pages build (read only)"
+gh secret set CONTENT_DEPLOY_KEY --repo gil336699/gil336699.github.io < deploy-key
+rm deploy-key deploy-key.pub
+```
+
+To check the finished site on your computer first:
+
+```bash
+npm run build
+npm run preview
+```
+
+## Layout
+
+| Sheet | Page | Address |
+|---|---|---|
+| A-000 | Home: the lead plate, selected work, four tools, the last three journal entries | `/` |
+| A-100 | Work index, with filters for each series | `/work/`, `/work/medical/`, `/work/design/`, `/work/fun/` |
+| M-, D-, F- | One work: big plate, title block, notes, previous and next sheet | `/work/<folder>/` |
+| T-300 | Tools: every app with its version and a link to its code | `/tools/` |
+| R | Journal: every entry, newest first | `/journal/`, `/journal/<folder>/` |
+| A-800 | About | `/about/` |
+| A-900 | Contact | `/contact/` |
+| X-404 | Page not found | any other address |
+
+Sheet series: **M-100** medical, **D-200** design, **T-300** tools, **F-400** fun projects. Journal entries are numbered R-01, R-02 and so on, oldest first.
+
+## Help on the site
+
+Every link in the header, every filter and every contact link shows a short tooltip on hover and on keyboard focus. Press Esc to hide tooltips. The About page has a "How to read this site" legend for the sheet numbers and the zone marks.
+
+## Zone marks and printing
+
+The zone marks round each sheet follow ISO 5457: 50 mm fields counted out from a centring mark in the middle of each edge, with what is left over added to the corner fields. Numbers run left to right along the top and bottom, and capital letters (without I and O) run top to bottom down both sides. Phones show only the top and right edges, as ISO does for A4.
+
+- **On screen** the zones use the browser's millimetre (96 px to the inch), which is only roughly right: about 1.00 real mm on a 23 inch 1080p monitor, 1.18 on a 27 inch 4K one at 2× and 0.63 on an iPhone. The footer says so ("50 mm, nominal"). For true size, print the sheet.
+- **On paper** every page prints as a true-size A3 landscape sheet: a 20 mm filing margin on the left and 10 mm elsewhere, the 5 mm zone band, centring marks, and a title block (180 mm wide, as in ISO 7200) with the title, sheet, date and address. A work prints as one drawing, plate on the left and notes on the right; the plate gives up height when a long title takes two lines, so the drawing still fits one sheet. The lettering uses the ISO 3098 sizes, measured as the height of the capitals: 1.8 mm for labels, 2.5 mm for the zones and the title block, 3.5 mm for the title (2.5 mm for titles over 40 characters) and 5 mm for the sheet number. Printing from a browser in dark mode still gives black ink on white paper. In the print dialog choose A3 and "Actual size" (100%), not "Fit to page".
+- **Scale bar.** Under Zones in the footer, a block bar shows one zone, 50 mm in 10 mm blocks, or 20 mm in 5 mm blocks where the cell is narrower. It uses the same millimetre as the zones, so on screen it is nominal too. Each printed sheet has a 100 mm reference bar in 10 mm blocks at the bottom left, to check that the print came out at actual size.
+- **Key plan.** Under Sheet in the footer is a small plan of the whole site drawn as a park: a gate and a fountain for Home, and a garden for each part of the site, lettered M, D, F, T, R and A, with a lake in the middle and paths between, all in flat tones. The garden you are in is hatched in red, with a red walk to it from the gate. Every garden is a link with a tooltip. The work index hatches all three work gardens, and the missing-page sheet none. The gardens keep their places and letters, but the park itself changes: a new one on each reload or visit, the same one while you browse. Each printed sheet carries the park you saw, boxed, beside the title block.
+- **Draft stamp.** In `npm run dev` a draft has a red box stamp, "In preparation" (a document status from ISO 7200), beside its title. Drafts never reach the live site, so neither does the stamp.
+
+## Workflow: posting
+
+Each item is a folder holding an `index.md` file and its pictures. The folder name becomes the web address, so use lowercase letters, numbers and hyphens only (for example `sea-slug-tray`).
+
+### A journal entry
+
+1. Make a folder `content/journal/YYYY-MM-DD-short-name/`.
+2. Put the pictures in it, straight from the phone if you like.
+3. Add `index.md`:
+
+   ```markdown
+   ---
+   title: Printing the sea slug tray in four colors
+   date: 2026-12-12
+   topic: Printing
+   summary: One line that shows in the journal list and in link previews.
+   ---
+
+   Write here in Markdown. A picture with a caption:
+
+   ![What the picture shows, for people who can't see it](./tray.jpg "The caption under the picture.")
+   ```
+
+4. Run `npm run shrink` if the pictures came from a phone (see below).
+5. Run `npm run dev` to check it, then commit and push.
+
+### A new work
+
+Make `content/work/<folder>/index.md`:
+
+```markdown
+---
+sheet: M-107
+title: Microglia pruning synapses
+field: medical
+kind: Figure
+image: ./figure.jpg
+alt: What the picture shows.
+summary: One line under the title.
+featured: true
+---
+
+Notes on the piece.
+```
+
+If a sheet number is wrong or taken, the build stops and tells you the next free one.
+
+### A new tool
+
+Make `content/tools/<folder>/index.md` with `sheet` (T-3xx), `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` and, optionally, `featured: true`. Update `version` when you release the app.
+
+### Drafts
+
+Add `draft: true` to any work or journal entry. Drafts show in `npm run dev` only, with a red "In preparation" stamp, never on the live site, and their pictures are not copied into the build. A draft work keeps its sheet number reserved.
+
+Drafts are in `content/`, which is private, so they are never public. For anything that must not be on GitHub at all, such as unpublished results, also add its folder to `content/.gitignore` (under "Private drafts") before you commit, so it stays on your computer only. Once you can publish it, take the line out of `content/.gitignore` and remove `draft: true`.
+
+### Pictures and `npm run shrink`
+
+The build refuses a picture that is:
+
+- an iPhone HEIC photo, which most browsers can't show
+- not JPEG, PNG, WebP, GIF, AVIF or SVG
+- bigger than 0.9 MB
+- missing its description (alt text)
+- a JPEG with GPS location data, which would show where it was taken
+
+`npm run shrink` fixes all but the description. It turns HEIC photos into JPEGs and updates the Markdown, removes location and camera data (turning the photo upright first), and makes big pictures smaller. The original HEIC files move to `local/originals/`, which is never committed. It uses the Mac's built-in `sips`, so it runs on macOS only.
+
+### A 3D model and `npm run model`
+
+A work can show a 3D model under its picture. Make the model from the STL you print:
+
+```bash
+npm run model -- "path/to/Part.stl" content/work/<folder>/<name>.glb
+```
+
+Then add `model: ./<name>.glb` to the work's `index.md`. The command reads the STL in millimetres with Z up, as slicers and CAD apps write it, welds it into one surface, shades it smooth for the Clay look (edges that fold more than 60° stay sharp), simplifies it to about 200,000 triangles (`--triangles 100000` for fewer) and compresses it. The smooth shading is worked out on the full-detail surface first, so it follows the print's real curves. A printable model of 14 to 48 MB comes out at 0.75 to 1.05 MB, and the model's real size goes into the file. The build refuses a model that is not a GLB, bigger than 1.5 MB, or without its size, and says how to fix it.
+
+On the page the model is drawn by the viewer (3D viewer boards V-1 and V-2). Visitors can pick:
+
+- **Lines or Clay.** Lines inks every fold and outline on the paper, black on white or white on the blueprint. Clay shades it in soft grey under one light, on the white picture mat in both modes. The browser remembers the pick from sheet to sheet.
+- **Plan, Front, Side or Axonometric.** The flat views have red dimensions in whole millimetres and a block scale bar.
+
+The axonometric turns slowly like a turntable, once every 40 seconds, until the visitor drags the model, picks a flat view or presses Pause.
+
+The model file is public once the work is live, and anyone can download it.
+
+## Content fields
+
+| File | Required | Optional |
+|---|---|---|
+| `content/site.yaml` | `name`, `tagline`, `heroTitle`, `heroText`, `url`, `links` (each with `label` and `url`) | `email` (the Contact page hides it when empty) |
+| Work | `sheet`, `title`, `field` (medical, design or fun), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `draft` |
+| Tool | `sheet`, `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` | `featured` (first four show on the home page) |
+| Journal entry | `title`, `date` (YYYY-MM-DD), `topic`, `summary` | `cover` with `coverAlt`, `draft` |
+| `content/pages/about.md`, `contact.md` | `sheet`, `title` | |
+
+Pictures and models must sit in the same folder as their `index.md`.
+
+## Keyboard
+
+| Key | What it does |
+|---|---|
+| Tab | Moves through the skip link, the header, the filters and the page links; links with a tooltip show it on focus |
+| Enter | Opens the focused link |
+| Esc | Hides tooltips until you move the pointer or focus again |
+| Left and Right arrows | Turn a 3D model by 15° when it has focus (this stops the turntable) |
+
+## How it works
+
+The site is written in React and TypeScript, but React runs only at build time. `npm run build` checks the types, renders every page to plain HTML (`src/entry-server.tsx`, `scripts/prerender.mjs`) and writes `dist/`, with a sitemap, `robots.txt` and a 404 page. Visitors download HTML, one small CSS file and the pictures. Every page reads fully without JavaScript. There are two small scripts: three inline lines that let Esc hide tooltips, and `src/client/main.ts` (3.6 KB compressed), which draws the screen zone marks to fit the sheet, picks the scale bar's length, swaps in a new park and, on a sheet with a 3D model, fetches the viewer. Without it the zone strips stay blank, the scale bar is hidden and every page shows the same park, which still works as a map. The zone and scale bar rules live in `src/lib/zones.ts` and the key plan's gardens in `src/lib/keyplan.ts`, shared by the screen and the printed sheet.
+
+### The 3D viewer
+
+The viewer (`src/viewer/viewer.ts`) is three.js, 622 KB (158 KB compressed). It is a file of its own, fetched only on a sheet with a model, when the model is 200 px from coming into view, so the other pages never load it. In Chrome and Edge, visitors with Save-Data on get a "View in 3D" button with the download size instead, and the viewer and model don't download until they press it (Safari and Firefox don't report Save-Data, so there the model loads as it comes into view). With reduced motion the model loads standing still, and the Turn button starts it. Without JavaScript the frame says the model needs JavaScript, under the title block with the size.
+
+Lines are found the way a draughtsman would draw them: a first pass draws each surface's facing and depth, then a shader inks the pixels where the facing folds sharply or the depth jumps, over the model filled with the paper colour, so hidden lines stay hidden. Clay uses the same pass with higher thresholds, so the shading shows the form and only sharp folds and outlines are inked. The flat views are fitted to leave room for the dimensions and the scale bar (`src/viewer/drawing.ts`, with the rules that can be tested on their own). The turning view's frame comes from every point of the model, so it never leaves the frame at any turn, and dragging can tilt it only between 10° and 60° above the horizon for the same reason. Turning stops while the model is scrolled out of sight.
+
+### The park key plan
+
+`src/park/` makes the park from a seed. The seven gardens keep their places, and the seed changes the rest:
+
+- **Gardens.** Voronoi cells from [Voronoi Studio](https://github.com/gil336699/voronoi-studio), grouped by the nearest letter, then pulled in from the paths and rounded into lawns.
+- **Paths.** Every path is one width, the walk along the wall too. The wall is drawn wholly outside the park's edge (`WALL` in `src/park/svg.ts`), so its line doesn't narrow that walk.
+- **Lake.** A wobbly lake in the middle, kept clear of the letters and the same path's width from every lawn, with a walk round its shore.
+- **Nothing else.** No trees, boat or ripples: at 152 px they read as noise.
+- **Walks.** The red walks from the gate are routed along the paths with [Route Map Studio](https://github.com/gil336699/route-map-studio)'s path graph. A step along the wall walk counts three times and ending on it costs extra (`WALL_WALK_COST` and `WALL_END_COST` in `src/park/park.ts`), so the walks wind between the gardens and end beside theirs: over the 24 parks, 2.6 % of the walking runs along the wall and 1 of 144 walks ends there, against 56 % and 72 by the shortest way.
+
+Both apps are git submodules in `vendor/`, pinned to a commit, so a fix in either reaches the park with a submodule update, not a copy. They are checked as their own TypeScript project (`tsconfig.park.json`) with their own settings, and they run only at build time; visitors get the drawings, not the code.
+
+Each seed is checked, and a park is left out if:
+- a letter isn't on its own lawn;
+- a lawn is thinner than 3.2 units;
+- the lake splits a garden;
+- a walk crosses a lawn or the water;
+- a garden's link can't hold a 24 px square.
+
+`npm run build` keeps the first 24 seeds that pass (seeds 1 to 40, about 5 seconds) and writes each as `/park/<n>.svg`, 9.8 to 11 KB, or 3.3 to 3.6 KB compressed. Every page inlines the first one. The page script keeps the park it picked for the tab in session storage: going from page to page keeps it, while a reload or a new tab fetches another, never the one just shown. The saved park carries a fingerprint of the build's parks (`poolId` in `src/park/pool.ts`), so a tab left open across a release drops the old drawing, and the files are fetched with that fingerprint so no cache hands back an old one. One SVG serves every page and both modes, because `site.css` sets every colour and line weight and the page marks its own garden.
+
+Each garden's link is bigger than its lawn. It covers the garden's whole share of the park, with half of every path round it, plus a square of about 25 px round its letter, so every link holds the 24 px square that WCAG 2.2 asks for (SC 2.5.8) and a tap anywhere on the plan lands on a garden.
+
+The build reads `content/` (`src/lib/content.ts`), checks every header field and sheet number, reads each picture's size so pages don't jump while loading, and stops with a message naming the file and the fix when something is wrong.
+
+The look follows the drawing-set boards: white paper on light grey, black ink, one red for marks, a 12-column grid, ISO zone marks, square corners and 1 px lines. Reduced motion, more contrast and forced colors are respected.
+
+- **Logo.** Gil's two marks, both drawn in a square frame. Logo 3, GiL with arched openings and the C cut as a slot (`src/components/logo.tsx`), sits in the header at 44 px, where its 2.2 px walls match the drawing lines. It is one path, coloured by the `--logo` token: the site's red on white paper, and white on the blueprint, like the lines on a real blueprint. Its viewBox is cropped from Gil's 30 mm artboard to the 20 mm mark so it fills its box. Logo 2, a bold G in a square ring, is the tab icon: `public/favicon.svg`, redrawn on a 16 px grid so every edge lands on a whole pixel at 16 and 32 px, with a white tile in light mode and a blueprint tile in dark. `favicon.ico` (32 px) is for browsers without SVG icons, and `apple-touch-icon.png` (180 px) for phones' home screens.
+- **Dark mode is a blueprint**, chosen on Dark mode board 1: white lines on blue (#1B4A86), as on a cyanotype print, with light-blue secondary text and the red lightened to #FFA597 so it still passes 4.5:1. It follows the system setting. Picture mats stay white (and black where a picture was made on black), so the artwork's colors don't change.
+- **Type.** System fonts only, nothing downloaded: San Francisco on Apple devices (Arial on Windows, Roboto on Android) and SF Mono or Menlo for labels. Every size is a token at the top of `site.css`, in rem, so it follows the reader's own text size: one fluid scale for body text and headings (16 px on a 1.2 ratio on a phone up to 18 px on 1.333 on a wide screen), a 14 to 15 px size for controls and title blocks, and 11 px for the marks drawn on the sheet, which stays in px because the zone bands and key plan around it are drawn in px. Two weights, 400 and 600.
+- `src/styles/tokens.test.ts` checks every colour pair in both modes against WCAG contrast, that no font size is set outside the tokens, and that the printed lettering uses ISO 3098 sizes.
+
+**Limits:** posting needs a computer with Node and Git; there is no web editor. The journal has no tags, search or RSS feed yet. Pictures are served at one size, so a phone downloads the same file as a desktop.
+
+## Known limits, measured
+
+- Anything the site shows, a visitor can save: the pictures at web size and the 3D models at 200,000 triangles. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
+- 19 pages, 24 parks and 19 pictures in 0.5.0; the build takes about 7 seconds, 5 of them making the parks.
+- Home page: 29 KB of HTML, 28 KB of CSS and a 7.5 KB script (8.0, 6.3 and 3.6 KB compressed). The inline park is about a third of the HTML. The icons add 4 KB.
+- The largest picture is 0.56 MB, and the limit is 0.9 MB.
+- 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.
+- Checked at widths of 320, 390, 768, 1024, 1280, 1440 and 1600 px, light and dark, with no sideways scrolling, links at least 24 px tall and no text under 11 px. With the browser's text size at 150% every page still fits from 320 px up. At 200% some pages are wider than the screen: on a 320 px phone most pages, by 3 to 95 px (a work's title block, the home page's opening, the journal and Contact tables); at 390 px only a work's title block, by 11 to 25 px; at 768 px the Contact table, by 14 px.
+- Text contrast is at least 7:1 for body text and 4.5:1 for everything else in both modes (blueprint: white 8.9:1, light blue 6.2:1, red 4.7:1). The red logo on white is 6.5:1, over the 3:1 a graphic needs.
+- Printed from Chromium, every page is A3 and the zone labels sit within 0.1 mm of where ISO 5457 puts them. Measured capitals on the sheet are 1.8, 2.5, 3.5 and 5.0 mm. Every work, the series pages, the journal list, About and Contact take one sheet; home, the work index, Tools and the journal entry take two. The printed scale bar's 0 and 100 marks measure 100.0 mm apart, and its blocks and the key plan's hatch print even with "Background graphics" off. Safari and Firefox printing are not checked yet.
+- The key plan is full size (154 px wide, 3.4 px a unit) at every window width from 320 to 2400 px, with text at 100% and 150%: below 74rem (1184 px) the footer is two rows of three, and above that the Sheet cell never gets narrower than the plan. So every garden's link holds a 24 px square, the WCAG 2.2 minimum, in all 24 parks. In 63 of the 168 gardens a small corner of the lawn, at most 18 px², belongs to a neighbour's link, where that neighbour's 24 px square couldn't give it back; pointing there outlines the neighbour's lawn.
+- The park was checked in Chrome (light, blueprint, print, forced colours and more contrast, 320 to 2400 px) and Safari 27. Firefox is not checked yet.
+
+## Development
+
+```bash
+npm run lint     # ESLint
+npm test         # Vitest: content rules, sheet numbers, the parks, and every page of the real site
+npm run build    # type check, render every page, write dist/
+npm run shrink   # fix phone pictures (macOS)
+npm run model -- <file.stl> content/work/<folder>/<name>.glb   # make a 3D model for a work
+```
+
+```
+content/          everything on the site: site.yaml, work/, tools/, journal/, pages/ (private submodule)
+src/lib/          reading content: headers, sheet numbers, pictures, Markdown, dates; zones.ts for the zone marks
+src/client/       main.ts, the one script: screen zone marks, the scale bar's length and the park swap
+src/viewer/       the 3D viewer: viewer.ts (three.js, loaded only on sheets with a model) and drawing.ts, its rules
+src/park/         the park key plan: park.ts makes one from a seed, svg.ts draws it, pool.ts keeps the 24 the site shows
+src/components/   the title blocks and shared parts (tooltips, cards, plates)
+src/pages/        one function per kind of page
+src/styles/       site.css, with the design tokens at the top, and tokens.test.ts, which checks them
+public/           the tab and home-screen icons (logo 2)
+src/routes.tsx    every address on the site
+scripts/          dev server, prerender (pages and parks), shrink, model (STL to a small GLB)
+vendor/           git submodules: Voronoi Studio and Route Map Studio, the park's engines (MIT, Gil Chen)
+local/            your own files, never committed (screenshots, original photos)
+```
+
+## License
+
+The code is under the MIT License. The artwork, pictures and writing in `content/` are © Gil Chen, all rights reserved. See [LICENSE](LICENSE).

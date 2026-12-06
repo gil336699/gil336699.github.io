@@ -1,0 +1,65 @@
+// The list of every page on the site, with its address, sheet number and title.
+// The build turns each one into a plain HTML file, so the site needs no JavaScript to read.
+import type { ReactElement } from 'react'
+import { Layout, type NavKey } from './components/Layout'
+import type { Content } from './lib/content'
+import { SERIES } from './lib/sheets'
+import {
+  AboutPage, ContactPage, HomePage, JournalPage, NotFoundPage, PostPage, ToolsPage, WorkIndexPage, WorkPage,
+} from './pages/pages'
+
+export interface Route {
+  /** Address such as /work/medical/. The 404 page uses /404.html. */
+  path: string
+  title: string
+  description: string
+  /** Picture for link previews in messages and social posts. */
+  image?: string
+  element: ReactElement
+}
+
+export function buildRoutes(c: Content): Route[] {
+  const revised = c.posts[0]?.date
+  const page = (path: string, sheet: string, sheetTitle: string, nav: NavKey, title: string, description: string,
+    body: ReactElement, image?: string): Route => ({
+    path,
+    title: title === c.site.name ? title : `${title} | ${c.site.name}`,
+    description,
+    image,
+    element: (
+      <Layout site={c.site} sheet={sheet} sheetTitle={sheetTitle} pageTitle={title} address={`${c.site.url}${path === '/404.html' ? '/' : path}`}
+        nav={nav} revised={revised}>
+        {body}
+      </Layout>
+    ),
+  })
+  const lead = c.works.find((w) => w.lead) ?? c.works[0]
+
+  const routes: Route[] = [
+    page('/', 'A-000', 'Index', 'none', c.site.name, c.site.heroText, <HomePage c={c} />, lead?.image.src),
+    page('/work/', 'A-100', 'Work', 'work', 'Work', 'Medical illustration, design and fun projects, one sheet each.',
+      <WorkIndexPage c={c} filter="all" />),
+    ...(['medical', 'design', 'fun'] as const).map((f) =>
+      page(`/work/${f}/`, `${SERIES[f].letter}-${String(SERIES[f].base)}`, SERIES[f].name, 'work', SERIES[f].name,
+        `${SERIES[f].name} sheets by ${c.site.name}.`, <WorkIndexPage c={c} filter={f} />)),
+    ...c.works.map((w) =>
+      page(`/work/${w.slug}/`, w.sheet, SERIES[w.field].name, 'work', w.title, w.summary, <WorkPage c={c} w={w} />, w.image.src)),
+    page('/tools/', 'T-300', 'Tools', 'tools', 'Tools', 'Free browser apps for drawing, growing and printing.',
+      <ToolsPage c={c} />),
+    page('/journal/', 'R', 'Journal', 'journal', 'Journal', `Journal by ${c.site.name}: notes on drawing, building and printing.`,
+      <JournalPage c={c} />),
+    ...c.posts.map((p) =>
+      page(`/journal/${p.slug}/`, p.rev, 'Journal', 'journal', p.title, p.summary, <PostPage c={c} p={p} />, p.cover?.src)),
+    page('/about/', c.pages.about.sheet, c.pages.about.title, 'about', c.pages.about.title, `About ${c.site.name}.`,
+      <AboutPage c={c} />),
+    page('/contact/', c.pages.contact.sheet, c.pages.contact.title, 'contact', c.pages.contact.title,
+      `How to reach ${c.site.name}.`, <ContactPage c={c} />),
+    page('/404.html', 'X-404', 'Not found', 'none', 'Sheet not found', 'This page is not in the set.', <NotFoundPage />),
+  ]
+  const seen = new Set<string>()
+  for (const r of routes) {
+    if (seen.has(r.path)) throw new Error(`Two pages use the address ${r.path}. Rename one of the folders.`)
+    seen.add(r.path)
+  }
+  return routes
+}

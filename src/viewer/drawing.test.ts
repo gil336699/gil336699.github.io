@@ -1,0 +1,101 @@
+import { describe, expect, it } from 'vitest'
+import {
+  AXO_ELEVATION,
+  SHEET_MARGINS,
+  TILT_RANGE,
+  fitFlatView,
+  fitTurntable,
+  loadPlan,
+  megabytes,
+  savedLook,
+  scaleBarBlock,
+  sizeLine,
+  turnBounds,
+  viewExtents,
+} from './drawing'
+
+const SLUG = [173.9, 67.9, 29.3] as const
+
+describe('the drawing views', () => {
+  it('dimension a plan by width and depth, and the elevations by height', () => {
+    expect(viewExtents('plan', SLUG)).toEqual([173.9, 67.9])
+    expect(viewExtents('front', SLUG)).toEqual([173.9, 29.3])
+    expect(viewExtents('side', SLUG)).toEqual([67.9, 29.3])
+  })
+
+  it('fit a flat view inside the room kept for its dimensions and scale bar', () => {
+    for (const [w, h] of [[1120, 700], [343, 257]] as const) {
+      const fit = fitFlatView([173.9, 67.9], w, h)
+      const half = (173.9 * fit.pxPerMm) / 2
+      const halfUp = (67.9 * fit.pxPerMm) / 2
+      expect(fit.cx - half).toBeGreaterThanOrEqual(SHEET_MARGINS.left - 1e-9)
+      expect(fit.cx + half).toBeLessThanOrEqual(w - SHEET_MARGINS.right + 1e-9)
+      expect(fit.cy - halfUp).toBeGreaterThanOrEqual(SHEET_MARGINS.top - 1e-9)
+      expect(fit.cy + halfUp).toBeLessThanOrEqual(h - SHEET_MARGINS.bottom + 1e-9)
+    }
+  })
+
+  it('keep the scale bar within half the drawing, so it never outgrows the part (the phone bug of 6 Dec 2026)', () => {
+    // a phone: the 174 mm tray drawn 205 px wide
+    const px = 205 / 173.9
+    const block = scaleBarBlock(px, 205)
+    expect(4 * block * px).toBeLessThanOrEqual(Math.max(96, 205 / 2))
+    // a 320 px phone: the 68 mm side view drawn 150 px wide still gets a bar long enough for its two labels
+    expect(4 * scaleBarBlock(150 / 67.9, 150) * (150 / 67.9)).toBeGreaterThan(56)
+    expect(4 * block).toBeLessThan(173.9)
+    // a wide screen
+    expect(scaleBarBlock(5.9, 1026)).toBe(20)
+  })
+
+  it('write sizes in whole millimetres, width × depth × height', () => {
+    expect(sizeLine(SLUG)).toBe('174 × 68 × 29 mm')
+  })
+})
+
+describe('the turntable', () => {
+  it('measures the room a model needs at every turn and tilt', () => {
+    // a ring of points 50 out from the axis, 10 above and below the middle
+    const up: number[] = []
+    const out: number[] = []
+    for (const y of [-10, 10]) {
+      up.push(y)
+      out.push(50)
+    }
+    const b = turnBounds(up, out)
+    expect(b.half).toBe(50)
+    const worst = (e: number) => 10 * Math.cos(e) + 50 * Math.sin(e)
+    expect(b.top).toBeCloseTo(Math.max(worst(TILT_RANGE[1]), worst(AXO_ELEVATION)))
+    expect(b.bottom).toBeCloseTo(-b.top)
+  })
+
+  it('fits the camera box to the frame’s shape without cutting the model', () => {
+    const b = { half: 50, top: 30, bottom: -20 }
+    const wide = fitTurntable(b, 2, 1)
+    expect(wide.right - wide.left).toBeCloseTo(2 * (wide.top - wide.bottom))
+    expect(wide.right).toBeGreaterThanOrEqual(50)
+    expect(wide.top).toBeGreaterThanOrEqual(30)
+    expect(wide.bottom).toBeLessThanOrEqual(-20)
+    const tall = fitTurntable(b, 0.5, 1)
+    expect(tall.right).toBe(50)
+    expect(tall.top - tall.bottom).toBeCloseTo(200)
+  })
+})
+
+describe('loading and looks', () => {
+  it('waits for a button when the visitor saves data, and stands still when they want less motion', () => {
+    expect(loadPlan({ saveData: false, reducedMotion: false })).toEqual({ load: 'in-view', turn: true })
+    expect(loadPlan({ saveData: true, reducedMotion: false })).toEqual({ load: 'button', turn: true })
+    expect(loadPlan({ saveData: false, reducedMotion: true })).toEqual({ load: 'in-view', turn: false })
+  })
+
+  it('says the download size on the button', () => {
+    expect(megabytes(618_680)).toBe('0.6 MB')
+    expect(megabytes(20_000)).toBe('0.1 MB')
+  })
+
+  it('starts with the lines unless the visitor picked clay', () => {
+    expect(savedLook(null)).toBe('lines')
+    expect(savedLook('clay')).toBe('clay')
+    expect(savedLook('anything')).toBe('lines')
+  })
+})

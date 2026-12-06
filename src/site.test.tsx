@@ -1,0 +1,328 @@
+// Renders the real site from content/ and checks every page the way a visitor or a search engine would.
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join, resolve } from 'node:path'
+import { describe, expect, it } from 'vitest'
+import { fillTemplate, renderSite } from './entry-server'
+import { loadContent } from './lib/content'
+import { PRINT_INSET } from './lib/zones'
+import { VIEW } from './park/svg'
+
+const root = resolve(import.meta.dirname, '..')
+const live = renderSite(join(root, 'content'))
+const dev = renderSite(join(root, 'content'), { includeDrafts: true })
+const paths = new Set(live.map((p) => p.path))
+
+describe('the live site', () => {
+  it('has every main page', () => {
+    for (const p of ['/', '/work/', '/work/medical/', '/work/design/', '/work/fun/', '/tools/', '/journal/', '/about/', '/contact/', '/404.html']) {
+      expect(paths.has(p), p).toBe(true)
+    }
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s has one h1, a unique title and a description', (_, page) => {
+    expect(page.html.match(/<h1[ >]/g)).toHaveLength(1)
+    expect(page.description.length).toBeGreaterThan(10)
+    expect(live.filter((p) => p.title === page.title)).toHaveLength(1)
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s links only to pages and files that exist', (_, page) => {
+    for (const [, href] of page.html.matchAll(/href="([^"]+)"/g)) {
+      if (!href || /^(https?:|mailto:)/.test(href) || href.startsWith('#')) continue
+      if (href.startsWith('/content/')) expect(existsSync(join(root, href)), href).toBe(true)
+      else expect(paths.has(href), `${page.path} links to ${href}`).toBe(true)
+    }
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s gives every image a description and a size', (_, page) => {
+    for (const [tag] of page.html.matchAll(/<img [^>]+>/g)) {
+      expect(tag, tag).toMatch(/ alt="[^"]+"/)
+      expect(tag, tag).toMatch(/ width="\d+" height="\d+"/)
+      const src = /src="([^"]+)"/.exec(tag)?.[1] ?? ''
+      if (src.startsWith('/content/')) expect(existsSync(join(root, src)), src).toBe(true)
+    }
+  })
+
+  it('marks the current page in the navigation', () => {
+    const tools = live.find((p) => p.path === '/tools/')
+    expect(tools?.html).toMatch(/<a href="\/tools\/" aria-describedby="[^"]+" aria-current="page">Tools<\/a>/)
+  })
+
+  it('gives every control in the header a tooltip', () => {
+    const home = live.find((p) => p.path === '/')?.html ?? ''
+    const nav = /<nav aria-label="Main">([\s\S]*?)<\/nav>/.exec(home)?.[1] ?? ''
+    const links = nav.match(/<a /g) ?? []
+    const tips = nav.match(/role="tooltip"/g) ?? []
+    expect(links.length).toBe(5)
+    expect(tips.length).toBe(links.length)
+  })
+
+  // Private drafts are left out of git, so this checks whatever drafts this copy of the site has.
+  const all = loadContent(join(root, 'content'), { includeDrafts: true })
+  const drafts = [...all.works.filter((w) => w.draft).map((w) => w.title), ...all.posts.filter((p) => p.draft).map((p) => p.title)]
+
+  it.each(drafts.map((d) => [d]))('keeps the draft "%s" off the live site, and shows it while writing', (draft) => {
+    expect(live.some((p) => p.html.includes(draft))).toBe(false)
+    expect(dev.some((p) => p.html.includes(draft))).toBe(true)
+  })
+
+  it('has one lead plate on the home page, loaded first', () => {
+    const home = live.find((p) => p.path === '/')?.html ?? ''
+    expect(home.match(/<img [^>]*fetchpriority="high"/gi)).toHaveLength(1)
+    expect(home).not.toContain('<link rel="preload"')
+    expect(live.find((p) => p.path === '/')?.head).toMatch(/<link rel="preload" as="image" href="\/content\/work\/[^"]+"/)
+  })
+})
+
+describe('the zone marks', () => {
+  const texts = (html: string, cls: string) =>
+    [...html.matchAll(new RegExp(`<span class="${cls}"[^>]*>([^<]*)</span>`, 'g'))].map((m) => m[1])
+
+  it.each(live.map((p) => [p.path, p] as const))('%s has a screen sheet with four zone strips', (_, page) => {
+    expect(page.html.match(/data-sheet/g)).toHaveLength(1)
+    const edges = [...page.html.matchAll(/class="zone-strip" data-edge="(\w+)"/g)].map((m) => m[1])
+    expect(edges.sort()).toEqual(['bottom', 'left', 'right', 'top'])
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s prints on an A3 sheet zoned as in ISO 5457', (_, page) => {
+    // 8 numbered fields along the top and the bottom, 6 lettered fields down each side, 4 centring marks.
+    expect(texts(page.html, 'iso-field across')).toEqual(['1', '1', '2', '2', '3', '3', '4', '4', '5', '5', '6', '6', '7', '7', '8', '8'])
+    expect(texts(page.html, 'iso-field down')).toEqual(['A', 'A', 'B', 'B', 'C', 'C', 'D', 'D', 'E', 'E', 'F', 'F'])
+    expect(page.html.match(/class="iso-centre"/g)).toHaveLength(4)
+    expect(page.html).toMatch(/<span class="label">Size, zones<\/span><span class="t-v">A3, 50 mm<\/span>/)
+  })
+
+  it('names the page and its address in the printed title block', () => {
+    const work = live.find((p) => p.path === '/work/mouse-brain-atlas-model/')?.html ?? ''
+    expect(work).toMatch(/<div class="t-title"><span class="label">Title<\/span><span class="t-v">Mouse brain atlas model<\/span><\/div>/)
+    expect(work).toMatch(/<div class="t-url"><span class="label">Address<\/span><span class="t-v">gil336699\.github\.io\/work\/mouse-brain-atlas-model\/<\/span><\/div>/)
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s shows the zone size and a scale bar under Zones, with nothing to set', (_, page) => {
+    expect(page.html).toMatch(/<div class="tb-zones"><span class="label">Zones<\/span><span class="mono">50 mm, nominal<\/span><span class="scale-bar" data-scale-bar=""/)
+    // no Calibrate step (removed in 0.4.3): no dialog, and no button in the title blocks
+    expect(page.html).not.toMatch(/<dialog|data-cal/)
+    expect(page.html.slice(page.html.indexOf('class="tb-foot"'))).not.toMatch(/<button/)
+    expect(/<header class="tb-head">[\s\S]*?<\/header>/.exec(page.html)?.[0] ?? '').not.toMatch(/<button/)
+  })
+
+  it('keeps printed pages clear of the frame, the grid band and the title block', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const print = css.slice(css.indexOf('@media print'))
+    const { top, right, bottom, left } = PRINT_INSET
+    expect(print).toContain('@page { size: A3 landscape; margin: 0; }')
+    expect(print).toContain(`padding: ${String(top)}mm ${String(right)}mm ${String(bottom)}mm ${String(left)}mm;`)
+  })
+})
+
+describe('the key plan', () => {
+  const site = loadContent(join(root, 'content'))
+  const series: Record<string, string> = { M: 'Medical', D: 'Design', F: 'Fun projects' }
+  const expected: Record<string, string[]> = {
+    '/': ['Home'],
+    '/work/': ['Medical', 'Design', 'Fun projects'],
+    '/work/medical/': ['Medical'],
+    '/work/design/': ['Design'],
+    '/work/fun/': ['Fun projects'],
+    '/tools/': ['Tools'],
+    '/journal/': ['Journal'],
+    '/about/': ['About and contact'],
+    '/contact/': ['About and contact'],
+    '/404.html': [],
+  }
+  for (const w of site.works) expected[`/work/${w.slug}/`] = [series[w.sheet.charAt(0)] ?? '?']
+  for (const p of site.posts) expected[`/journal/${p.slug}/`] = ['Journal']
+
+  const nav = (html: string) => /<nav class="kp-nav" aria-label="Key plan">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? ''
+  const marked = (html: string) => [...nav(html).matchAll(/<a [^>]*aria-current="true" aria-label="([^"]+)"/g)].map((m) => m[1])
+  const paper = (html: string) => /<div class="iso-keyplan"[\s\S]*?<\/div>/.exec(html)?.[0] ?? ''
+  const hatched = (html: string) => nav(html).match(/<a [^>]*data-on=""/g)?.length ?? 0
+
+  it('knows which garden every page is in', () => {
+    expect(Object.keys(expected).sort()).toEqual([...paths].sort())
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s marks its own garden, on screen and on paper', (_, page) => {
+    expect(page.html.match(/aria-label="Key plan"/g)).toHaveLength(1)
+    expect(marked(page.html)).toEqual(expected[page.path])
+    expect(hatched(page.html)).toBe(expected[page.path]?.length)
+    // the printed sheet shows the footer's park (so the same marks) by reference
+    expect(paper(page.html)).toContain('<use href="#kpf-all"/>')
+  })
+
+  it('names every garden for screen readers and gives each a tooltip it points to', () => {
+    const home = nav(live.find((p) => p.path === '/')?.html ?? '')
+    expect(home.match(/<a href=/g)).toHaveLength(7)
+    expect(home.match(/<a [^>]*aria-label="[^"]+"/g)).toHaveLength(7)
+    expect(home.match(/role="tooltip"/g)).toHaveLength(7)
+    for (const [, id] of home.matchAll(/aria-describedby="([^"]+)"/g)) expect(home, id).toContain(`id="${id ?? ''}" class="tip"`)
+  })
+
+  it('inlines the same park on every page, so browsing keeps one park until the script swaps it', () => {
+    const seeds = new Set(live.map((p) => /<svg [^>]*class="pk"[^>]*data-seed="(\d+)"/.exec(p.html)?.[1]))
+    expect(seeds.size).toBe(1)
+    for (const page of live) expect(page.html).toMatch(/class="keyplan" data-park="0" data-pool="24" data-prefix="kpf" data-pool-id="[0-9a-f]{8}"/)
+    // one fingerprint for the whole build, which the script checks a saved park against
+    expect(new Set(live.map((p) => /data-pool-id="(\w+)"/.exec(p.html)?.[1])).size).toBe(1)
+  })
+
+  it.each(live.map((p) => [p.path, p] as const))('%s gives every id on the page once, the footer and paper copies included', (_, page) => {
+    const ids = [...page.html.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1])
+    expect(ids.length).toBeGreaterThan(10)
+    expect(ids.filter((id, i) => ids.indexOf(id) !== i)).toEqual([])
+  })
+
+  it('carries the park once a page: the printed sheet points at the footer\'s, with its own hatch and no links', () => {
+    const html = live[0]?.html ?? ''
+    expect(html.match(/class="pk-lawns"/g)).toHaveLength(1)
+    expect(html).toContain('id="kpf-all"')
+    expect(paper(html)).toContain('id="kpp-hatch"')
+    expect(paper(html)).not.toMatch(/<a |aria-describedby/)
+  })
+
+  it('keeps the footer cell wide enough for the full-size plan, so its links keep 24 px between 1185 and 1700 px', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    // the cell knows the plan's width in units, and site.css turns it into the cell's least width at 3.4 px a unit
+    expect(live[0]?.html).toContain(`<div class="tb-num" style="--pw:${String(VIEW.w)}">`)
+    expect(css).toContain('.tb-foot > .tb-num { min-width: calc(var(--pw) * 3.4px')
+  })
+})
+
+describe('the scale bar', () => {
+  const page = live.find((p) => p.path === '/')?.html ?? ''
+
+  it('sits in the footer as one 50 mm zone, sized by the script', () => {
+    expect(page.match(/data-scale-bar/g)).toHaveLength(1)
+    expect(page).toMatch(/<span class="scale-bar" data-scale-bar="" aria-hidden="true" style="--len:50;--seg:10">/)
+  })
+
+  it('prints as a 100 mm reference bar in 10 mm blocks', () => {
+    const strip = /<div class="iso-scale"[\s\S]*?<\/div>/.exec(page)?.[0] ?? ''
+    expect(strip).toContain('Measures 100 mm when printed at actual size')
+    expect(strip).toContain('style="--len:100;--seg:10"')
+    expect([...strip.matchAll(/<span class="sb-n"[^>]*>([^<]*)<\/span>/g)].map((m) => m[1])).toEqual(['0', '50', '100 mm'])
+  })
+})
+
+describe('the draft stamp', () => {
+  const all = loadContent(join(root, 'content'), { includeDrafts: true })
+  const drafts = [...all.works.filter((w) => w.draft).map((w) => w.title), ...all.posts.filter((p) => p.draft).map((p) => p.title)]
+
+  it('never reaches the live site', () => {
+    for (const p of live) expect(p.html, p.path).not.toContain('class="stamp"')
+  })
+
+  it.each(drafts.map((d) => [d]))('is on the draft "%s" while writing', (draft) => {
+    const page = dev.find((p) => p.title.startsWith(draft))
+    expect(page?.html).toContain('<p class="stamp" role="note"><b>In preparation</b>')
+  })
+
+  it('marks only drafts, on works and journal posts', () => {
+    const tmp = mkdtempSync(join(tmpdir(), 'stamp-'))
+    const file = (path: string, text: string | Buffer) => {
+      mkdirSync(join(tmp, path, '..'), { recursive: true })
+      writeFileSync(join(tmp, path), text)
+    }
+    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
+    const work = (slug: string, sheet: string, extra = '') => {
+      file(`work/${slug}/pic.png`, png)
+      file(`work/${slug}/index.md`, `---\nsheet: ${sheet}\ntitle: ${slug}\nfield: medical\nkind: Figure\nimage: ./pic.png\nalt: A picture\nsummary: One line${extra}\n---\nText.\n`)
+    }
+    try {
+      file('site.yaml', 'name: Test\ntagline: T\nheroTitle: H\nheroText: Hello\nurl: https://example.org/\nlinks: []\n')
+      file('pages/about.md', '---\nsheet: A-800\ntitle: About\n---\nAbout me.\n')
+      file('pages/contact.md', '---\nsheet: A-900\ntitle: Contact\n---\nWrite.\n')
+      work('shown', 'M-101')
+      work('hidden', 'M-102', '\ndraft: true')
+      file('journal/note/index.md', '---\ntitle: note\ndate: 2026-01-02\ntopic: Notes\nsummary: S\ndraft: true\n---\nBody.\n')
+
+      const stamped = (pages: ReturnType<typeof renderSite>) => pages.filter((p) => p.html.includes('class="stamp"')).map((p) => p.path).sort()
+      expect(stamped(renderSite(tmp, { includeDrafts: true }))).toEqual(['/journal/note/', '/work/hidden/'])
+      expect(stamped(renderSite(tmp))).toEqual([])
+    } finally {
+      rmSync(tmp, { recursive: true, force: true })
+    }
+  })
+})
+
+describe('the 3D model', () => {
+  const slug = live.find((p) => p.path === '/work/sea-slug-tray/')?.html ?? ''
+
+  it('sits under the picture of a sheet that has one, with its size before any script runs', () => {
+    const figure = /<figure class="model"[^>]*>/.exec(slug)?.[0] ?? ''
+    expect(figure).toContain('data-model="/content/work/sea-slug-tray/sea-slug-tray.glb"')
+    expect(slug.indexOf('class="big-plate"')).toBeLessThan(slug.indexOf('class="model"'))
+    expect(slug).toContain('<span class="model-size">174 × 68 × 29 mm</span>')
+    // the buttons do nothing without the script, so they stay hidden until the model has loaded
+    expect(slug).toMatch(/<span class="model-controls" hidden="">/)
+    expect(slug).toContain('The 3D model needs JavaScript to show.')
+  })
+
+  it('is copied to the live site, because its address is in the page', () => {
+    const copied = [...slug.matchAll(/\/content\/[^"'\s)]+/g)].map((m) => m[0])
+    expect(copied).toContain('/content/work/sea-slug-tray/sea-slug-tray.glb')
+    expect(existsSync(join(root, 'content/work/sea-slug-tray/sea-slug-tray.glb'))).toBe(true)
+  })
+
+  it('names every button for screen readers, and keeps the axonometric’s full name when phones show "Axo"', () => {
+    expect(slug).toContain('<span class="seg" role="group" aria-label="Look">')
+    expect(slug).toContain('<span class="seg" role="group" aria-label="Drawing view">')
+    expect(slug).toMatch(/data-view="axo" aria-pressed="true" aria-label="Axonometric">Axo<span class="model-long">nometric<\/span>/)
+  })
+
+  it('keeps three.js out of the site script: the viewer is fetched only on a sheet with a model', () => {
+    const main = readFileSync(join(root, 'src/client/main.ts'), 'utf8')
+    expect(main).not.toMatch(/from 'three/)
+    expect(main).not.toMatch(/from '..\/viewer\/viewer'/)
+    expect(main).toContain("import('../viewer/viewer')")
+    expect(live.filter((p) => p.html.includes('data-model=')).map((p) => p.path)).toEqual(['/work/sea-slug-tray/'])
+  })
+})
+
+describe('the HTML shell', () => {
+  it('loads one small script, for the zone marks and the scale bar', () => {
+    const shell = readFileSync(join(root, 'index.html'), 'utf8')
+    expect(shell.match(/<script type="module"/g)).toHaveLength(1)
+    expect(shell).toContain('<script type="module" src="/src/client/main.ts"></script>')
+  })
+
+  it('puts a page into the template without reading "$" as a pattern', () => {
+    const page = { path: '/', url: 'https://x/', title: 'A $& B', description: 'D', head: '', html: '<p>$1 and $&</p>' }
+    expect(fillTemplate('<title><!--title--></title><!--app-->', page)).toBe('<title>A $&amp; B</title><p>$1 and $&</p>')
+  })
+})
+
+describe('the logo and the icons', () => {
+  it.each(live.map((p) => [p.path, p] as const))('%s shows logo 3 in the header, as decoration beside the name', (_, page) => {
+    const brand = /<a class="brand" href="\/">([\s\S]*?)<\/a>/.exec(page.html)?.[1] ?? ''
+    // one path with no fill of its own, so the stylesheet colours it: red on white, white on the blueprint
+    expect(brand).toMatch(/^<svg class="logo" viewBox="[^"]+" aria-hidden="true" focusable="false"><path d="[^"]+"><\/path><\/svg>/)
+    expect(brand).toMatch(/<span class="brand-text"><b>[^<]+<\/b><span class="tagline">[^<]+<\/span><\/span>$/)
+  })
+
+  it('crops logo 3 to its frame, so the mark fills its 44 px box instead of floating on Gil\'s artboard', () => {
+    const brand = /<a class="brand" href="\/">([\s\S]*?)<\/a>/.exec(live[0]?.html ?? '')?.[1] ?? ''
+    const [x, y, w, h] = (/viewBox="([^"]+)"/.exec(brand)?.[1] ?? '').split(' ')
+    const d = /<path d="([^"]+)"/.exec(brand)?.[1] ?? ''
+    // the path opens with the frame's outer square: from (x, y) down h, across w, up, and back
+    expect(d.startsWith(`M${x},${y}v${h}h${w}V${y}H${x}Z`)).toBe(true)
+    expect(Number(w)).toBe(Number(h))
+  })
+
+  it('links logo 2 as the tab icon, with an ICO for older browsers and a home-screen PNG', () => {
+    const shell = readFileSync(join(root, 'index.html'), 'utf8')
+    expect(shell).toContain('<link rel="icon" href="/favicon.ico" sizes="32x32">')
+    expect(shell).toContain('<link rel="icon" href="/favicon.svg" type="image/svg+xml">')
+    expect(shell).toContain('<link rel="apple-touch-icon" href="/apple-touch-icon.png">')
+    for (const f of ['favicon.ico', 'favicon.svg', 'apple-touch-icon.png']) expect(existsSync(join(root, 'public', f)), f).toBe(true)
+    // the home-screen icon is a 180 px PNG: its size is in the IHDR chunk
+    const png = readFileSync(join(root, 'public/apple-touch-icon.png'))
+    expect([png.readUInt32BE(16), png.readUInt32BE(20)]).toEqual([180, 180])
+  })
+
+  it('drops a long title on the printed sheet to the next ISO size down, so it stays on one line', () => {
+    const titleClass = (path: string) => /<div class="(t-title[^"]*)">/.exec(live.find((p) => p.path === path)?.html ?? '')?.[1]
+    expect(titleClass('/work/mouse-brain-atlas-model/')).toBe('t-title')
+    expect(titleClass('/work/parthanatos-mechanism/')).toBe('t-title long')
+  })
+})

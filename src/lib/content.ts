@@ -1,0 +1,284 @@
+// Reads everything the site shows from the content/ folder: site settings, work sheets, tools,
+// journal posts and the About and Contact pages. Each item is one folder with an index.md file.
+// Mistakes stop the build with a message that names the file and the field to fix.
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
+import { join } from 'node:path'
+import { parse } from 'yaml'
+import { parseFrontmatter } from './frontmatter'
+import { readImage, type Img } from './images'
+import { readModel, type Model } from './models'
+import { renderMarkdown } from './markdown'
+import { checkSheets, sheetValue, withRevisions, type Field } from './sheets'
+
+export interface Link {
+  label: string
+  url: string
+}
+
+export interface Site {
+  name: string
+  tagline: string
+  heroTitle: string
+  heroText: string
+  email: string
+  links: Link[]
+  url: string
+}
+
+export interface Work {
+  slug: string
+  sheet: string
+  title: string
+  field: Field
+  kind: string
+  summary: string
+  image: Img
+  mat: 'white' | 'black'
+  featured: boolean
+  lead: boolean
+  year?: string
+  credit?: string
+  /** A 3D model beside the file, made with npm run model, drawn by the viewer under the picture. */
+  model?: Model
+  /** Shown by npm run dev only, never on the live site. For work that isn't cleared to publish. */
+  draft: boolean
+  html: string
+}
+
+export interface Tool {
+  slug: string
+  sheet: string
+  title: string
+  summary: string
+  url: string
+  repo: string
+  version: string
+  image: Img
+  featured: boolean
+  html: string
+}
+
+export interface Post {
+  slug: string
+  rev: string
+  title: string
+  date: string
+  topic: string
+  summary: string
+  cover?: Img
+  draft: boolean
+  html: string
+}
+
+export interface Page {
+  slug: string
+  sheet: string
+  title: string
+  html: string
+}
+
+export interface Content {
+  site: Site
+  works: Work[]
+  tools: Tool[]
+  posts: Post[]
+  pages: Record<'about' | 'contact', Page>
+}
+
+const FIELDS: readonly Field[] = ['medical', 'design', 'fun']
+const DATE = /^\d{4}-\d{2}-\d{2}$/
+
+/** Reads one field from a header and checks its type, naming the file when it's wrong. */
+class Header {
+  constructor(
+    private readonly data: Record<string, unknown>,
+    private readonly file: string,
+  ) {}
+
+  text(key: string): string {
+    const v = this.data[key]
+    if (typeof v === 'number') return String(v)
+    if (typeof v !== 'string' || !v.trim()) throw new Error(`${this.file}: "${key}" is missing or empty`)
+    return v.trim()
+  }
+
+  optionalText(key: string): string | undefined {
+    const v = this.data[key]
+    if (v === undefined || v === null || v === '') return undefined
+    if (typeof v !== 'string' && typeof v !== 'number') throw new Error(`${this.file}: "${key}" should be text`)
+    return String(v).trim()
+  }
+
+  flag(key: string): boolean {
+    const v = this.data[key]
+    if (v === undefined || v === null) return false
+    if (typeof v !== 'boolean') throw new Error(`${this.file}: "${key}" should be true or false`)
+    return v
+  }
+
+  oneOf<T extends string>(key: string, options: readonly T[], fallback?: T): T {
+    const v = this.data[key] ?? fallback
+    if (typeof v !== 'string' || !options.includes(v as T)) {
+      throw new Error(`${this.file}: "${key}" should be one of ${options.join(', ')}`)
+    }
+    return v as T
+  }
+
+  date(key: string): string {
+    const v = this.text(key)
+    if (!DATE.test(v) || Number.isNaN(Date.parse(v))) {
+      throw new Error(`${this.file}: "${key}" should be a date written as YYYY-MM-DD, such as 2026-12-05`)
+    }
+    return v
+  }
+}
+
+interface Entry {
+  slug: string
+  dir: string
+  url: string
+  file: string
+  head: Header
+  body: string
+}
+
+function entries(root: string, collection: string): Entry[] {
+  const base = join(root, collection)
+  if (!existsSync(base)) return []
+  return readdirSync(base)
+    .filter((name) => !name.startsWith('.') && !name.startsWith('_') && statSync(join(base, name)).isDirectory())
+    .sort()
+    .map((slug) => {
+      const dir = join(base, slug)
+      const file = `content/${collection}/${slug}/index.md`
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+        throw new Error(`content/${collection}/${slug}: folder names use lowercase letters, numbers and hyphens only`)
+      }
+      const path = join(dir, 'index.md')
+      if (!existsSync(path)) throw new Error(`${file}: missing. Each folder needs an index.md file`)
+      const { data, body } = parseFrontmatter(readFileSync(path, 'utf8'), file)
+      return { slug, dir, url: `/content/${collection}/${slug}`, file, head: new Header(data, file), body }
+    })
+}
+
+function html(e: Entry): string {
+  return renderMarkdown(e.body, { dir: e.dir, url: e.url, file: e.file })
+}
+
+function image(e: Entry, key: string, altKey: string): Img {
+  return readImage(e.head.text(key), e.head.text(altKey), e)
+}
+
+function model(e: Entry): Model | undefined {
+  const path = e.head.optionalText('model')
+  return path ? readModel(path, e) : undefined
+}
+
+function loadSite(root: string): Site {
+  const file = 'content/site.yaml'
+  const raw: unknown = parse(readFileSync(join(root, 'site.yaml'), 'utf8'))
+  if (!raw || typeof raw !== 'object') throw new Error(`${file}: should be a list of "name: value" lines`)
+  const head = new Header(raw as Record<string, unknown>, file)
+  const rawLinks = (raw as Record<string, unknown>).links ?? []
+  if (!Array.isArray(rawLinks)) throw new Error(`${file}: "links" should be a list`)
+  const links = rawLinks.map((l: unknown, i): Link => {
+    const h = new Header((l ?? {}) as Record<string, unknown>, `${file} links #${String(i + 1)}`)
+    return { label: h.text('label'), url: h.text('url') }
+  })
+  return {
+    name: head.text('name'),
+    tagline: head.text('tagline'),
+    heroTitle: head.text('heroTitle'),
+    heroText: head.text('heroText'),
+    email: head.optionalText('email') ?? '',
+    links,
+    url: head.text('url').replace(/\/$/, ''),
+  }
+}
+
+function loadPage(root: string, slug: 'about' | 'contact'): Page {
+  const file = `content/pages/${slug}.md`
+  const { data, body } = parseFrontmatter(readFileSync(join(root, 'pages', `${slug}.md`), 'utf8'), file)
+  const head = new Header(data, file)
+  return {
+    slug,
+    sheet: head.text('sheet'),
+    title: head.text('title'),
+    html: renderMarkdown(body, { dir: join(root, 'pages'), url: '/content/pages', file }),
+  }
+}
+
+export interface LoadOptions {
+  /** Show posts and work sheets marked draft: true. On while writing (npm run dev), off for the live site. */
+  includeDrafts?: boolean
+}
+
+export function loadContent(root: string, options: LoadOptions = {}): Content {
+  const works: Work[] = entries(root, 'work').map((e) => ({
+    slug: e.slug,
+    sheet: e.head.text('sheet'),
+    title: e.head.text('title'),
+    field: e.head.oneOf('field', FIELDS),
+    kind: e.head.text('kind'),
+    summary: e.head.text('summary'),
+    image: image(e, 'image', 'alt'),
+    mat: e.head.oneOf('mat', ['white', 'black'] as const, 'white'),
+    featured: e.head.flag('featured'),
+    lead: e.head.flag('lead'),
+    year: e.head.optionalText('year'),
+    credit: e.head.optionalText('credit'),
+    model: model(e),
+    draft: e.head.flag('draft'),
+    html: html(e),
+  }))
+
+  const tools: Tool[] = entries(root, 'tools').map((e) => ({
+    slug: e.slug,
+    sheet: e.head.text('sheet'),
+    title: e.head.text('title'),
+    summary: e.head.text('summary'),
+    url: e.head.text('url'),
+    repo: e.head.text('repo'),
+    version: e.head.text('version'),
+    image: image(e, 'image', 'alt'),
+    featured: e.head.flag('featured'),
+    html: html(e),
+  }))
+
+  checkSheets([
+    ...works.map((w) => ({ sheet: w.sheet, series: w.field, file: `content/work/${w.slug}/index.md` })),
+    ...tools.map((t) => ({ sheet: t.sheet, series: 'tools' as const, file: `content/tools/${t.slug}/index.md` })),
+  ])
+  // Drafts keep their sheet numbers in the check above, so a number can't be given out twice.
+  const shownWorks = works.filter((w) => options.includeDrafts || !w.draft)
+  if (works.filter((w) => w.lead).length > 1) {
+    throw new Error('content/work: only one work can have "lead: true" (the big plate on the home page)')
+  }
+
+  const allPosts = entries(root, 'journal').map((e) => {
+    const cover = e.head.optionalText('cover')
+    return {
+      slug: e.slug,
+      title: e.head.text('title'),
+      date: e.head.date('date'),
+      topic: e.head.text('topic'),
+      summary: e.head.text('summary'),
+      cover: cover ? readImage(cover, e.head.text('coverAlt'), e) : undefined,
+      draft: e.head.flag('draft'),
+      html: html(e),
+    }
+  })
+  // Only published posts get revision numbers, so a draft never shifts the numbers on the live site.
+  const published = withRevisions(allPosts.filter((p) => !p.draft))
+  const drafts = options.includeDrafts ? allPosts.filter((p) => p.draft).map((p) => ({ ...p, rev: 'Draft' })) : []
+  const posts = [...drafts, ...published].sort((a, b) => b.date.localeCompare(a.date))
+
+  const bySheet = <T extends { sheet: string }>(a: T, b: T) => sheetValue(a.sheet) - sheetValue(b.sheet)
+  return {
+    site: loadSite(root),
+    works: shownWorks.sort(bySheet),
+    tools: tools.sort(bySheet),
+    posts,
+    pages: { about: loadPage(root, 'about'), contact: loadPage(root, 'contact') },
+  }
+}

@@ -1,0 +1,153 @@
+// The drawing rules of the 3D viewer, kept apart from three.js so they can be tested on their own: which sizes a
+// view dimensions, how a flat view fits its sheet, the scale bar's blocks, and when the model loads and turns.
+
+export type View = 'plan' | 'front' | 'side' | 'axo'
+export const VIEWS: readonly View[] = ['plan', 'front', 'side', 'axo']
+export const VIEW_NAMES: Record<View, string> = { plan: 'Plan', front: 'Front', side: 'Side', axo: 'Axonometric' }
+
+/**
+ * The two looks (3D viewer board V-1): Lines, look A, inks every fold and outline on the sheet's paper, black on
+ * white or white on the blueprint; Clay, look B, shades the form in soft grey under one light and inks only the
+ * sharp folds and outlines, on the white picture mat in both modes, like the site's other pictures.
+ */
+export type Look = 'lines' | 'clay'
+export const LOOKS: readonly Look[] = ['lines', 'clay']
+export const LOOK_NAMES: Record<Look, string> = { lines: 'Lines', clay: 'Clay' }
+/** How sharp a fold (change of facing) or a step in depth has to be before it is inked, in each look. */
+export const EDGE_THRESHOLDS: Record<Look, { fold: number; depth: number }> = {
+  lines: { fold: 0.12, depth: 0.0015 },
+  clay: { fold: 0.35, depth: 0.004 },
+}
+/** The look a visitor picked last, kept in their browser so it follows them from sheet to sheet. */
+export const LOOK_KEY = 'gil-model-look'
+export function savedLook(value: string | null): Look {
+  return value === 'clay' ? 'clay' : 'lines'
+}
+
+/** Width, depth and height in mm, as the part sits on the print bed. */
+export type SizeMm = readonly [number, number, number]
+
+/** Seconds for one slow turn of the turntable. */
+export const TURN_SECONDS = 40
+/** How far an arrow key turns the model. */
+export const KEY_TURN_DEGREES = 15
+
+/** The across and up sizes a flat view shows, in mm: a plan shows width and depth, the elevations show height. */
+export function viewExtents(view: Exclude<View, 'axo'>, [w, d, h]: SizeMm): [number, number] {
+  if (view === 'plan') return [w, d]
+  if (view === 'front') return [w, h]
+  return [d, h]
+}
+
+/** The axonometric's elevation, 35.26° above the horizon: it starts as an isometric view and keeps this tilt as it turns. */
+export const AXO_ELEVATION = Math.asin(1 / Math.sqrt(3))
+/** How far a visitor can tilt the model by dragging, as elevations above the horizon. */
+export const TILT_RANGE: readonly [number, number] = [(10 * Math.PI) / 180, (60 * Math.PI) / 180]
+
+export interface TurnBounds {
+  /** furthest any point is from the vertical axis the model turns on */
+  half: number
+  /** highest and lowest any point can appear, at any turn and any tilt in TILT_RANGE */
+  top: number
+  bottom: number
+}
+
+/**
+ * The room the model needs on a turntable, measured from its points: `up` is each point's height above the middle
+ * and `out` its distance from the turning axis. Seen from an elevation e, a point appears at up·cos e ± out·sin e,
+ * the sign depending on the turn, so the highest and lowest of those over the tilt range never leave the frame.
+ */
+export function turnBounds(up: ArrayLike<number>, out: ArrayLike<number>): TurnBounds {
+  const steps = 6
+  const elevations = [AXO_ELEVATION]
+  for (let i = 0; i <= steps; i++) elevations.push(TILT_RANGE[0] + ((TILT_RANGE[1] - TILT_RANGE[0]) * i) / steps)
+  const cos = elevations.map(Math.cos)
+  const sin = elevations.map(Math.sin)
+  let half = 0
+  let top = -Infinity
+  let bottom = Infinity
+  for (let i = 0; i < up.length; i++) {
+    const u = up[i] ?? 0
+    const o = out[i] ?? 0
+    if (o > half) half = o
+    for (let k = 0; k < cos.length; k++) {
+      const c = u * (cos[k] ?? 1)
+      const s = o * (sin[k] ?? 0)
+      if (c + s > top) top = c + s
+      if (c - s < bottom) bottom = c - s
+    }
+  }
+  if (!Number.isFinite(top)) return { half: 1, top: 1, bottom: -1 }
+  return { half, top, bottom }
+}
+
+/** The camera's box for the turning model, in the model's units, with a little room round it. */
+export function fitTurntable(b: TurnBounds, aspect: number, room = 1.06) {
+  let x = b.half * room
+  let top = b.top * room
+  let bottom = b.bottom * room
+  const tall = top - bottom
+  if ((2 * x) / tall > aspect) {
+    const extra = ((2 * x) / aspect - tall) / 2
+    top += extra
+    bottom -= extra
+  } else {
+    x = (tall * aspect) / 2
+  }
+  return { left: -x, right: x, top, bottom }
+}
+
+/** Room round a flat view for its dimension lines (right and below) and the scale bar (bottom left), in px. */
+export const SHEET_MARGINS = { left: 24, right: 72, top: 24, bottom: 96 } as const
+
+/**
+ * Fits a flat view's extents inside the sheet's margins. Returns the scale in px per mm, and where the middle of
+ * the part lands on the sheet, so the dimension lines and the scale bar always have their room.
+ */
+export function fitFlatView(extents: [number, number], width: number, height: number) {
+  const m = SHEET_MARGINS
+  const across = Math.max(1, width - m.left - m.right)
+  const up = Math.max(1, height - m.top - m.bottom)
+  const pxPerMm = Math.min(across / extents[0], up / extents[1])
+  return { pxPerMm, cx: m.left + across / 2, cy: m.top + up / 2 }
+}
+
+/**
+ * Block length for a four-block scale bar: the longest round length whose bar stays within half the drawing's width
+ * (and at least 96 px, so its 0 and its length never touch), so it reads as a reference, never longer than the part.
+ */
+export function scaleBarBlock(pxPerMm: number, drawingPx: number): number {
+  const steps = [1, 2, 5, 10, 20, 50, 100, 200, 500]
+  const room = Math.max(96, drawingPx / 2)
+  let pick = steps[0] ?? 1
+  for (const mm of steps) if (4 * mm * pxPerMm <= room) pick = mm
+  return pick
+}
+
+/** Dimensions read in whole millimetres, as on a drawing. */
+export function mm(value: number): string {
+  return `${String(Math.round(value))} mm`
+}
+
+/** The size line in the title block: width × depth × height. */
+export function sizeLine(size: SizeMm): string {
+  return `${size.map((v) => String(Math.round(v))).join(' × ')} mm`
+}
+
+export interface Visitor {
+  saveData: boolean
+  reducedMotion: boolean
+}
+
+/**
+ * Visitors who asked to save data get a button, so the model only downloads when they want it. Everyone else gets
+ * the model as it scrolls into view. It turns on its own unless the visitor asked for less motion.
+ */
+export function loadPlan(v: Visitor): { load: 'button' | 'in-view'; turn: boolean } {
+  return { load: v.saveData ? 'button' : 'in-view', turn: !v.reducedMotion }
+}
+
+/** File size in the words of the load button: "0.6 MB". */
+export function megabytes(bytes: number): string {
+  return `${(Math.max(bytes, 100_000) / 1_000_000).toFixed(1)} MB`
+}

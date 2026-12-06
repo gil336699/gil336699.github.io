@@ -1,0 +1,383 @@
+// Every page of the site, as a sheet in the set. Each takes the loaded content and returns its body.
+import type { Content, Post, Tool, Work } from '../lib/content'
+import { formatDate } from '../lib/format'
+import { SERIES, type Field } from '../lib/sheets'
+import type { Model } from '../lib/models'
+import { LOOKS, LOOK_NAMES, VIEWS, VIEW_NAMES, megabytes, sizeLine } from '../viewer/drawing'
+import { Card, PageHead, Picture, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
+
+const FIELD_NAME: Record<Field, string> = { medical: 'Medical', design: 'Design', fun: 'Fun' }
+
+export type Filter = 'all' | Field
+
+const FILTERS: { key: Filter; label: string; href: string; tip: string }[] = [
+  { key: 'all', label: 'All', href: '/work/', tip: 'Every sheet' },
+  { key: 'medical', label: 'Medical', href: '/work/medical/', tip: 'Medical and scientific illustration, M-100' },
+  { key: 'design', label: 'Design', href: '/work/design/', tip: 'Design work and systems, D-200' },
+  { key: 'fun', label: 'Fun', href: '/work/fun/', tip: 'Prints and making, F-400' },
+]
+
+function Filters({ on }: { on: Filter }) {
+  return (
+    <nav className="filters" aria-label="Filter work">
+      {FILTERS.map((f) => (
+        <TipLink key={f.key} href={f.href} tip={f.tip} current={f.key === on}>
+          {f.label}
+        </TipLink>
+      ))}
+    </nav>
+  )
+}
+
+function WorkCard({ w, eager }: { w: Work; eager?: boolean }) {
+  return (
+    <Card img={w.image} sheet={w.sheet} title={w.title} href={`/work/${w.slug}/`} end={FIELD_NAME[w.field]} mat={w.mat} eager={eager} />
+  )
+}
+
+function ToolCard({ t }: { t: Tool }) {
+  return (
+    <Card
+      img={t.image}
+      sheet={t.sheet}
+      title={t.title}
+      href={t.url}
+      end={`v${t.version}`}
+      extra={
+        <>
+          <p>{t.summary}</p>
+          <TipLink href={t.repo} tip={`The code for ${t.title} on GitHub`} className="source">
+            Source code
+          </TipLink>
+        </>
+      }
+    />
+  )
+}
+
+export function HomePage({ c }: { c: Content }) {
+  const lead = c.works.find((w) => w.lead) ?? c.works[0]
+  const featured = c.works.filter((w) => w.featured && w !== lead).slice(0, 6)
+  const tools = c.tools.filter((t) => t.featured).slice(0, 4)
+  return (
+    <>
+      <section className="hero">
+        <div className="hero-copy">
+          <h1>{c.site.heroTitle}</h1>
+          <p className="hero-text">{c.site.heroText}</p>
+        </div>
+        {lead ? (
+          <figure className="hero-plate">
+            <a href={`/work/${lead.slug}/`} className="plate-link">
+              <div className={`plate mat-${lead.mat}`}>
+                <Picture img={lead.image} eager />
+              </div>
+            </a>
+            <figcaption className="tag">
+              <span className="no">{lead.sheet}</span>
+              <span className="title">{lead.title}</span>
+              <span className="end">{FIELD_NAME[lead.field]}</span>
+            </figcaption>
+          </figure>
+        ) : null}
+      </section>
+
+      <SectionHead n="01" title="Selected work">
+        <TipLink href="/work/" tip="Every sheet in the set" className="more">
+          All work, {c.works.length} sheets
+        </TipLink>
+      </SectionHead>
+      <div className="cards three">
+        {featured.map((w) => (
+          <WorkCard key={w.slug} w={w} />
+        ))}
+      </div>
+
+      <SectionHead n="02" title="Tools I built">
+        <TipLink href="/tools/" tip="Every app, with links to the code" className="more">
+          All tools, {c.tools.length} apps
+        </TipLink>
+      </SectionHead>
+      <div className="cards four">
+        {tools.map((t) => (
+          <Card key={t.slug} img={t.image} sheet={t.sheet} title={t.title} href={t.url} end={`v${t.version}`} />
+        ))}
+      </div>
+
+      <SectionHead n="03" title="Journal">
+        <TipLink href="/journal/" tip="Every journal entry" className="more">
+          All entries
+        </TipLink>
+      </SectionHead>
+      <RevTable posts={c.posts.slice(0, 3)} />
+    </>
+  )
+}
+
+export function WorkIndexPage({ c, filter }: { c: Content; filter: Filter }) {
+  const shown = filter === 'all' ? c.works : c.works.filter((w) => w.field === filter)
+  return (
+    <>
+      <PageHead sheet={filter === 'all' ? 'A-100' : `${SERIES[filter].letter}-${String(SERIES[filter].base)}`} title="Work">
+        <p>Each piece is one sheet. The letter tells you the series, and the number its place in it.</p>
+      </PageHead>
+      <SectionHead n="01" title={filter === 'all' ? 'Sheet index' : SERIES[filter].name}>
+        <Filters on={filter} />
+      </SectionHead>
+      <dl className="legend" aria-label="Sheet series">
+        {(['medical', 'design', 'tools', 'fun'] as const).map((s) => (
+          <div key={s}>
+            <dt className="mono">
+              {SERIES[s].letter}-{SERIES[s].base}
+            </dt>
+            <dd>{s === 'tools' ? <a href="/tools/">{SERIES[s].name}</a> : SERIES[s].name}</dd>
+          </div>
+        ))}
+      </dl>
+      {shown.length > 0 ? (
+        <div className="cards three">
+          {shown.map((w, i) => (
+            <WorkCard key={w.slug} w={w} eager={i < 3} />
+          ))}
+        </div>
+      ) : (
+        <p className="empty">No sheets in this series yet.</p>
+      )}
+    </>
+  )
+}
+
+function Pager({ prev, next }: { prev?: { href: string; label: string }; next?: { href: string; label: string } }) {
+  return (
+    <nav className="pager" aria-label="More sheets">
+      {prev ? (
+        <a href={prev.href} rel="prev">
+          <span className="label">Previous</span>
+          {prev.label}
+        </a>
+      ) : (
+        <span />
+      )}
+      {next ? (
+        <a href={next.href} rel="next" className="next">
+          <span className="label">Next</span>
+          {next.label}
+        </a>
+      ) : null}
+    </nav>
+  )
+}
+
+/**
+ * The 3D model under a sheet's picture: a drawing frame with its title block. Without a script it says so; the
+ * script in src/client/main.ts loads the viewer as the frame scrolls into view and shows the view buttons.
+ */
+function ModelPlate({ model, title }: { model: Model; title: string }) {
+  return (
+    <figure
+      className="model"
+      data-model={model.src}
+      data-size={model.sizeMm.join(' ')}
+      data-bytes={model.bytes}
+      data-title={title}
+    >
+      <div className="model-stage">
+        <p className="model-note">The 3D model needs JavaScript to show.</p>
+        <button type="button" className="model-load" hidden>
+          View in 3D, {megabytes(model.bytes)}
+        </button>
+        <svg className="model-marks" aria-hidden="true" />
+      </div>
+      <figcaption className="model-tb">
+        <span className="model-k">3D model</span>
+        <span className="model-size">{sizeLine(model.sizeMm)}</span>
+        <span className="model-controls" hidden>
+          <span className="seg" role="group" aria-label="Look">
+            {LOOKS.map((l) => (
+              <button key={l} type="button" data-look={l} aria-pressed={l === 'lines'}>
+                {LOOK_NAMES[l]}
+              </button>
+            ))}
+          </span>
+          <span className="seg" role="group" aria-label="Drawing view">
+            {VIEWS.map((v) => (
+              <button key={v} type="button" data-view={v} aria-pressed={v === 'axo'} aria-label={v === 'axo' ? VIEW_NAMES[v] : undefined}>
+                {v === 'axo' ? (
+                  <>
+                    Axo<span className="model-long">nometric</span>
+                  </>
+                ) : (
+                  VIEW_NAMES[v]
+                )}
+              </button>
+            ))}
+          </span>
+          <button type="button" className="model-turn">
+            Pause
+          </button>
+        </span>
+      </figcaption>
+    </figure>
+  )
+}
+
+export function WorkPage({ c, w }: { c: Content; w: Work }) {
+  const i = c.works.indexOf(w)
+  const prev = c.works[i - 1]
+  const next = c.works[i + 1]
+  const rows: [string, string][] = [
+    ['Sheet', w.sheet],
+    ['Field', SERIES[w.field].name],
+    ['Kind', w.kind],
+  ]
+  if (w.year) rows.push(['Year', w.year])
+  if (w.credit) rows.push(['Credit', w.credit])
+  return (
+    <article className="sheet-view">
+      <PageHead sheet={w.sheet} title={w.title} stamp={w.draft}>
+        <p>{w.summary}</p>
+      </PageHead>
+      <figure className="big-plate">
+        <div className={`plate mat-${w.mat}`}>
+          <Picture img={w.image} eager />
+        </div>
+      </figure>
+      {w.model && <ModelPlate model={w.model} title={w.title} />}
+      <div className="sheet-body">
+        <dl className="tblock">
+          {rows.map(([k, v]) => (
+            <div key={k}>
+              <dt>{k}</dt>
+              <dd>{v}</dd>
+            </div>
+          ))}
+        </dl>
+        <Prose html={w.html} />
+      </div>
+      <Pager
+        prev={prev ? { href: `/work/${prev.slug}/`, label: `${prev.sheet} ${prev.title}` } : undefined}
+        next={next ? { href: `/work/${next.slug}/`, label: `${next.sheet} ${next.title}` } : undefined}
+      />
+    </article>
+  )
+}
+
+export function ToolsPage({ c }: { c: Content }) {
+  return (
+    <>
+      <PageHead sheet="T-300" title="Tools">
+        <p>Free apps I built for my own work. They run in the browser, and your files stay on your computer.</p>
+      </PageHead>
+      <div className="cards three tools">
+        {c.tools.map((t) => (
+          <ToolCard key={t.slug} t={t} />
+        ))}
+      </div>
+    </>
+  )
+}
+
+export function JournalPage({ c }: { c: Content }) {
+  return (
+    <>
+      <PageHead sheet="R" title="Journal">
+        <p>Notes on what I am drawing, building and printing. Each entry is a revision, newest first.</p>
+      </PageHead>
+      <RevTable posts={c.posts} />
+    </>
+  )
+}
+
+export function PostPage({ c, p }: { c: Content; p: Post }) {
+  const i = c.posts.indexOf(p)
+  const newer = c.posts[i - 1]
+  const older = c.posts[i + 1]
+  return (
+    <article className="post">
+      <PageHead sheet={p.rev} title={p.title} stamp={p.draft}>
+        <p>{p.summary}</p>
+      </PageHead>
+      <dl className="tblock inline">
+        <div>
+          <dt>Rev</dt>
+          <dd>{p.rev}</dd>
+        </div>
+        <div>
+          <dt>Date</dt>
+          <dd>
+            <time dateTime={p.date}>{formatDate(p.date)}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Topic</dt>
+          <dd>{p.topic}</dd>
+        </div>
+      </dl>
+      {p.cover ? (
+        <figure className="big-plate">
+          <div className="plate mat-white">
+            <Picture img={p.cover} eager />
+          </div>
+        </figure>
+      ) : null}
+      <Prose html={p.html} />
+      <Pager
+        prev={older ? { href: `/journal/${older.slug}/`, label: `${older.rev} ${older.title}` } : undefined}
+        next={newer ? { href: `/journal/${newer.slug}/`, label: `${newer.rev} ${newer.title}` } : undefined}
+      />
+    </article>
+  )
+}
+
+export function AboutPage({ c }: { c: Content }) {
+  const page = c.pages.about
+  return (
+    <>
+      <PageHead sheet={page.sheet} title={page.title} />
+      <Prose html={page.html} />
+    </>
+  )
+}
+
+export function ContactPage({ c }: { c: Content }) {
+  const page = c.pages.contact
+  const rows = [...(c.site.email ? [{ label: 'Email', url: `mailto:${c.site.email}`, text: c.site.email }] : []),
+    ...c.site.links.map((l) => ({ label: l.label, url: l.url, text: l.url.replace(/^https?:\/\//, '').replace(/\/$/, '') }))]
+  return (
+    <>
+      <PageHead sheet={page.sheet} title={page.title} />
+      <Prose html={page.html} />
+      <table className="rev contact">
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.url}>
+              <th scope="row">{r.label}</th>
+              <td>
+                <Tip text={r.label === 'Email' ? 'Opens your email app' : `Opens my ${r.label} page`}>
+                  {(id) => (
+                    <a href={r.url} aria-describedby={id} rel="me">
+                      {r.text}
+                    </a>
+                  )}
+                </Tip>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </>
+  )
+}
+
+export function NotFoundPage() {
+  return (
+    <>
+      <PageHead sheet="X-404" title="Sheet not found">
+        <p>This page isn't in the set. It may have moved.</p>
+      </PageHead>
+      <p className="prose">
+        <a href="/">Go to the index sheet</a>
+      </p>
+    </>
+  )
+}

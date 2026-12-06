@@ -1,0 +1,33 @@
+name: Pages
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: true }
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: { name: github-pages, url: '${{ steps.deployment.outputs.page_url }}' }
+    steps:
+      - uses: actions/checkout@v4
+      # The park engines in vendor/ are public submodules.
+      - run: git submodule update --init vendor/voronoi-studio vendor/route-map-studio
+      # content/ is private: fetched at the pinned commit with the read-only deploy key (see ci.yml). Only the built
+      # site is published, as a Pages artifact; the content's files never go into this public repository.
+      - id: content
+        run: echo "sha=$(git rev-parse HEAD:content)" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          repository: gil336699/portfolio-content
+          ref: ${{ steps.content.outputs.sha }}
+          path: content
+          ssh-key: ${{ secrets.CONTENT_DEPLOY_KEY }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - run: npm run build
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: dist, retention-days: 1 }
+      - id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,13 @@
+node_modules/
+dist/
+dist-ssr/
+coverage/
+.DS_Store
+*.log
+.env
+.env.*
+
+# Local test files and QA screenshots
+local/
+
+# content/ is a private submodule (texts, pictures and models). Its own .gitignore keeps confidential drafts out.

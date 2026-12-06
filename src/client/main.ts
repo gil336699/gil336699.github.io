@@ -1,0 +1,184 @@
+// The only script on the site. It draws the zone marks round the screen sheet in the browser's millimetres,
+// picks the scale bar's length, and shows a new park in the key plan on each reload or visit. On a sheet with a 3D
+// model it also loads the viewer (with three.js) as its own file, only when the model comes into view. Everything
+// else is plain HTML.
+import { parkForPage } from '../lib/keyplan'
+import { loadPlan, megabytes } from '../viewer/drawing'
+import { NOMINAL_PX_PER_MM, barFor, fieldEdges, zoneLetter } from '../lib/zones'
+
+document.documentElement.classList.add('js')
+
+function drawZones() {
+  const sheet = document.querySelector<HTMLElement>('[data-sheet]')
+  if (!sheet) return
+  const pxPerMm = NOMINAL_PX_PER_MM
+  for (const strip of sheet.querySelectorAll<HTMLElement>('.zone-strip')) {
+    if (strip.offsetParent === null) {
+      strip.replaceChildren()
+      continue
+    }
+    const across = strip.dataset.edge === 'top' || strip.dataset.edge === 'bottom'
+    const lengthPx = across ? sheet.offsetWidth : sheet.offsetHeight
+    const edges = fieldEdges(lengthPx / pxPerMm).map((v) => v * pxPerMm)
+    const parts: HTMLElement[] = []
+    edges.slice(0, -1).forEach((start, i) => {
+      const field = document.createElement('span')
+      field.textContent = across ? String(i + 1) : zoneLetter(i)
+      field.style.setProperty(across ? 'left' : 'top', `${String(start)}px`)
+      field.style.setProperty(across ? 'width' : 'height', `${String((edges[i + 1] ?? start) - start)}px`)
+      parts.push(field)
+    })
+    const centre = document.createElement('i')
+    centre.className = 'centre'
+    centre.style.setProperty(across ? 'left' : 'top', `${String(lengthPx / 2)}px`)
+    parts.push(centre)
+    strip.replaceChildren(...parts)
+  }
+  drawScaleBars()
+}
+
+/** Gives each footer scale bar the longest length (50, 20 or 10 mm) that fits its cell, with room for "mm". */
+function drawScaleBars() {
+  for (const bar of document.querySelectorAll<HTMLElement>('[data-scale-bar]')) {
+    const cell = bar.parentElement
+    if (!cell || bar.offsetParent === null) continue
+    const pad = getComputedStyle(cell)
+    const room = cell.clientWidth - parseFloat(pad.paddingLeft) - parseFloat(pad.paddingRight) - 24
+    const { length, block } = barFor(room)
+    bar.style.setProperty('--len', String(length))
+    bar.style.setProperty('--seg', String(block))
+    const labels = bar.querySelectorAll('.sb-n')
+    if (labels[1]) labels[1].textContent = String(length / 2)
+    if (labels[2]) labels[2].textContent = `${String(length)} mm`
+  }
+}
+
+let queued = false
+function redraw() {
+  if (queued) return
+  queued = true
+  requestAnimationFrame(() => {
+    queued = false
+    drawZones()
+  })
+}
+
+// Redraw when the sheet changes size, and when the window moves to a screen with another pixel density.
+const sheet = document.querySelector('[data-sheet]')
+if (sheet) new ResizeObserver(redraw).observe(sheet)
+function watchDensity() {
+  matchMedia(`(resolution: ${String(devicePixelRatio)}dppx)`).addEventListener(
+    'change',
+    () => {
+      redraw()
+      watchDensity()
+    },
+    { once: true },
+  )
+}
+watchDensity()
+drawZones()
+
+// ---- the key plan's park: new on each reload or visit, the same while browsing ----
+// Every page inlines park 0. The park picked for this tab is kept in sessionStorage, so going from page to page
+// keeps it, while a reload or a new tab picks another from /park/<n>.svg (never the one just shown). The saved
+// park carries the pool's fingerprint, so after a new build an open tab drops the old drawing for a new one.
+const PARK_KEY = 'gil-park'
+interface PickedPark {
+  n: number
+  svg: string
+  id: string
+}
+
+function showPark(picked: PickedPark) {
+  for (const plan of document.querySelectorAll<HTMLElement>('.keyplan[data-park]')) {
+    const art = plan.querySelector('.kp-art')
+    if (!art || plan.dataset.park === String(picked.n)) continue
+    const here = (plan.dataset.here ?? '').split(' ').filter(Boolean)
+    art.innerHTML = parkForPage(picked.svg, plan.dataset.prefix ?? 'kpf', here) // the printed copy follows by reference
+    plan.dataset.park = String(picked.n)
+  }
+}
+
+function readPark(id: string): PickedPark | null {
+  try {
+    const saved: unknown = JSON.parse(sessionStorage.getItem(PARK_KEY) ?? 'null')
+    if (saved && typeof saved === 'object' && 'n' in saved && 'svg' in saved && 'id' in saved && typeof saved.n === 'number' && typeof saved.svg === 'string' && saved.id === id)
+      return { n: saved.n, svg: saved.svg, id }
+  } catch {
+    // storage blocked or the entry spoiled: pick afresh
+  }
+  return null
+}
+
+async function pickPark() {
+  const plan = document.querySelector<HTMLElement>('.keyplan[data-park]')
+  if (!plan) return
+  const size = Number(plan.dataset.pool)
+  const id = plan.dataset.poolId ?? ''
+  const saved = readPark(id)
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined
+  if (saved && saved.n < size && nav?.type !== 'reload') {
+    showPark(saved)
+    return
+  }
+  if (!(size > 1)) return
+  const last = saved?.n ?? Number(plan.dataset.park)
+  let n = Math.floor(Math.random() * (size - 1))
+  if (n >= last) n++
+  try {
+    const res = await fetch(`/park/${String(n)}.svg?v=${id}`) // a new build gets past the browser's cache
+    if (!res.ok) return
+    const picked = { n, svg: await res.text(), id }
+    showPark(picked)
+    try {
+      sessionStorage.setItem(PARK_KEY, JSON.stringify(picked))
+    } catch {
+      // storage full or blocked: this page still shows the new park
+    }
+  } catch {
+    // offline: keep the park the page came with
+  }
+}
+void pickPark()
+
+// ---- the 3D model on a work sheet ----
+function setUpModels() {
+  const figures = document.querySelectorAll<HTMLElement>('figure[data-model]')
+  if (!figures.length) return
+  const connection = (navigator as Navigator & { connection?: { saveData?: boolean } }).connection
+  const plan = loadPlan({
+    saveData: connection?.saveData === true,
+    reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+  })
+  for (const fig of figures) {
+    const note = fig.querySelector<HTMLElement>('.model-note')
+    const start = () => {
+      import('../viewer/viewer')
+        .then((m) => m.startViewer(fig, plan.turn))
+        .catch(() => {
+          if (note) note.textContent = 'The 3D viewer didn’t load. Reload the page to try again.'
+        })
+    }
+    if (plan.load === 'button') {
+      const button = fig.querySelector<HTMLButtonElement>('.model-load')
+      if (!button) continue
+      button.textContent = `View in 3D, ${megabytes(Number(fig.dataset.bytes))}`
+      button.hidden = false
+      if (note) note.hidden = true
+      button.addEventListener('click', () => {
+        button.hidden = true
+        start()
+      }, { once: true })
+      continue
+    }
+    if (note) note.textContent = 'The 3D model loads as it comes into view.'
+    const seen = new IntersectionObserver((entries) => {
+      if (!entries.some((e) => e.isIntersecting)) return
+      seen.disconnect()
+      start()
+    }, { rootMargin: '200px' })
+    seen.observe(fig)
+  }
+}
+setUpModels()

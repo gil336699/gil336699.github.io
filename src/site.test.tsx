@@ -3,6 +3,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { renderToStaticMarkup } from 'react-dom/server'
+import { IsoSheet, TITLE_FITS } from './components/zones'
 import { fillTemplate, renderSite } from './entry-server'
 import { loadContent } from './lib/content'
 import { PRINT_INSET } from './lib/zones'
@@ -321,8 +323,15 @@ describe('the logo and the icons', () => {
   })
 
   it('drops a long title on the printed sheet to the next ISO size down, so it stays on one line', () => {
-    const titleClass = (path: string) => /<div class="(t-title[^"]*)">/.exec(live.find((p) => p.path === path)?.html ?? '')?.[1]
-    expect(titleClass('/work/mouse-brain-atlas-model/')).toBe('t-title')
-    expect(titleClass('/work/parthanatos-mechanism/')).toBe('t-title long')
+    const titleClass = (title: string) =>
+      /<div class="(t-title[^"]*)">/.exec(
+        renderToStaticMarkup(<IsoSheet name="Gil Chen" title={title} sheet="M-101" revised="2026-12-06" address="/work/x/" />),
+      )?.[1]
+    const fits = 'Mouse brain atlas model'
+    const long = 'A title long enough to run past the title block'
+    expect(fits.length).toBeLessThanOrEqual(TITLE_FITS)
+    expect(long.length).toBeGreaterThan(TITLE_FITS)
+    expect(titleClass(fits)).toBe('t-title')
+    expect(titleClass(long)).toBe('t-title long')
   })
 })

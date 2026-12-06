@@ -131,6 +131,13 @@ describe('the pool of parks', () => {
     },
     60_000,
   )
+
+  // An Apple silicon Mac and the Linux x64 machine that builds the site once made different parks (pool 043a0b14
+  // against 7b36e642), because Math.sin, Math.cos and Math.atan2 differ in the last bit between chips. Both must make
+  // this pool. If you change the parks on purpose, put the new id here and check that CI passes with it too.
+  it('is the same on every computer', () => {
+    expect(poolId()).toBe('2b421fe8')
+  })
 })
 
 describe('the SVG', () => {

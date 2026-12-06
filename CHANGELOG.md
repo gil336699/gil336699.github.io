@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.1 2026-12-06
+
+- The footer parks now come out the same, bit for bit, on a Mac and on the machine that builds the live site. Before, the sine, cosine and arctangent behind them could differ in the last digit between the two kinds of chip. That moved a red walk in two parks by 0.1 px, and every page then looked changed, so a check of the live site against a Mac build couldn't tell a real difference from noise.
+- Five parks have red walks that moved by at most 0.08 px in the footer, too little to see. The lawns, lake, wall and fountain are unchanged, and the same 24 parks pass every check.
+
 ## 0.6.0 2026-12-06
 
 A work can show its 3D model.

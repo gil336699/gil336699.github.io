@@ -14,6 +14,7 @@ import { difference, offset } from '../../vendor/voronoi-studio/src/voronoi/shap
 import { buildGraph, nearestNode, shortestPath } from '../../vendor/route-map-studio/src/map/graph'
 import type { Feature, LonLat } from '../../vendor/route-map-studio/src/map/types'
 import { DOOR, PLAN, ROOMS, type RoomKey } from '../lib/keyplan'
+import { withSteadyMath } from './steady-math'
 
 export type Pt = [number, number]
 export type { Polygon }
@@ -130,7 +131,15 @@ export const WALL_WALK_COST = 3
 /** What ending on the wall walk adds to a walk, in units, so a walk ends on a path beside its garden where it can. */
 export const WALL_END_COST = 4
 
-export function makePark(seed: number, { wallCost = WALL_WALK_COST, wallEnd = WALL_END_COST }: { wallCost?: number; wallEnd?: number } = {}): Park {
+/**
+ * The park for one seed, the same bits on every computer: Math.sin, Math.cos and Math.atan2 differ in the last bit
+ * between chips, so they run as the steady versions while the park is made (steady-math.ts).
+ */
+export function makePark(seed: number, costs: { wallCost?: number; wallEnd?: number } = {}): Park {
+  return withSteadyMath(() => buildPark(seed, costs))
+}
+
+function buildPark(seed: number, { wallCost = WALL_WALK_COST, wallEnd = WALL_END_COST }: { wallCost?: number; wallEnd?: number }): Park {
   const problems: string[] = []
   const rng = createRng(seed * 7919 + 13)
 

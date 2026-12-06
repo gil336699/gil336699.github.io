@@ -220,6 +220,8 @@ Each seed is checked, and a park is left out if:
 
 `npm run build` keeps the first 24 seeds that pass (seeds 1 to 40, about 5 seconds) and writes each as `/park/<n>.svg`, 9.8 to 11 KB, or 3.3 to 3.6 KB compressed. Every page inlines the first one. The page script keeps the park it picked for the tab in session storage: going from page to page keeps it, while a reload or a new tab fetches another, never the one just shown. The saved park carries a fingerprint of the build's parks (`poolId` in `src/park/pool.ts`), so a tab left open across a release drops the old drawing, and the files are fetched with that fingerprint so no cache hands back an old one. One SVG serves every page and both modes, because `site.css` sets every colour and line weight and the page marks its own garden.
 
+The parks come out the same, bit for bit, on every computer, so a build on a Mac matches the live site file for file. That takes care: `Math.sin`, `Math.cos` and `Math.atan2` are compiled C, and they differ in the last bit between an Apple silicon Mac and the Linux x64 machine that builds the site, for about 1 in 200 inputs. That was enough to move a red walk in 2 of the 24 parks by 0.1 px, and it changed the fingerprint on every page. So `makePark` swaps in plain JavaScript versions of the three (`src/park/steady-math.ts`, ported from musl and fdlibm) while it runs. Every `+` and `×` in JavaScript rounds the same way on every chip, and they stay within one unit in the last place of the browser's own, which covers the engines and the geometry libraries too. A test pins the pool's fingerprint, so a build that drifts on either machine fails.
+
 Each garden's link is bigger than its lawn. It covers the garden's whole share of the park, with half of every path round it, plus a square of about 25 px round its letter, so every link holds the 24 px square that WCAG 2.2 asks for (SC 2.5.8) and a tap anywhere on the plan lands on a garden.
 
 The build reads `content/` (`src/lib/content.ts`), checks every header field and sheet number, reads each picture's size so pages don't jump while loading, and stops with a message naming the file and the fix when something is wrong.
@@ -261,7 +263,7 @@ content/          everything on the site: site.yaml, work/, tools/, journal/, pa
 src/lib/          reading content: headers, sheet numbers, pictures, Markdown, dates; zones.ts for the zone marks
 src/client/       main.ts, the one script: screen zone marks, the scale bar's length and the park swap
 src/viewer/       the 3D viewer: viewer.ts (three.js, loaded only on sheets with a model) and drawing.ts, its rules
-src/park/         the park key plan: park.ts makes one from a seed, svg.ts draws it, pool.ts keeps the 24 the site shows
+src/park/         the park key plan: park.ts makes one from a seed, svg.ts draws it, pool.ts keeps the 24 the site shows, steady-math.ts keeps them the same on every computer
 src/components/   the title blocks and shared parts (tooltips, cards, plates)
 src/pages/        one function per kind of page
 src/styles/       site.css, with the design tokens at the top, and tokens.test.ts, which checks them

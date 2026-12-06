@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.2 2026-12-06
+
+- 22 more works, so the Work index goes from 9 sheets to 31. Medical: the skull base surgery thesis animation, cochlear implant surgery, the Mertens' water monitor, dandelion seeds, the LAG3 back cover of Advanced Science, a Nature Neuroscience cover concept, five figures for neuroscience papers, reviews and a talk, and an MRI render of my own brain. Design: the FS Run Club shirt, the scalpel comic, the Dawson lab holiday cards and an ultracentrifuge checklist. Fun: eye line drawings, flame figures, a brain slice render, the Voronoi Studio variations, and the lily pad tray and pattern studies, which were drafts.
+- The lily pad tray shows its 3D model, so two sheets now have one. A test now checks that the viewer loads on exactly the sheets whose text names a model, instead of on the sea slug tray alone.
+
 ## 0.6.1 2026-12-06
 
 - The footer parks now come out the same, bit for bit, on a Mac and on the machine that builds the live site. Before, the sine, cosine and arctangent behind them could differ in the last digit between the two kinds of chip. That moved a red walk in two parks by 0.1 px, and every page then looked changed, so a check of the live site against a Mac build couldn't tell a real difference from noise.

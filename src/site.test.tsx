@@ -277,7 +277,9 @@ describe('the 3D model', () => {
     expect(main).not.toMatch(/from 'three/)
     expect(main).not.toMatch(/from '..\/viewer\/viewer'/)
     expect(main).toContain("import('../viewer/viewer')")
-    expect(live.filter((p) => p.html.includes('data-model=')).map((p) => p.path)).toEqual(['/work/sea-slug-tray/'])
+    const withModel = loadContent(join(root, 'content')).works.filter((w) => w.model).map((w) => `/work/${w.slug}/`)
+    expect(withModel).toContain('/work/sea-slug-tray/')
+    expect(live.filter((p) => p.html.includes('data-model=')).map((p) => p.path).sort()).toEqual(withModel.sort())
   })
 })
 

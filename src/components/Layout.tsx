@@ -31,12 +31,14 @@ export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revis
   children: ReactNode
 }) {
   const revisedText = revised ? formatDate(revised) : 'Not yet'
+  // the home page's title is the site's name, so its strip shows the sheet's own name (Index) instead
+  const stripTitle = pageTitle === site.name ? sheetTitle : pageTitle
   return (
     <>
       <a className="skip" href="#main">
         Skip to content
       </a>
-      <div className="sheet" data-sheet>
+      <div className="sheet" data-sheet id="top">
         <ZoneStrips />
         <div className="frame">
           <header className="tb-head">
@@ -61,6 +63,31 @@ export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revis
               ))}
             </nav>
           </header>
+          {/* The pinned title strip: once the header has scrolled away, src/client/main.ts shows it at the top of the
+              window, so every point of a long sheet says which sheet it is and where it sits in the key plan. Its
+              holder has no height, so showing it moves nothing. */}
+          <div className="tb-pin">
+            <nav className="tb-strip" aria-label="Pinned title strip" data-strip>
+              <TipLink href="#top" tip="Back to the top of this sheet" className="ts-sheet">
+                <span className="ts-in">
+                  <span className="ts-label">Sheet</span>
+                  <span className="ts-num">{sheet}</span>
+                  <span className="ts-title">{stripTitle}</span>
+                </span>
+              </TipLink>
+              <TipLink href="#key-plan" tip="The full key plan, at the foot of this sheet" className="ts-plan">
+                <span className="vh">Full key plan</span>
+                <KeyPlan sheet={sheet} copy="kps" letters={false} />
+              </TipLink>
+              <span className="ts-nav">
+                {NAV.map((n) => (
+                  <TipLink key={n.key} href={n.href} tip={n.tip} current={n.key === nav}>
+                    {n.label}
+                  </TipLink>
+                ))}
+              </span>
+            </nav>
+          </div>
           <main id="main" className="wrap">
             {children}
           </main>
@@ -91,7 +118,7 @@ export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revis
               <ZoneScale />
             </div>
             {/* the plan's width in units, so site.css can keep the cell wide enough for the full-size plan */}
-            <div className="tb-num" style={{ '--pw': String(VIEW.w) } as CSSProperties}>
+            <div className="tb-num" id="key-plan" style={{ '--pw': String(VIEW.w) } as CSSProperties}>
               <span className="label">Sheet</span>
               <span className="mono">{sheet}</span>
               <KeyPlan sheet={sheet} interactive />

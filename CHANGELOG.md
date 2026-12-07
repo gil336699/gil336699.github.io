@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.8.0 2026-12-07
+
+A pinned title strip, so every point of a long sheet says where you are. Before, the sheet number and key plan were only at the top and the foot of the page. Gil picked design A, always shown on phones, from a mood board.
+
+- Once the header scrolls away, a slim strip pins to the top of the window: the sheet number, a small key plan with your garden hatched, the nav, and on wide screens the sheet's title.
+- The sheet number goes back to the top of the sheet, and the small plan jumps to the full key plan in the footer.
+- Phones show the sheet number and the small plan. On a touch screen the strip is 61 px tall so its links keep 44 px targets.
+- It is opaque paper over a heavy rule and appears without motion. It stays off in windows under 30rem tall and on the printed sheet.
+- The page keeps room for the strip above anything it scrolls to, so it never hides a link's target or keyboard focus, and Shift+Tab runs through it in order.
+
 ## 0.7.4 2026-12-07
 
 - M-110: the dandelion's "Working with physics" paragraph now ends "This unique airflow stays stable and adds drag, so the seed falls slowly and steadily." Before, it said the ring steadies the seed "by reducing turbulence", which the study that named the separated vortex ring doesn't say. Set in the site's web copy, in the art's own type, after Gil approved a before-and-after board. The original art file is unchanged.

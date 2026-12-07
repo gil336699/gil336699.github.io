@@ -185,8 +185,56 @@ describe('the key plan', () => {
   it('keeps the footer cell wide enough for the full-size plan, so its links keep 24 px between 1185 and 1700 px', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     // the cell knows the plan's width in units, and site.css turns it into the cell's least width at 3.4 px a unit
-    expect(live[0]?.html).toContain(`<div class="tb-num" style="--pw:${String(VIEW.w)}">`)
+    expect(live[0]?.html).toContain(`<div class="tb-num" id="key-plan" style="--pw:${String(VIEW.w)}">`)
     expect(css).toContain('.tb-foot > .tb-num { min-width: calc(var(--pw) * 3.4px')
+  })
+})
+
+describe('the pinned title strip', () => {
+  const strip = (html: string) => /<nav class="tb-strip" aria-label="Pinned title strip" data-strip="true">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? ''
+  const header = (html: string) => /<nav aria-label="Main">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? ''
+  const current = (html: string) => [...html.matchAll(/<a href="([^"]+)" aria-describedby="[^"]+" aria-current="page">/g)].map((m) => m[1])
+
+  it.each(live.map((p) => [p.path, p] as const))('%s has the strip: its sheet number, a way back up and to the key plan, and the nav', (_, page) => {
+    const s = strip(page.html)
+    const sheet = /<div class="tb-num" id="key-plan"[^>]*><span class="label">Sheet<\/span><span class="mono">([^<]+)<\/span>/.exec(page.html)?.[1]
+    expect(sheet, 'the footer names the sheet').toBeTruthy()
+    expect(s).toContain(`<span class="ts-num">${sheet ?? ''}</span>`)
+    expect(s).toMatch(/<a href="#top" class="ts-sheet" aria-describedby="[^"]+">/)
+    expect(s).toMatch(/<a href="#key-plan" class="ts-plan" aria-describedby="[^"]+"><span class="vh">Full key plan<\/span>/)
+    expect(page.html).toContain('<div class="sheet" data-sheet="true" id="top">')
+    // the same five links as the header, the same one marked, each with its tooltip
+    expect(s.match(/<a href="\/[^"]*" aria-describedby=/g)).toHaveLength(5)
+    expect(current(s)).toEqual(current(header(page.html)))
+    for (const [, id] of s.matchAll(/aria-describedby="([^"]+)"/g)) expect(s, id).toContain(`id="${id ?? ''}" class="tip"`)
+  })
+
+  it('names the sheet by its own title, and the home page by its sheet name', () => {
+    const title = (path: string) => /<span class="ts-title">([^<]+)<\/span>/.exec(strip(live.find((p) => p.path === path)?.html ?? ''))?.[1]
+    expect(title('/work/dandelion-seeds/')).toBe('The clever flying strategy of dandelion seeds')
+    expect(title('/')).toBe('Index')
+  })
+
+  it('draws its small plan as the footer\'s park by reference, with its own hatch and no links or letters', () => {
+    const s = strip(live.find((p) => p.path === '/work/dandelion-seeds/')?.html ?? '')
+    const plan = /<span class="keyplan"[\s\S]*?<\/svg><\/span>/.exec(s)?.[0] ?? ''
+    expect(plan).toContain('<use href="#kpf-all"/>')
+    expect(plan).toContain('id="kps-hatch"')
+    expect(plan).not.toMatch(/<a |kp-letter|data-park/)
+    // the <use> clones the footer's garden links: inert keeps those copies out of the tab order
+    expect(plan).toMatch(/^<span class="keyplan" inert=""/)
+  })
+
+  it('shows only in windows tall enough for it, keeps room above jump targets, and stays off paper', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const tall = /@media screen and \(min-height: 30rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
+    expect(tall).toContain('html.strip-on .tb-strip, .tb-strip:focus-within { display: flex; }')
+    expect(tall).toContain('html.js:has(.tb-strip:focus-within) { scroll-padding-top: 0; }')
+    expect(tall).toMatch(/html\.js \{ scroll-padding-top: /)
+    expect(css).toMatch(/\.tb-strip \{\n {2}display: none;/)
+    expect(css).toMatch(/\.skip, \.zone-strip, \.tb-head, \.tb-pin,/)
+    const script = readFileSync(join(root, 'src/client/main.ts'), 'utf8')
+    expect(script).toContain("classList.toggle('strip-on', !last.isIntersecting && last.boundingClientRect.bottom <= 0)")
   })
 })
 

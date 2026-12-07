@@ -9,17 +9,23 @@ import { VIEW, parkCopySvg } from '../park/svg'
 /** The footer copy's id prefix. */
 const FOOTER = 'kpf'
 
-export function KeyPlan({ sheet, interactive }: { sheet: string; interactive?: boolean }) {
+/**
+ * `interactive` is the footer's plan, with links and tooltips. Without it the plan is a copy of the footer's park
+ * by reference, with its own hatch: `copy` names its id prefix (kpp for the printed sheet, kps for the pinned strip)
+ * and `letters` leaves out the garden letters, which a plan the strip's size has no room for.
+ */
+export function KeyPlan({ sheet, interactive, copy = 'kpp', letters = true }: { sheet: string; interactive?: boolean; copy?: string; letters?: boolean }) {
   const here = currentRooms(sheet)
   const pool = parkPool()
   const first = pool[0]
   // the footer carries the park (and the script swaps it); the printed sheet points at the footer's
-  const svg = interactive ? (first ? parkForPage(first.svg, FOOTER, here) : '') : parkCopySvg('kpp', FOOTER)
+  const svg = interactive ? (first ? parkForPage(first.svg, FOOTER, here) : '') : parkCopySvg(copy, FOOTER)
   const swap = interactive ? { 'data-park': '0', 'data-pool': pool.length, 'data-prefix': FOOTER, 'data-pool-id': poolId(), 'data-here': here.join(' ') } : {}
   const plan = (
-    <span className="keyplan" {...swap} style={{ '--pw': String(VIEW.w), '--ph': String(VIEW.h) } as CSSProperties}>
+    // a copy is a picture: inert keeps the garden links its <use> clones out of the tab order and the clicks
+    <span className="keyplan" {...swap} inert={!interactive} style={{ '--pw': String(VIEW.w), '--ph': String(VIEW.h) } as CSSProperties}>
       <span className="kp-art" dangerouslySetInnerHTML={{ __html: svg }} />
-      {ROOMS.filter((r) => r.letter).map((r) => (
+      {ROOMS.filter((r) => letters && r.letter).map((r) => (
         <span
           key={r.key}
           className={here.includes(r.key) ? 'kp-letter is-here' : 'kp-letter'}

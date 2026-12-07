@@ -164,6 +164,59 @@ img { display: block; max-width: 100%; height: auto; }
 .tb-head nav a:hover { border-bottom-color: var(--ink); }
 .tb-head nav a[aria-current="page"] { color: var(--red); border-bottom-color: var(--red); }
 
+/* ---------- the pinned title strip ---------- */
+/* Its holder sits under the header with no height and sticks to the top of the window, so the strip lines up with
+   the frame at every width and showing it moves nothing. src/client/main.ts shows it (html.strip-on) once the
+   header has scrolled up out of the window; without the script it never shows. It is opaque paper over a heavy
+   rule and appears without motion, as NN/g advises for sticky headers. What it holds follows its own width: the
+   sheet number and a small key plan always (the word Sheet from 16rem), the nav from 40rem, the sheet's title from
+   60rem. */
+.tb-pin { position: sticky; top: 0; height: 0; z-index: 30; flex: none; }
+.tb-strip {
+  display: none; position: absolute; top: 0; left: 0; right: 0; container-type: inline-size;
+  flex-wrap: wrap; align-items: center; gap: var(--space-2xs) var(--gutter); min-height: 3.25rem; padding: var(--space-2xs) var(--margin);
+  background: var(--paper); border-bottom: var(--rule-heavy) solid var(--line);
+}
+.tb-strip > .has-tip { min-width: 0; }
+/* the link is at least a target tall and centres its words; inside, the words share one baseline */
+.ts-sheet { display: flex; align-items: center; min-width: 0; min-height: var(--target); padding: var(--space-2xs) 0; text-decoration: none; }
+.ts-in { display: flex; align-items: baseline; gap: 0 0.6em; min-width: 0; }
+.ts-sheet:hover .ts-title { text-decoration: underline; }
+.ts-label { font: var(--step-note)/1 var(--mono); color: var(--ink-2); }
+.ts-num { font: 600 var(--step-ui)/1.25 var(--mono); letter-spacing: 0.02em; color: var(--red); white-space: nowrap; }
+.ts-title { display: none; min-width: 0; font-size: var(--step-ui); line-height: 1.25; overflow-wrap: break-word; text-wrap: balance; }
+/* the small plan: the footer's park by reference, 1.45 px a unit, its lines kept one screen pixel wide */
+.ts-plan { display: block; padding-left: var(--gutter); border-left: var(--rule) solid var(--line); }
+.tb-strip .keyplan { --u: 1.45px; --pk-px: 0.68px; --pk-hatch: url(#kps-hatch); }
+.tb-strip > .has-tip:has(> .ts-plan) { margin-left: auto; }
+.ts-nav { display: none; margin-left: auto; gap: 0 clamp(1rem, 2.2vw, 2rem); }
+.ts-nav a {
+  display: inline-flex; align-items: center; min-height: var(--target);
+  text-decoration: none; font-size: var(--step-ui); border-bottom: var(--rule-heavy) solid transparent;
+}
+.ts-nav a:hover { border-bottom-color: var(--ink); }
+.ts-nav a[aria-current="page"] { color: var(--red); border-bottom-color: var(--red); }
+/* a phone with its text made large: the number alone, so the plan still fits beside it */
+@container (max-width: 16rem) {
+  .ts-label { display: none; }
+}
+@container (min-width: 40rem) {
+  .ts-nav { display: flex; }
+  .tb-strip > .has-tip:has(> .ts-plan) { margin-left: 0; }
+}
+@container (min-width: 60rem) {
+  .ts-title { display: block; }
+}
+/* only in windows tall enough to spare it (not a phone held sideways, nor a page zoomed far in); the page keeps
+   room for it above anything it scrolls to, a link's target or keyboard focus (WCAG 2.4.11, W3C technique C43) */
+@media screen and (min-height: 30rem) {
+  html.strip-on .tb-strip, .tb-strip:focus-within { display: flex; }
+  html.js { scroll-padding-top: calc(3.25rem + var(--space-s)); }
+  /* focus inside the strip is already in view: without this the room kept for the strip makes the browser scroll
+     the header back, which hid the strip and dropped the focus. Holding focus also keeps the strip shown. */
+  html.js:has(.tb-strip:focus-within) { scroll-padding-top: 0; }
+}
+
 /* ---------- tooltips ---------- */
 .has-tip { position: relative; display: inline-flex; }
 .tip {
@@ -174,7 +227,7 @@ img { display: block; max-width: 100%; height: auto; }
   opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity var(--ease), visibility 0s linear 140ms;
 }
-.tb-head nav .tip, .sec-end .tip, .filters .tip, .tb-zones .tip, table.rev.contact .tip { left: auto; right: 0; }
+.tb-head nav .tip, .ts-nav .tip, .ts-plan + .tip, .sec-end .tip, .filters .tip, .tb-zones .tip, table.rev.contact .tip { left: auto; right: 0; }
 .has-tip:hover .tip, .has-tip:has(:focus-visible) .tip {
   opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
 }
@@ -607,6 +660,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .kp-letter { background: Canvas; color: CanvasText; }
   .kp-letter.is-here { color: Highlight; }
   .stamp { border-color: CanvasText; }
+  .tb-strip, .ts-plan { border-color: CanvasText; }
   .logo { fill: currentColor; }
 }
 
@@ -621,7 +675,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
     --park-lawn: #d6d6d6; --park-water: #aeaeae;
   }
   body { padding: 0; background: #ffffff; }
-  .skip, .zone-strip, .tb-head, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos { display: none !important; }
+  .skip, .zone-strip, .tb-head, .tb-pin, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos { display: none !important; }
   .sheet {
     padding: 15mm 15mm 39mm 25mm; border: 0; min-height: 0; display: block; background: none;
     box-decoration-break: clone; -webkit-box-decoration-break: clone;

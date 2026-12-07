@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.6.3 2026-12-06
+
+- Three more works, so the Work index goes from 31 sheets to 34: the lecture posters for the Institute for Cell Engineering (D-206), the Science of Candles (D-204) and the NUDI GPP infographic (M-111). They were drafts.
+- Typos are fixed in the site's copies of the art, in each piece's own lettering: INSTITUTE on the 2026 Helis poster, Speaker on the Nusse poster, Mountcastle on the Lin and Reinberg posters, Memorial Sloan on the Studer poster, flame, kelvins and Fluorescent on the candles, and LSCC (the lateral semicircular canal, before TSCC) on the cochlear implant drawing. The printed and source files are unchanged. NUDI GPP is shown as it was made in 2022.
+
 ## 0.6.2 2026-12-06
 
 - 22 more works, so the Work index goes from 9 sheets to 31. Medical: the skull base surgery thesis animation, cochlear implant surgery, the Mertens' water monitor, dandelion seeds, the LAG3 back cover of Advanced Science, a Nature Neuroscience cover concept, five figures for neuroscience papers, reviews and a talk, and an MRI render of my own brain. Design: the FS Run Club shirt, the scalpel comic, the Dawson lab holiday cards and an ultracentrifuge checklist. Fun: eye line drawings, flame figures, a brain slice render, the Voronoi Studio variations, and the lily pad tray and pattern studies, which were drafts.

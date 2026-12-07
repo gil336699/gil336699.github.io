@@ -91,6 +91,13 @@ export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revis
           <main id="main" className="wrap">
             {children}
           </main>
+          {/* The corner key plan: on wide screens, while the strip shows and until the foot of the sheet comes into
+              view, src/client/main.ts fills this with a copy of the footer's plan in the window's bottom-right
+              corner, at the footer's size. Its holder has no height and sticks to the bottom of the window, so the
+              plan lines up with the frame. The Tab key and screen readers skip it: they meet the plan in the footer. */}
+          <div className="tb-dock" aria-hidden="true">
+            <div className="kp-corner" data-corner />
+          </div>
           <footer className="tb-foot">
             <div>
               <span className="label">Drawn by</span>

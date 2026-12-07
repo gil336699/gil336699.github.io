@@ -2,12 +2,12 @@
 // the gate. In the footer each garden is a link with a tooltip; the printed sheet shows the same drawing by
 // reference. Every page inlines the pool's first park; src/client/main.ts swaps in another on a reload or visit.
 import type { CSSProperties } from 'react'
-import { ROOMS, currentRooms, parkForPage } from '../lib/keyplan'
+import { FOOTER_ID, ROOMS, currentRooms, parkForPage } from '../lib/keyplan'
 import { parkPool, poolId } from '../park/pool'
 import { VIEW, parkCopySvg } from '../park/svg'
 
 /** The footer copy's id prefix. */
-const FOOTER = 'kpf'
+const FOOTER = FOOTER_ID
 
 /**
  * `interactive` is the footer's plan, with links and tooltips. Without it the plan is a copy of the footer's park

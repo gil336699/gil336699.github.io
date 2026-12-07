@@ -217,6 +217,28 @@ img { display: block; max-width: 100%; height: auto; }
   html.js:has(.tb-strip:focus-within) { scroll-padding-top: 0; }
 }
 
+/* ---------- the corner key plan ---------- */
+/* On wide screens the strip's small plan gives way to the footer's own plan, at the footer's size and with its
+   letters, in the window's bottom-right corner inside the frame. Its holder sits after the page with no height and
+   sticks to the bottom of the window. src/client/main.ts fills it with a copy of the footer's plan and shows it with
+   the strip (html.strip-on) until the foot of the sheet comes into view (html.foot-in). Phones keep the strip's
+   small plan. */
+.tb-dock { position: sticky; bottom: 0; height: 0; z-index: 30; flex: none; }
+.kp-corner {
+  display: none; position: absolute; right: var(--margin); bottom: var(--margin);
+  padding: var(--space-xs); background: var(--paper); border: var(--rule) solid var(--line);
+}
+.kp-corner .kp-nav { margin-top: 0; }
+.kp-corner .keyplan { --pk-hatch: url(#kpc-hatch); }
+/* wider than the phone layout (max-width: 40rem), written the old way so every browser reads it. The page keeps
+   room for it below anything it scrolls to (WCAG 2.4.11): the plan, 19.2 units at 3.4 px (65.3 px), with its
+   padding and rules, the gap below it and a little more */
+@media screen and (min-height: 30rem) and (min-width: 40.0625rem) {
+  html.strip-on:not(.foot-in) .kp-corner:not(:empty) { display: block; }
+  .tb-strip > .has-tip:has(> .ts-plan) { display: none; }
+  html.js { scroll-padding-bottom: calc(66px + 2 * var(--space-xs) + 2 * var(--rule) + var(--margin) + var(--space-2xs)); }
+}
+
 /* ---------- tooltips ---------- */
 .has-tip { position: relative; display: inline-flex; }
 .tip {
@@ -660,7 +682,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .kp-letter { background: Canvas; color: CanvasText; }
   .kp-letter.is-here { color: Highlight; }
   .stamp { border-color: CanvasText; }
-  .tb-strip, .ts-plan { border-color: CanvasText; }
+  .tb-strip, .ts-plan, .kp-corner { border-color: CanvasText; }
   .logo { fill: currentColor; }
 }
 
@@ -675,7 +697,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
     --park-lawn: #d6d6d6; --park-water: #aeaeae;
   }
   body { padding: 0; background: #ffffff; }
-  .skip, .zone-strip, .tb-head, .tb-pin, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos { display: none !important; }
+  .skip, .zone-strip, .tb-head, .tb-pin, .tb-dock, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos { display: none !important; }
   .sheet {
     padding: 15mm 15mm 39mm 25mm; border: 0; min-height: 0; display: block; background: none;
     box-decoration-break: clone; -webkit-box-decoration-break: clone;

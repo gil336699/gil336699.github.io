@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.9.0 2026-12-07
+
+The key plan floats in the corner of the window at full size, so you can read it anywhere on a long sheet. Before, the pinned strip carried a 66 by 28 px copy, too small to read. Gil picked the full size, no corner plan on phones, and showing it with the strip, from a mood board.
+
+- On wide screens, once the header scrolls away, the footer's key plan floats in the bottom-right corner of the window, inside the frame, at the footer's size (154 by 65 px) and with its letters. The strip drops its small plan.
+- Its gardens are links with the same tooltips as the footer's. The Tab key and screen readers meet the plan once, in the footer.
+- It hides as soon as the foot of the sheet comes into view (Previous and Next on a work sheet, or else the footer), so it never covers those links and there are never two key plans on the screen.
+- The page keeps room for it below anything it scrolls to, so it never hides keyboard focus.
+- Phones (windows 640 px wide or less) keep the strip's small plan. Like the strip, the corner plan stays off in windows under 30rem tall and on paper.
+
 ## 0.8.0 2026-12-07
 
 A pinned title strip, so every point of a long sheet says where you are. Before, the sheet number and key plan were only at the top and the foot of the page. Gil picked design A, always shown on phones, from a mood board.

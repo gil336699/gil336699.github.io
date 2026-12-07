@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { IsoSheet, TITLE_FITS } from './components/zones'
 import { fillTemplate, renderSite } from './entry-server'
 import { loadContent } from './lib/content'
+import { ROOMS, cornerCopy } from './lib/keyplan'
 import { PRINT_INSET } from './lib/zones'
 import { VIEW } from './park/svg'
 
@@ -235,6 +236,55 @@ describe('the pinned title strip', () => {
     expect(css).toMatch(/\.skip, \.zone-strip, \.tb-head, \.tb-pin,/)
     const script = readFileSync(join(root, 'src/client/main.ts'), 'utf8')
     expect(script).toContain("classList.toggle('strip-on', !last.isIntersecting && last.boundingClientRect.bottom <= 0)")
+  })
+})
+
+describe('the corner key plan', () => {
+  const dock = '<div class="tb-dock" aria-hidden="true"><div class="kp-corner" data-corner="true"></div></div>'
+  const footerPlan = (html: string) => /<nav class="kp-nav" aria-label="Key plan">(<span class="keyplan"[\s\S]*<\/span>)<\/nav><\/div><\/footer>/.exec(html)?.[1] ?? ''
+  const count = (s: string, re: RegExp) => s.match(re)?.length ?? 0
+
+  it.each(live.map((p) => [p.path, p] as const))('%s has an empty corner for the script to fill, after the page and before the footer', (_, page) => {
+    expect(page.html).toContain(`</main>${dock}<footer class="tb-foot">`)
+  })
+
+  it('copies the footer\'s plan with ids of its own, its links out of the tab order and no park number', () => {
+    const html = live.find((p) => p.path === '/work/dandelion-seeds/')?.html ?? ''
+    const plan = footerPlan(html)
+    expect(plan).toMatch(/^<span class="keyplan" data-park="0"/)
+    const copy = cornerCopy(plan)
+    expect(copy).toMatch(/^<div class="kp-nav"><span class="keyplan" /)
+    expect(copy).toMatch(/<\/span><\/div>$/)
+    expect(copy).not.toMatch(/kpf-|data-park=/)
+    expect(copy).toContain('id="kpc-all"')
+    expect(copy).toContain('id="kpc-hatch"')
+    // every garden is a link, none of them a tab stop; the letters, tooltips and this sheet's garden come too
+    expect(count(copy, /<a /g)).toBe(ROOMS.length)
+    expect(count(copy, /<a tabindex="-1" /g)).toBe(ROOMS.length)
+    for (const re of [/class="kp-letter/g, /role="tooltip"/g, /aria-current="true"/g, /data-on=""/g]) expect(count(copy, re), String(re)).toBe(count(plan, re))
+    expect(count(copy, /aria-current="true"/g)).toBeGreaterThan(0)
+    // each link's tooltip is in the copy, and no id in the copy is already on the page
+    for (const [, id] of copy.matchAll(/aria-describedby="([^"]+)"/g)) expect(copy, id).toContain(`id="${id ?? ''}"`)
+    for (const [, id] of copy.matchAll(/ id="([^"]+)"/g)) expect(html, id).not.toContain(`id="${id ?? ''}"`)
+  })
+
+  it('shows on wide, tall screens with the strip until the foot of the sheet, where the strip drops its small plan', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const wide = /@media screen and \(min-height: 30rem\) and \(min-width: 40\.0625rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
+    expect(wide).toContain('html.strip-on:not(.foot-in) .kp-corner:not(:empty) { display: block; }')
+    expect(wide).toContain('.tb-strip > .has-tip:has(> .ts-plan) { display: none; }')
+    // room below jump targets: the plan's height at 3.4 px a unit, rounded up, then its padding, rules and gap
+    expect(css).toContain('.keyplan {\n  --u: 3.4px;')
+    expect(wide).toContain(`html.js { scroll-padding-bottom: calc(${String(Math.ceil(VIEW.h * 3.4))}px + 2 * var(--space-xs) + 2 * var(--rule) + var(--margin)`)
+    expect(css).toMatch(/\.kp-corner \{\n {2}display: none;/)
+    expect(css).toContain('.tb-dock { position: sticky; bottom: 0; height: 0;')
+    expect(css).toMatch(/\.tb-pin, \.tb-dock, \.tb-foot,/)
+    const script = readFileSync(join(root, 'src/client/main.ts'), 'utf8')
+    expect(script).toContain("document.querySelector('main .pager') ?? document.querySelector('.tb-foot')")
+    expect(script).toContain("classList.toggle('foot-in', last.isIntersecting || last.boundingClientRect.top < 0)")
+    expect(script).toContain('corner.innerHTML = cornerCopy(plan.outerHTML)')
+    // a new park is copied to the corner as soon as the footer shows it
+    expect(script).toMatch(/plan\.dataset\.park = String\(picked\.n\)\n {2}\}\n {2}fillCorner\(\)/)
   })
 })
 

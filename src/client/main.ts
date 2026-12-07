@@ -1,9 +1,10 @@
 // The only script on the site. It draws the zone marks round the screen sheet in the browser's millimetres,
 // picks the scale bar's length, shows a new park in the key plan on each reload or visit, and pins the title strip
-// to the top of the window once the header has scrolled away. On a sheet with a 3D
+// to the top of the window once the header has scrolled away, with a copy of the key plan in the window's
+// bottom-right corner on wide screens until the foot of the sheet comes into view. On a sheet with a 3D
 // model it also loads the viewer (with three.js) as its own file, only when the model comes into view, and on a
 // sheet with videos it plays them (src/client/videos.ts). Everything else is plain HTML.
-import { parkForPage } from '../lib/keyplan'
+import { cornerCopy, parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
 import { NOMINAL_PX_PER_MM, barFor, fieldEdges, zoneLetter } from '../lib/zones'
 import { setUpVideos } from './videos'
@@ -100,6 +101,7 @@ function showPark(picked: PickedPark) {
     art.innerHTML = parkForPage(picked.svg, plan.dataset.prefix ?? 'kpf', here) // the printed copy follows by reference
     plan.dataset.park = String(picked.n)
   }
+  fillCorner() // the corner's copy is drawn again from the footer's
 }
 
 function readPark(id: string): PickedPark | null {
@@ -196,3 +198,23 @@ function setUpStrip() {
   }).observe(head)
 }
 setUpStrip()
+
+// ---- the corner key plan: the footer's plan, shown with the strip until the foot of the sheet comes into view ----
+// site.css shows it only on wide screens (html.strip-on, not html.foot-in), where the strip drops its small plan.
+// The foot is Previous and Next on a work sheet, or else the footer, so the plan never covers those links and
+// there are never two key plans on the screen.
+function fillCorner() {
+  const corner = document.querySelector('[data-corner]')
+  const plan = document.querySelector('.tb-num .keyplan')
+  if (corner && plan) corner.innerHTML = cornerCopy(plan.outerHTML)
+}
+function setUpCorner() {
+  const foot = document.querySelector('main .pager') ?? document.querySelector('.tb-foot')
+  if (!foot || !document.querySelector('[data-corner]')) return
+  fillCorner()
+  new IntersectionObserver((entries) => {
+    const last = entries[entries.length - 1]
+    if (last) document.documentElement.classList.toggle('foot-in', last.isIntersecting || last.boundingClientRect.top < 0)
+  }).observe(foot)
+}
+setUpCorner()

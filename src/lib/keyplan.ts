@@ -50,6 +50,21 @@ export function currentRooms(sheet: string): RoomKey[] {
 /** The placeholder for ids inside a park's SVG. Each copy on a page gets its own, so no two share an id. */
 export const PARK_ID = 'PARKID'
 
+/** The id prefixes of the footer's plan, which carries the park, and of the corner's copy of it. */
+export const FOOTER_ID = 'kpf'
+export const CORNER_ID = 'kpc'
+
+/**
+ * The corner's copy of the footer's plan, made from the plan's outerHTML by src/client/main.ts: the same gardens,
+ * letters and tooltips with ids of its own, its links out of the tab order (the Tab key and screen readers meet the
+ * plan once, in the footer), and no park number, so the park swap redraws only the footer's plan and the script
+ * copies it again.
+ */
+export function cornerCopy(plan: string): string {
+  const copy = plan.replaceAll(`${FOOTER_ID}-`, `${CORNER_ID}-`).replace(/<a /g, '<a tabindex="-1" ').replace(/ data-park="[^"]*"/, '')
+  return `<div class="kp-nav">${copy}</div>`
+}
+
 /**
  * Fits one park's SVG to a page: gives its ids this copy's prefix, marks the current gardens (their lawns
  * and walks) with data-on, and their links with aria-current. The same SVG serves every page, so the

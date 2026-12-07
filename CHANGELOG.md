@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.1 2026-12-07
+
+- Six more works. Medical: the deep muscles of the neck (M-120), spinal cord stroke and vertebral body ischemia (M-121), and three figures for neuroscience reviews: GLP-1 receptors in the brain (M-122), GLP-1 receptor agonists in Alzheimer's, Parkinson's and MS (M-123), and the pathways of neurodegeneration in Parkinson's disease (M-124). Design: the Super-fruit avocado infographic (D-202), which was a draft.
+- The skull base surgery thesis (M-107) also shows its visual abstract.
+- Sheets from the same paper now point to each other: M-105, M-115, M-122 and M-123 from the GLP-1 review, and M-119 and M-124 from the Parkinson's review.
+- Typos are fixed in the site's copies of the art, in each piece's own lettering: Longissimus and "crucial for stabilizing" on the neck plate; dorsospinal and "R. intersegmental artery" on the spinal cord; Hippocampus and "SPNs" without a stray period on the GLP-1 receptor map; Caspase-3, density and Neuroinflammation on the GLP-1 agonist figure; and "Sample animations", "65-frame storyboard" and "AI-assisted creative workflow" on the visual abstract. The printed and source files are unchanged.
+- Super-fruit's numbers now match their sources. Mexico shipped 58% of the world's avocado exports in 2019 (FAO's February 2020 snapshot), not 68%, and the pie is redrawn to match. About a fifth of the deforestation in Michoacán is linked to avocado orchards (Cho et al., 2021), not a third of Mexico's. The art's reference list names those two sources instead of Statista, and "2.6 million hectares" of tree cover lost from 2010 to 2020 is checked against Global Forest Watch.
+- A work's credit line now wraps on a phone. Before, a DOI with no hyphen, such as the GLP-1 review's, pushed the page 35 px sideways at 320 px on M-105 and M-115.
+
 ## 0.7.0 2026-12-06
 
 A work can show videos.

@@ -360,6 +360,8 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .tblock > div { display: grid; grid-template-columns: 5.5rem 1fr; }
 .tblock > div + div { border-top: var(--rule) solid var(--line); }
 .tblock dt, .tblock dd { padding: var(--space-2xs) var(--space-xs); }
+/* a DOI such as 10.1016/j.neurot.2025.e00712 has no place to break, and pushed phones 35 px sideways */
+.tblock dd { overflow-wrap: anywhere; }
 .tblock dt { font: var(--step--1)/1.9 var(--mono); color: var(--ink-2); border-right: var(--rule) solid var(--line); }
 .tblock.inline { display: inline-grid; grid-template-columns: repeat(3, auto); margin-bottom: var(--space-xl); }
 .tblock.inline > div { grid-template-columns: auto auto; border-top: 0; }

@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.7.3 2026-12-07
+
+Art slips fixed in the site's web copies, each in the piece's own lettering, after Gil approved a before-and-after board. The original art files are unchanged.
+
+- M-122: the spinal cord section's "ventral" and "dorsal" were swapped. The journal's version has the same slip.
+- D-204: "Wax-deficient zone" is now "Wax-vapor zone", colour temperature runs "usually from 1,000 to 10,000", and CnH2n+2 has subscripts. The sheet credits Encyclopaedia Britannica and Wikipedia for the two lines the art quotes.
+- D-206: the Henikoff poster (October 2024) says Fred Hutchinson Cancer Center, its name since April 2022, in both places.
+- D-208: "Ensure temp reaches the set value".
+- M-109: one space after "of", "(Varanus mertensi)" and "0 months". M-111: no comma before "preferentially", and "compared with". M-113: a hyphen in "Inflammation-induced". M-115: "Pre- & Postsynaptic Modulation". M-120: "The paravertebral" and one space after "spine.". M-124: "Cell-to-Cell" and "IL-1β".
+- F-410: "Most tiles start from the same round 200 mm panel", and the Hex tile's points sit on a triangular grid, not a honeycomb.
+- M-111 adds a one-line correction: the enzyme makes geranyl phosphate and phosphate, not geraniol and pyrophosphate as drawn. M-101 says "Data: Allen Institute".
+- D-201, F-401, F-402 and F-403 show the year 2026. Before, they had none.
+- T-308 has a new screenshot of Route Map Studio 0.3.0. Before, it showed 0.2.1.
+
 ## 0.7.2 2026-12-07
 
 Fixes from three QA rounds (a user test, a developer test and a UI/UX test) and two content-expert fact-checks.

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.6.4 2026-12-06
+
+- The lecture posters sheet (D-206) now says that Michel Goedert's illustrated portrait on the 2026 Helis poster is AI-generated, in the text and in the poster's caption. Before, it said only that the speaker photographs were not my work.
+
 ## 0.6.3 2026-12-06
 
 - Three more works, so the Work index goes from 31 sheets to 34: the lecture posters for the Institute for Cell Engineering (D-206), the Science of Candles (D-204) and the NUDI GPP infographic (M-111). They were drafts.

@@ -1,8 +1,8 @@
 // npm run shrink: gets photos in content/ ready for the site, using macOS's sips.
 // 0. Turns iPhone HEIC photos into JPEGs and updates the Markdown in the same folder. The HEIC is moved
 //    to local/originals/ (not published), so nothing is lost.
-// 1. Removes EXIF data (GPS location, camera details) from every JPEG, turning the pixels upright first.
-// 2. Makes images over 0.9 MB smaller: the long side becomes 2400 px, then 1800, then 1400.
+// 1. Removes EXIF and XMP data (GPS location, camera details) from every JPEG, turning the pixels upright first.
+// 2. Makes JPEG and PNG images over 0.9 MB smaller: the long side becomes 2400 px, then 1800, then 1400.
 import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { basename, dirname, extname, join, relative, resolve } from 'node:path'
@@ -51,7 +51,7 @@ for (const file of walk(content)) {
   const notes: string[] = []
   if (ext === '.jpg' || ext === '.jpeg') {
     const info = readExif(readFileSync(file))
-    if (info.hasExif) {
+    if (info.hasExif || info.hasXmp) {
       const turn = TURN[info.orientation]
       if (turn) execFileSync('sips', ['-r', String(turn), file], { stdio: 'ignore' })
       if ([2, 4, 5, 7].includes(info.orientation)) notes.push('mirrored photo: check it looks right')

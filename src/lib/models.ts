@@ -81,5 +81,5 @@ export function readModel(path: string, ctx: ModelContext): Model {
   if (!sizeMm) {
     throw new Error(`${ctx.file}: ${path} has no size in millimetres. Make it with "npm run model", which writes the size in.`)
   }
-  return { src: `${ctx.url}/${rel.split('\\').join('/')}`, bytes, sizeMm }
+  return { src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`), bytes, sizeMm }
 }

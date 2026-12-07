@@ -74,7 +74,7 @@ export function readVideo(entry: VideoEntry, ctx: VideoContext): Video {
     )
   }
   return {
-    src: `${ctx.url}/${rel.split('\\').join('/')}`,
+    src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`),
     poster,
     title: entry.title,
     bytes,

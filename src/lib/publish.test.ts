@@ -1,0 +1,29 @@
+import { describe, expect, it } from 'vitest'
+import { addresses, brokenLinks, contentFiles } from './publish'
+
+const page = (path: string, html: string) => ({ path, html })
+
+describe('what the build publishes', () => {
+  it('reads addresses from src, href, poster, srcset and path-like data attributes only', () => {
+    const html = '<img src="/a.jpg" srcset="/b.jpg 1x, /c.jpg 2x"><video poster="/d.jpg" data-video="/e.mp4" data-g="M"></video><a href="/f/?x=1&amp;y=2">f</a>'
+    expect(addresses(html)).toEqual(['/a.jpg', '/b.jpg', '/c.jpg', '/d.jpg', '/e.mp4', '/f/?x=1&y=2'])
+  })
+
+  it('copies the files the published pages use, decoding spaces, and ignores paths in text or code', () => {
+    const pages = [page('/work/a/', '<img src="/content/work/a/my%20photo.jpg"><code>/content/work/b/x.jpg</code> /content/work/b/y.jpg')]
+    expect([...contentFiles(pages)]).toEqual(['/content/work/a/my photo.jpg'])
+  })
+
+  it("refuses a draft's files and files that aren't pictures, videos or models", () => {
+    expect(() => contentFiles([page('/work/a/', '<img src="/content/work/draft/x.jpg">')])).toThrow(/belongs to a draft/)
+    expect(() => contentFiles([page('/work/a/', '<a href="/content/work/a/index.md">notes</a>')])).toThrow(/not other files/)
+    expect([...contentFiles([page('/', '<img src="/content/tools/t/screen.jpg">')])]).toEqual(['/content/tools/t/screen.jpg'])
+  })
+
+  it('finds links that lead nowhere, relative ones included, and leaves other sites alone', () => {
+    const files = new Set(['/work/a/index.html', '/content/work/a/x.jpg'])
+    const exists = (p: string) => files.has(p) || files.has(`${p}index.html`)
+    const html = '<a href="/work/a/">a</a><a href="/work/draft/">d</a><img src="./notes.pdf"><img src="/content/work/a/x.jpg"><a href="https://example.org/">e</a><a href="#main">m</a><a href="mailto:x@example.org">x</a>'
+    expect(brokenLinks([page('/work/a/', html)], exists)).toEqual(['/work/a/: /work/draft/', '/work/a/: ./notes.pdf'])
+  })
+})

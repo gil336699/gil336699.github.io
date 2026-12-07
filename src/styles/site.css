@@ -122,7 +122,7 @@ img { display: block; max-width: 100%; height: auto; }
 .frame { border: var(--rule-heavy) solid var(--line); flex: 1; display: flex; flex-direction: column; }
 .wrap { padding: 0 var(--margin); flex: 1; }
 
-.zone-strip { position: absolute; font: var(--step-note)/1 var(--mono); color: var(--ink-2); pointer-events: none; }
+.zone-strip { position: absolute; font: var(--step-note)/1 var(--mono); color: var(--ink-2); pointer-events: none; overflow: clip; }
 .zone-strip[data-edge="top"], .zone-strip[data-edge="bottom"] { left: 0; right: 0; height: var(--zone); }
 .zone-strip[data-edge="left"], .zone-strip[data-edge="right"] { top: 0; bottom: 0; width: var(--zone); }
 .zone-strip[data-edge="top"] { top: 0; }
@@ -174,7 +174,7 @@ img { display: block; max-width: 100%; height: auto; }
   opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity var(--ease), visibility 0s linear 140ms;
 }
-.tb-head nav .tip, .sec-end .tip, .filters .tip, .tb-zones .tip { left: auto; right: 0; }
+.tb-head nav .tip, .sec-end .tip, .filters .tip, .tb-zones .tip, table.rev.contact .tip { left: auto; right: 0; }
 .has-tip:hover .tip, .has-tip:has(:focus-visible) .tip {
   opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
 }
@@ -183,7 +183,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 
 /* ---------- hero ---------- */
 .hero {
-  display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter);
+  display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter);
   padding: var(--space-2xl) 0; align-items: end;
 }
 .hero-copy { grid-column: 1 / 8; padding-bottom: var(--space-s); }
@@ -205,7 +205,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .plate img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 
 .card .tag { flex: 1; }
-.tag { display: grid; grid-template-columns: 4.5rem minmax(0, 1fr) auto; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
+.tag { display: grid; grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr) auto; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
 .tag > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
 .tag > * + * { border-left: var(--rule) solid var(--line); }
 .tag .no, .page-head .no, .rev .no { font: var(--step--1) var(--mono); color: var(--red); }
@@ -253,7 +253,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 /* ---------- page heads ---------- */
 .page-head { padding: var(--space-2xl) 0 var(--space-xl); max-width: 60rem; }
 .page-head .no { display: block; margin-bottom: var(--space-2xs); }
-.page-head h1 { font-size: var(--step-4); line-height: 1.05; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; }
+.page-head h1 { font-size: var(--step-4); line-height: 1.05; letter-spacing: -0.025em; font-weight: 600; text-wrap: balance; overflow-wrap: break-word; }
 .page-head .lede { margin-top: var(--space-s); font-size: var(--step-1); color: var(--ink-2); max-width: 40em; text-wrap: pretty; }
 
 /* ---------- one sheet ---------- */
@@ -323,7 +323,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .video-tb { border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
 .video-row, .video-time { display: flex; }
 .video-row { flex-wrap: wrap; }
-.video-row > *, .video-time > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
+.video-row > *, .video-time > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; min-width: 0; overflow-wrap: anywhere; }
 .video-row > * + *, .video-time > * + * { border-left: var(--rule) solid var(--line); }
 .video-time { border-top: var(--rule) solid var(--line); }
 .video-k { font: var(--step--1) var(--mono); color: var(--red); }
@@ -352,12 +352,13 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
   .video-row > .video-len { border-left: 0; }
   .video-controls { margin-left: 0; justify-content: flex-end; }
 }
-.sheet-body { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter); row-gap: var(--space-l); padding-bottom: var(--space-xl); }
+/* minmax(0, …): a plain 1fr track can't shrink below its longest word, so large text pushed sheets sideways */
+.sheet-body { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); column-gap: var(--gutter); row-gap: var(--space-l); padding-bottom: var(--space-xl); }
 .sheet-body .tblock { grid-column: 1 / 5; align-self: start; }
 .sheet-body .prose { grid-column: 5 / 12; }
 
 .tblock { border: var(--rule) solid var(--line); font-size: var(--step-ui); }
-.tblock > div { display: grid; grid-template-columns: 5.5rem 1fr; }
+.tblock > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); }
 .tblock > div + div { border-top: var(--rule) solid var(--line); }
 .tblock dt, .tblock dd { padding: var(--space-2xs) var(--space-xs); }
 /* a DOI such as 10.1016/j.neurot.2025.e00712 has no place to break, and pushed phones 35 px sideways */
@@ -373,7 +374,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 }
 
 /* ---------- writing ---------- */
-.prose { max-width: 66ch; padding-bottom: var(--space-xl); }
+.prose { max-width: 66ch; padding-bottom: var(--space-xl); overflow-wrap: break-word; }
 .prose > * + * { margin-top: var(--space-s); }
 .prose h2 { font-size: var(--step-2); line-height: 1.2; margin-top: var(--space-xl); font-weight: 600; }
 .prose h3 { font-size: var(--step-1); margin-top: var(--space-l); font-weight: 600; }
@@ -401,7 +402,8 @@ table.rev.contact td { min-width: 0; }
 .empty { color: var(--ink-2); padding-bottom: var(--space-2xl); }
 
 .pager { display: flex; justify-content: space-between; gap: var(--gutter); border-top: var(--rule) solid var(--line); padding: var(--space-m) 0 var(--space-xl); }
-.pager a { text-decoration: none; max-width: 45%; }
+/* min-width: 0 and break-word let a long title word (neurodegeneration) wrap at large text sizes */
+.pager a { text-decoration: none; max-width: 45%; min-width: 0; overflow-wrap: break-word; }
 .pager a:hover { text-decoration: underline; }
 .pager .next { text-align: right; margin-left: auto; }
 
@@ -525,9 +527,11 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 @media (max-width: 64rem) {
   .tb-head { grid-template-columns: auto 1fr; }
   .tb-sheet { display: none; }
-  .hero { grid-template-columns: 1fr; }
+  .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-copy, .hero-plate { grid-column: 1; }
   .hero-plate { margin-top: var(--space-xl); max-width: 36rem; }
+  /* one column here, so the 12 columns' 11 gaps (1rem each, 32 px at 200% text) can't push a phone sideways */
+  .sheet-body { grid-template-columns: minmax(0, 1fr); }
   .sheet-body .tblock { grid-column: 1 / -1; max-width: 36rem; }
   .sheet-body .prose { grid-column: 1 / -1; }
 }
@@ -536,17 +540,19 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   /* phones follow ISO 5457's rule for small A4 sheets: zone marks on the top and right edges only */
   .sheet { --zone: 20px; padding: var(--zone) var(--zone) 0 0; border-left: 0; border-bottom: 0; }
   .zone-strip[data-edge="left"], .zone-strip[data-edge="bottom"] { display: none; }
-  .tb-head { grid-template-columns: 1fr; }
+  .tb-head { grid-template-columns: minmax(0, 1fr); }
   .tb-head > * + * { border-left: 0; padding-left: 0; border-top: var(--rule) solid var(--line); }
   .tb-head nav { justify-content: space-between; padding-top: 0; padding-bottom: 0; }
   .tb-head nav a { align-items: center; }
   .sec-end { margin-left: 0; width: 100%; }
   table.rev thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-  table.rev tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: var(--space-s); border-bottom: var(--rule) solid var(--hair); padding: var(--space-xs) 0; }
+  /* overflow: hidden does nothing on a table-header-group, so its row clips too: its cells pushed big text sideways */
+  table.rev thead tr { width: 1px; height: 1px; overflow: hidden; padding: 0; border: 0; }
+  table.rev tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-s); border-bottom: var(--rule) solid var(--hair); padding: var(--space-xs) 0; }
   table.rev td { border: 0; padding: 2px 0; width: auto !important; }
   table.rev td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
-  table.rev.contact tr { grid-template-columns: 1fr; }
-  table.rev.contact th { border: 0; padding: 0; }
+  table.rev.contact tr { grid-template-columns: minmax(0, 1fr); }
+  table.rev.contact th { border: 0; padding: 0; width: auto; }
   .tb-foot { grid-template-columns: 1fr 1fr; }
   .tb-foot > div:first-child { grid-column: 1 / -1; }
   .tb-foot > div:nth-child(n) { border-left: 0; border-top: var(--rule) solid var(--line); padding-left: var(--margin); }
@@ -555,6 +561,22 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .tb-foot > div:last-child:nth-child(even) { grid-column: 1 / -1; }
   .keyplan .tip { right: auto; left: 0; }
   .stamp { float: none; margin: 0 0 var(--space-s); }
+}
+
+/* Under 20rem: a phone with its text made very large (320 px at 200% text is 10rem), or a very narrow window.
+   At normal text sizes no phone reaches it. Rows that sit side by side stack, so nothing is pushed sideways. */
+@media (max-width: 19.9rem) {
+  /* big titles break their long words with a hyphen (the page is lang="en") rather than anywhere */
+  .page-head h1, .hero h1, .pager a { hyphens: auto; }
+  .brand { flex-wrap: wrap; }
+  .tb-foot { grid-template-columns: minmax(0, 1fr); }
+  .tb-foot > div:nth-child(odd):not(:first-child) { border-left: 0; padding-left: var(--margin); }
+  .tb-foot > div:last-child:nth-child(even) { grid-column: auto; }
+  .tag { grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr); }
+  .tag > :nth-child(3) { grid-column: 1 / -1; border-left: 0; border-top: var(--rule) solid var(--line); }
+  table.rev tr { grid-template-columns: minmax(0, 1fr); }
+  table.rev td:nth-child(3) { grid-row: auto; }
+  table.rev td.d { white-space: normal; }
 }
 
 @media (prefers-reduced-motion: reduce) {

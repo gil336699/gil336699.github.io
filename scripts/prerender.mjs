@@ -1,6 +1,6 @@
-// Writes one HTML file per page into dist/, copies the images those pages use,
-// and adds sitemap.xml and robots.txt. Runs after the two Vite builds in npm run build.
-import { copyFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+// Writes one HTML file per page into dist/, copies the pictures, videos and models those pages use, checks every
+// address on every page, and adds sitemap.xml and robots.txt. Runs after the two Vite builds in npm run build.
+import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
@@ -8,22 +8,27 @@ const root = resolve(import.meta.dirname, '..')
 const dist = join(root, 'dist')
 const ssr = join(root, 'dist-ssr')
 
-const { renderSite, renderParks, fillTemplate } = await import(pathToFileURL(join(ssr, 'entry-server.js')).href)
+const { renderSite, renderParks, fillTemplate, contentFiles, brokenLinks, hasLocation } = await import(pathToFileURL(join(ssr, 'entry-server.js')).href)
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
 const pages = renderSite(join(root, 'content'))
 
-const used = new Set()
+const written = []
 for (const page of pages) {
   const out = page.path === '/404.html' ? join(dist, '404.html') : join(dist, page.path, 'index.html')
   mkdirSync(dirname(out), { recursive: true })
   const html = fillTemplate(template, page)
   writeFileSync(out, html)
-  // Copy only the images a published page links to, so drafts' photos never go live.
-  for (const m of html.matchAll(/\/content\/[^"'\s)]+/g)) used.add(decodeURI(m[0]))
+  written.push({ path: page.path, html })
 }
 
+// Copy only the pictures, videos and models the published pages use, so a draft's files never go live.
+// contentFiles stops the build if a page points at a draft's file or at anything else under content/.
+const used = contentFiles(written)
 for (const url of used) {
   const from = join(root, url)
+  if (!existsSync(from)) throw new Error(`A page uses ${url}, but there is no such file`)
+  // Pictures in the Markdown are checked as they are read; this also catches one written as raw HTML.
+  if (hasLocation(readFileSync(from))) throw new Error(`${url} has GPS location data, which would show where it was taken`)
   const to = join(dist, url)
   mkdirSync(dirname(to), { recursive: true })
   copyFileSync(from, to)
@@ -46,4 +51,9 @@ writeFileSync(
 writeFileSync(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${siteUrl}/sitemap.xml\n`)
 rmSync(ssr, { recursive: true, force: true })
 
-console.log(`Prerendered ${pages.length} pages and ${parks.length} parks, and copied ${used.size} images.`)
+// Every address on every page must lead to a file in dist/: a link to a draft or a misspelt picture stops the build.
+const isFile = (p) => existsSync(p) && statSync(p).isFile()
+const broken = brokenLinks(written, (path) => isFile(join(dist, path)) || isFile(join(dist, path, 'index.html')))
+if (broken.length) throw new Error(`These addresses lead nowhere on the built site:\n  ${broken.join('\n  ')}`)
+
+console.log(`Prerendered ${pages.length} pages and ${parks.length} parks, copied ${used.size} pictures, videos and models, and checked every link.`)

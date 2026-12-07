@@ -12,15 +12,18 @@ You need [Node.js](https://nodejs.org) 22.18 or newer. The key plan's park is ma
 
 ```bash
 git clone --recurse-submodules https://github.com/gil336699/gil336699.github.io.git
-npm install
+cd gil336699.github.io
+npm ci
 npm run dev
 ```
 
-In a copy cloned without them, run `git submodule update --init` once. The content is private, so only Gil's GitHub account can fetch it; without it there is nothing to build. Then open http://localhost:5210. The dev server shows drafts and reloads when you save a file. The first page takes a few seconds longer while it makes the parks.
+In a copy cloned without them, run `git submodule update --init` once. The content is private, so only Gil's GitHub account can fetch it; without it there is nothing to build. Without that access the clone stops at `content/` and leaves the two public engines in `vendor/` empty too; `git submodule update --init --force vendor/voronoi-studio vendor/route-map-studio` fetches those.
+
+Then open http://localhost:5210. The dev server shows drafts, and answers only on this computer, so drafts never show to others on the same Wi-Fi. It renders each page fresh, so a saved Markdown file shows when you reload the page; the stylesheet updates by itself. The first page takes a few seconds longer while it makes the parks.
 
 ## Publish
 
-Every push to `main` builds the site and puts it live through GitHub Pages (`.github/workflows/pages.yml`). It takes about a minute. Only the built site is published; the content's files never go into this repository.
+Every push to `main` builds the site and puts it live through GitHub Pages (`.github/workflows/pages.yml`). It takes about a minute. The build job runs lint and the tests first, with read-only access, so a commit that fails them never goes live; only the separate deploy job can write to Pages. Only the built site is published; the content's files never go into this repository.
 
 A change in `content/` goes live in two pushes, because this repository pins the content's commit: first the content, then the new pin.
 
@@ -38,10 +41,11 @@ git push
 The build fetches the content with a read-only deploy key on portfolio-content, whose private half is the `CONTENT_DEPLOY_KEY` secret of this repository. It can read that one repository and nothing else, and it doesn't expire. To replace it:
 
 ```bash
-ssh-keygen -t ed25519 -N "" -C "pages build" -f deploy-key
-gh repo deploy-key add deploy-key.pub --repo gil336699/portfolio-content --title "Pages build (read only)"
-gh secret set CONTENT_DEPLOY_KEY --repo gil336699/gil336699.github.io < deploy-key
-rm deploy-key deploy-key.pub
+dir=$(mktemp -d)   # a temporary folder, so the private key never lands in the repository
+ssh-keygen -t ed25519 -N "" -C "pages build" -f "$dir/deploy-key"
+gh repo deploy-key add "$dir/deploy-key.pub" --repo gil336699/portfolio-content --title "Pages build (read only)"
+gh secret set CONTENT_DEPLOY_KEY --repo gil336699/gil336699.github.io < "$dir/deploy-key"
+rm -r "$dir"
 ```
 
 To check the finished site on your computer first:
@@ -50,6 +54,8 @@ To check the finished site on your computer first:
 npm run build
 npm run preview
 ```
+
+`npm run preview` answers a missing address with the home page, not the 404 page as GitHub Pages does.
 
 ## Layout
 
@@ -133,7 +139,7 @@ Make `content/tools/<folder>/index.md` with `sheet` (T-3xx), `title`, `summary`,
 
 ### Drafts
 
-Add `draft: true` to any work or journal entry. Drafts show in `npm run dev` only, with a red "In preparation" stamp, never on the live site, and their pictures are not copied into the build. A draft work keeps its sheet number reserved.
+Add `draft: true` to any work or journal entry. Drafts show in `npm run dev` only, with a red "In preparation" stamp, never on the live site, and their pictures are not copied into the build: only the pictures, videos and models the published pages use are copied, and a page that points at a draft's file stops the build. A draft work keeps its sheet number reserved. The build also stops when any link or picture address on any page leads nowhere, such as a link to a draft or a misspelt file name.
 
 Drafts are in `content/`, which is private, so they are never public. For anything that must not be on GitHub at all, such as unpublished results, also add its folder to `content/.gitignore` (under "Private drafts") before you commit, so it stays on your computer only. Once you can publish it, take the line out of `content/.gitignore` and remove `draft: true`.
 
@@ -145,9 +151,9 @@ The build refuses a picture that is:
 - not JPEG, PNG, WebP, GIF, AVIF or SVG
 - bigger than 0.9 MB
 - missing its description (alt text)
-- a JPEG with GPS location data, which would show where it was taken
+- carrying GPS location data, which would show where it was taken: in a JPEG's EXIF or XMP block (Lightroom and Photoshop exports write XMP), in the EXIF or XMP of a PNG or WebP, or as XMP text in any other format
 
-`npm run shrink` fixes all but the description. It turns HEIC photos into JPEGs and updates the Markdown, removes location and camera data (turning the photo upright first), and makes big pictures smaller. The original HEIC files move to `local/originals/`, which is never committed. It uses the Mac's built-in `sips`, so it runs on macOS only.
+`npm run shrink` fixes all but the description, for JPEG and PNG pictures. It turns HEIC photos into JPEGs and updates the Markdown, removes location and camera data from JPEGs (EXIF and XMP, turning the photo upright first), and makes big JPEG and PNG pictures smaller. Save other formats as JPEG first. Names with spaces are fine. The original HEIC files move to `local/originals/`, which is never committed. It uses the Mac's built-in `sips`, so it runs on macOS only.
 
 ### A 3D model and `npm run model`
 
@@ -261,12 +267,12 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 ## Known limits, measured
 
 - Anything the site shows, a visitor can save: the pictures at web size, the 3D models at 200,000 triangles and the videos at web size. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
-- 19 pages, 24 parks and 19 pictures in 0.5.0; the build takes about 7 seconds, 5 of them making the parks.
+- 48 pages, 24 parks and 60 pictures, videos and models in 0.7.2; the build takes about 8 seconds, 5 of them making the parks.
 - Home page: 28 KB of HTML, 30 KB of CSS and a 10 KB script (7.7, 6.7 and 4.3 KB compressed, in 0.7.0). The inline park is about a third of the HTML. The icons add 4 KB.
 - The largest picture is 0.85 MB (the scalpel comic, in 0.7.1), and the limit is 0.9 MB.
 - 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.
 - Videos (0.7.0): the M-117 turntable 1.76 MB (960 × 960, 16.6 s) and coronal cut 0.48 MB (720 × 720, 13.2 s); the limit is 2.5 MB. They are fetched only when they come within 200 px of the screen. Checked in Chrome at 390, 768 and 1440 px, light and dark, with reduced motion, Save-Data and no JavaScript: they play on screen and pause off it, Pause holds them, a click or drag on the time bar holds the coronal cut within 0.1 s of the point, and the keys step it; no sideways scrolling. Safari, Firefox and real phones are not checked yet.
-- Checked at widths of 320, 390, 768, 1024, 1280, 1440 and 1600 px, light and dark, with no sideways scrolling, links at least 24 px tall and no text under 11 px. With the browser's text size at 150% every page still fits from 320 px up. At 200% some pages are wider than the screen: on a 320 px phone most pages, by 3 to 95 px (a work's title block, the home page's opening, the journal and Contact tables); at 390 px only a work's title block, by 11 to 25 px; at 768 px the Contact table, by 14 px.
+- Checked at widths of 320, 390, 768, 1024, 1280, 1440 and 1600 px, light and dark, with no sideways scrolling, links at least 24 px tall and no text under 11 px. With the browser's text size at 200%, and with WCAG's text-spacing override (1.4.12), every page fits from 320 px up with no sideways scrolling (0.7.2, checked at 320, 390 and 768 px). Below 20rem, which a phone reaches only with its text made large, the rows that sit side by side stack.
 - Text contrast is at least 7:1 for body text and 4.5:1 for everything else in both modes (blueprint: white 8.9:1, light blue 6.2:1, red 4.7:1). The red logo on white is 6.5:1, over the 3:1 a graphic needs.
 - Printed from Chromium, every page is A3 and the zone labels sit within 0.1 mm of where ISO 5457 puts them. Measured capitals on the sheet are 1.8, 2.5, 3.5 and 5.0 mm. Every work, the series pages, the journal list, About and Contact take one sheet; home, the work index, Tools and the journal entry take two. The printed scale bar's 0 and 100 marks measure 100.0 mm apart, and its blocks and the key plan's hatch print even with "Background graphics" off. Safari and Firefox printing are not checked yet.
 - The key plan is full size (154 px wide, 3.4 px a unit) at every window width from 320 to 2400 px, with text at 100% and 150%: below 74rem (1184 px) the footer is two rows of three, and above that the Sheet cell never gets narrower than the plan. So every garden's link holds a 24 px square, the WCAG 2.2 minimum, in all 24 parks. In 63 of the 168 gardens a small corner of the lawn, at most 18 px², belongs to a neighbour's link, where that neighbour's 24 px square couldn't give it back; pointing there outlines the neighbour's lawn.
@@ -276,7 +282,7 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 
 ```bash
 npm run lint     # ESLint
-npm test         # Vitest: content rules, sheet numbers, the parks, and every page of the real site
+npm test         # Vitest: content rules, sheet numbers, picture checks, the parks, and every page of the real site
 npm run build    # type check, render every page, write dist/
 npm run shrink   # fix phone pictures (macOS)
 npm run model -- <file.stl> content/work/<folder>/<name>.glb   # make a 3D model for a work
@@ -285,8 +291,8 @@ npm run video -- <file> content/work/<folder>/<name>.mp4         # make a silent
 
 ```
 content/          everything on the site: site.yaml, work/, tools/, journal/, pages/ (private submodule)
-src/lib/          reading content: headers, sheet numbers, pictures, Markdown, dates; zones.ts for the zone marks
-src/client/       main.ts, the one script: screen zone marks, the scale bar's length and the park swap
+src/lib/          reading content: headers, sheet numbers, pictures and their location data, Markdown, dates; publish.ts for what the build copies and the link check; zones.ts for the zone marks
+src/client/       the page scripts: main.ts (screen zone marks, the scale bar's length, the park swap) and videos.ts (the video loops)
 src/viewer/       the 3D viewer: viewer.ts (three.js, loaded only on sheets with a model) and drawing.ts, its rules
 src/park/         the park key plan: park.ts makes one from a seed, svg.ts draws it, pool.ts keeps the 24 the site shows, steady-math.ts keeps them the same on every computer
 src/components/   the title blocks and shared parts (tooltips, cards, plates)
@@ -294,7 +300,7 @@ src/pages/        one function per kind of page
 src/styles/       site.css, with the design tokens at the top, and tokens.test.ts, which checks them
 public/           the tab and home-screen icons (logo 2)
 src/routes.tsx    every address on the site
-scripts/          dev server, prerender (pages and parks), shrink, model (STL to a small GLB)
+scripts/          dev server, prerender (pages, parks, the copy step and the link check), shrink, model (STL to a small GLB), video (silent loops)
 vendor/           git submodules: Voronoi Studio and Route Map Studio, the park's engines (MIT, Gil Chen)
 local/            your own files, never committed (screenshots, original photos)
 ```

@@ -2,12 +2,13 @@ name: Pages
 on:
   push: { branches: [main] }
   workflow_dispatch:
-permissions: { contents: read, pages: write, id-token: write }
-concurrency: { group: pages, cancel-in-progress: true }
+# A deploy that has started runs to the end; a newer push waits for it instead of cutting it off halfway.
+concurrency: { group: pages, cancel-in-progress: false }
 jobs:
-  deploy:
+  # Builds and checks the site with read-only access. A commit whose lint or tests fail never goes live.
+  build:
     runs-on: ubuntu-latest
-    environment: { name: github-pages, url: '${{ steps.deployment.outputs.page_url }}' }
+    permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
       # The park engines in vendor/ are public submodules.
@@ -26,8 +27,17 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci
+      - run: npm run lint
+      - run: npm test
       - run: npm run build
       - uses: actions/upload-pages-artifact@v3
         with: { path: dist, retention-days: 1 }
+  # Publishes the built site. Only this job can write to Pages, and it runs no third-party install scripts.
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions: { pages: write, id-token: write }
+    environment: { name: github-pages, url: '${{ steps.deployment.outputs.page_url }}' }
+    steps:
       - id: deployment
         uses: actions/deploy-pages@v4

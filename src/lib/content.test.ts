@@ -140,6 +140,35 @@ describe('loading content', () => {
     file('journal/a/index.md', '---\ntitle: A\ndate: 5 Dec 2026\ntopic: Notes\nsummary: S\n---\n')
     expect(() => loadContent(root)).toThrow(/written as YYYY-MM-DD/)
   })
+
+  it('rejects a date that does not exist, instead of moving it to the next month', () => {
+    file('journal/a/index.md', '---\ntitle: A\ndate: 2026-02-30\ntopic: Notes\nsummary: S\n---\n')
+    expect(() => loadContent(root)).toThrow('content/journal/a/index.md: "date" should be a date')
+    file('journal/a/index.md', '---\ntitle: A\ndate: 2028-02-29\ntopic: Notes\nsummary: S\n---\n')
+    expect(loadContent(root).posts[0]?.date).toBe('2028-02-29')
+  })
+
+  it('names the file and the real line of a YAML mistake', () => {
+    work('a', `${head('M-101')}\ntitle: Twice`)
+    expect(() => loadContent(root)).toThrow(/^content\/work\/a\/index\.md: the header has a mistake on line 9: Map keys must be unique$/)
+    work('a', head('M-101'))
+    file('site.yaml', 'name: Test\nname: Again\n')
+    expect(() => loadContent(root)).toThrow(/^content\/site\.yaml: the file has a mistake on line 2: Map keys must be unique$/)
+  })
+
+  it('gives a picture whose name has spaces a valid address', () => {
+    work('a', head('M-101').replace('./pic.png', './my photo.png'))
+    file('work/a/my photo.png', PNG)
+    expect(loadContent(root).works[0]?.image.src).toBe('/content/work/a/my%20photo.png')
+  })
+
+  it('links the sheet numbers in a body to the sheets on the site, but not drafts, itself or inside a link', () => {
+    work('a', head('M-101'), 'See sheet M-102, sheet M-103 and [M-102](/x/). This is M-101.')
+    work('b', head('M-102'))
+    work('c', head('M-103', '\ndraft: true'))
+    const html = loadContent(root).works[0]?.html ?? ''
+    expect(html).toContain('See sheet <a href="/work/b/">M-102</a>, sheet M-103 and <a href="/x/">M-102</a>. This is M-101.')
+  })
 })
 
 describe('headers and Markdown', () => {

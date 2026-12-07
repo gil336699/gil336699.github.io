@@ -3,12 +3,11 @@
 // Mistakes stop the build with a message that names the file and the field to fix.
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { parse } from 'yaml'
-import { parseFrontmatter } from './frontmatter'
+import { parseFrontmatter, parseYaml } from './frontmatter'
 import { readImage, type Img } from './images'
 import { readModel, type Model } from './models'
 import { readVideo, type Video } from './videos'
-import { renderMarkdown } from './markdown'
+import { linkSheetNumbers, renderMarkdown } from './markdown'
 import { checkSheets, sheetValue, withRevisions, type Field } from './sheets'
 
 export interface Link {
@@ -142,7 +141,8 @@ class Header {
 
   date(key: string): string {
     const v = this.text(key)
-    if (!DATE.test(v) || Number.isNaN(Date.parse(v))) {
+    // The round trip catches dates that don't exist, such as 2026-02-30, which Date would quietly turn into 2 March.
+    if (!DATE.test(v) || Number.isNaN(Date.parse(v)) || new Date(`${v}T00:00:00Z`).toISOString().slice(0, 10) !== v) {
       throw new Error(`${this.file}: "${key}" should be a date written as YYYY-MM-DD, such as 2026-12-05`)
     }
     return v
@@ -198,7 +198,7 @@ function videos(e: Entry): Video[] {
 
 function loadSite(root: string): Site {
   const file = 'content/site.yaml'
-  const raw: unknown = parse(readFileSync(join(root, 'site.yaml'), 'utf8'))
+  const raw: unknown = parseYaml(readFileSync(join(root, 'site.yaml'), 'utf8'), file, 0, 'the file')
   if (!raw || typeof raw !== 'object') throw new Error(`${file}: should be a list of "name: value" lines`)
   const head = new Header(raw as Record<string, unknown>, file)
   const rawLinks = (raw as Record<string, unknown>).links ?? []
@@ -274,7 +274,7 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
   ])
   // Drafts keep their sheet numbers in the check above, so a number can't be given out twice.
   const shownWorks = works.filter((w) => options.includeDrafts || !w.draft)
-  if (works.filter((w) => w.lead).length > 1) {
+  if (shownWorks.filter((w) => w.lead).length > 1) {
     throw new Error('content/work: only one work can have "lead: true" (the big plate on the home page)')
   }
 
@@ -296,12 +296,17 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
   const drafts = options.includeDrafts ? allPosts.filter((p) => p.draft).map((p) => ({ ...p, rev: 'Draft' })) : []
   const posts = [...drafts, ...published].sort((a, b) => b.date.localeCompare(a.date))
 
+  // "on sheet M-123" in a body becomes a link to that sheet, if the sheet is on the site.
+  const hrefs = new Map(shownWorks.map((w) => [w.sheet, `/work/${w.slug}/`]))
+  const link = <T extends { html: string }>(item: T, self?: string): T => ({ ...item, html: linkSheetNumbers(item.html, hrefs, self) })
+  const pages = { about: loadPage(root, 'about'), contact: loadPage(root, 'contact') }
+
   const bySheet = <T extends { sheet: string }>(a: T, b: T) => sheetValue(a.sheet) - sheetValue(b.sheet)
   return {
     site: loadSite(root),
-    works: shownWorks.sort(bySheet),
-    tools: tools.sort(bySheet),
-    posts,
-    pages: { about: loadPage(root, 'about'), contact: loadPage(root, 'contact') },
+    works: shownWorks.map((w) => link(w, w.sheet)).sort(bySheet),
+    tools: tools.map((t) => link(t)).sort(bySheet),
+    posts: posts.map((p) => link(p)),
+    pages: { about: link(pages.about), contact: link(pages.contact) },
   }
 }

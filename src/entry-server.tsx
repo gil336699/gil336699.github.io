@@ -4,6 +4,9 @@ import { loadContent, type LoadOptions } from './lib/content'
 import { parkPool } from './park/pool'
 import { buildRoutes } from './routes'
 
+export { brokenLinks, contentFiles } from './lib/publish'
+export { hasLocation } from './lib/metadata'
+
 export interface RenderedPage {
   path: string
   /** Full address on the live site, used for the sitemap and link previews. */
@@ -23,11 +26,13 @@ export function renderSite(contentRoot: string, options: LoadOptions = {}): Rend
   const base = content.site.url
   return buildRoutes(content).map((r) => {
     const url = `${base}${r.path === '/404.html' ? '/' : r.path}`
+    const notFound = r.path === '/404.html'
     const head = [
-      `<link rel="canonical" href="${esc(url)}">`,
+      // The 404 page answers any missing address, so it has no address of its own and stays out of search results.
+      notFound ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(url)}">`,
       `<meta property="og:title" content="${esc(r.title)}">`,
       `<meta property="og:description" content="${esc(r.description)}">`,
-      `<meta property="og:url" content="${esc(url)}">`,
+      notFound ? '' : `<meta property="og:url" content="${esc(url)}">`,
       `<meta property="og:type" content="website">`,
       r.image ? `<meta property="og:image" content="${esc(base + r.image)}">` : '',
       `<meta name="twitter:card" content="${r.image ? 'summary_large_image' : 'summary'}">`,

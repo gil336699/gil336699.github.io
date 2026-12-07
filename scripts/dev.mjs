@@ -40,4 +40,4 @@ createHttpServer((req, res) => {
       res.end(`<h1>Something in content/ needs fixing</h1><pre>${escapeHtml(String(error.message))}</pre>`)
     }
   })
-}).listen(port, () => console.log(`Site running at http://localhost:${port}/`))
+}).listen(port, '127.0.0.1', () => console.log(`Site running at http://localhost:${port}/ (this computer only)`))

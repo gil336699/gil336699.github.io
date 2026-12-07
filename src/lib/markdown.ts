@@ -43,3 +43,26 @@ export function renderMarkdown(body: string, ctx: MarkdownContext): string {
   })
   return marked.parse(body, { async: false })
 }
+
+/**
+ * Turns the sheet numbers in a body's text, such as "on sheet M-123", into links to those sheets. Only numbers in
+ * `hrefs` (the sheets shown on the site) are linked, never inside an existing link, and never a sheet to itself.
+ */
+export function linkSheetNumbers(html: string, hrefs: ReadonlyMap<string, string>, self?: string): string {
+  let inLink = 0
+  return html
+    .split(/(<[^>]+>)/)
+    .map((part) => {
+      if (part.startsWith('<')) {
+        if (/^<a[\s>]/i.test(part)) inLink++
+        else if (/^<\/a>/i.test(part)) inLink = Math.max(0, inLink - 1)
+        return part
+      }
+      if (inLink) return part
+      return part.replace(/\b([MDF]-\d{3})\b/g, (no: string) => {
+        const href = hrefs.get(no)
+        return href && no !== self ? `<a href="${href}">${no}</a>` : no
+      })
+    })
+    .join('')
+}

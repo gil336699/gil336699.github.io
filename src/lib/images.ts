@@ -3,7 +3,7 @@
 import { readFileSync, statSync } from 'node:fs'
 import { join, normalize } from 'node:path'
 import { imageSize } from 'image-size'
-import { readExif } from './jpeg'
+import { hasLocation } from './metadata'
 
 /** Largest image file the site accepts. Bigger photos are shrunk with `npm run shrink`. */
 export const MAX_IMAGE_BYTES = 900_000
@@ -43,20 +43,27 @@ export function readImage(path: string, alt: string, ctx: ImageContext): Img {
   } catch {
     throw new Error(`${ctx.file}: can't find the image ${path} in ${ctx.dir}`)
   }
+  // npm run shrink resizes JPEG and PNG pictures only (with macOS's sips).
+  const shrinkable = /\.(jpe?g|png)$/i.test(rel)
   if (bytes > MAX_IMAGE_BYTES) {
     throw new Error(
-      `${ctx.file}: ${path} is ${mb(bytes)}, more than ${mb(MAX_IMAGE_BYTES)}. Run "npm run shrink" to make it smaller.`,
+      `${ctx.file}: ${path} is ${mb(bytes)}, more than ${mb(MAX_IMAGE_BYTES)}. ` +
+        (shrinkable ? 'Run "npm run shrink" to make it smaller.' : 'Save it as a JPEG, then run "npm run shrink" to make it smaller.'),
     )
   }
   if (!alt.trim()) throw new Error(`${ctx.file}: the image ${path} needs a description (alt text)`)
   const data = readFileSync(onDisk)
-  if (/\.jpe?g$/i.test(rel) && readExif(data).hasGps) {
-    throw new Error(`${ctx.file}: ${path} has GPS location data, which would show where it was taken. Run "npm run shrink" to remove it.`)
+  if (hasLocation(data)) {
+    throw new Error(
+      `${ctx.file}: ${path} has GPS location data, which would show where it was taken. ` +
+        (/\.jpe?g$/i.test(rel) ? 'Run "npm run shrink" to remove it.' : 'Save it as a JPEG, then run "npm run shrink" to remove it.'),
+    )
   }
   const size = imageSize(data)
   if (!size.width || !size.height) throw new Error(`${ctx.file}: can't read the size of ${path}`)
   return {
-    src: `${ctx.url}/${rel.split('\\').join('/')}`,
+    // encodeURI keeps a name with spaces (allowed by the OneDrive naming rule) a valid address
+    src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`),
     alt: alt.trim(),
     width: size.width,
     height: size.height,

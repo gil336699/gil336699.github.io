@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.7.2 2026-12-07
+
+Fixes from three QA rounds (a user test, a developer test and a UI/UX test) and two content-expert fact-checks.
+
+- "On sheet M-123" and the like are now links to those sheets, on all 12 sheets that name another. Before, the numbers were plain text.
+- With the browser's text size at 200%, or WCAG's text-spacing override, every page fits a phone from 320 px up. Before, most pages were 3 to 112 px wider than a 320 px phone at 200%, and three sheets at 390 px. Below 20rem, which a phone reaches only with its text made large, side-by-side rows stack and big titles hyphenate.
+- Corrected sheet texts, checked against their sources:
+  - M-122 says what the figure marks rather than stating its levels as fact.
+  - M-113 says the study is in a mouse model of MS.
+  - M-124 says "variants in the GBA1 gene".
+  - M-112 and M-108 alt texts match the art.
+  - D-202 explains that 1,981 litres is a water footprint (rain, irrigation and dilution).
+  - F-404 says the ribs are on top of the floor and the tray is designed to print flat.
+  - F-410 credits the lacewing veins to Hoffmann et al., PNAS 2018.
+  - F-405 and D-203 are more exact.
+  - Remesh Studio is at 1.12.0 and Vessel Studio 3D at 1.23.4, and Line Growth's sheet says it reads SVG and writes SVG or DXF.
+  - Contact says "you can find me here".
+  - About lists the A series.
+- The sea slug tray and the jewelry tree link to their MakerWorld pages.
+- The build is safer:
+  - It copies only the pictures, videos and models the published pages use, and stops if a page points at a draft's file. Before, any content path in a page was copied, Markdown files included.
+  - It checks that every link and picture address on every page leads to a file.
+  - It refuses GPS location data in XMP and in PNG and WebP pictures, not only in a JPEG's EXIF.
+  - A picture name with spaces works.
+  - A YAML mistake names its file and line.
+  - A date that doesn't exist, such as 2026-02-30, is refused instead of becoming 2 March.
+- `npm run dev` answers only on this computer, so drafts don't show to others on the same network. `npm run shrink` also strips XMP.
+- The Pages workflow runs lint and the tests before it deploys, and only its deploy job can write to Pages. CI has read-only access. Vitest 4 clears the three dev-tool audit warnings. The 404 page stays out of search results.
+
 ## 0.7.1 2026-12-07
 
 - Six more works. Medical: the deep muscles of the neck (M-120), spinal cord stroke and vertebral body ischemia (M-121), and three figures for neuroscience reviews: GLP-1 receptors in the brain (M-122), GLP-1 receptor agonists in Alzheimer's, Parkinson's and MS (M-123), and the pathways of neurodegeneration in Parkinson's disease (M-124). Design: the Super-fruit avocado infographic (D-202), which was a draft.

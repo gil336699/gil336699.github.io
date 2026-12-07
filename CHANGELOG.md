@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.7.4 2026-12-07
+
+- M-110: the dandelion's "Working with physics" paragraph now ends "This unique airflow stays stable and adds drag, so the seed falls slowly and steadily." Before, it said the ring steadies the seed "by reducing turbulence", which the study that named the separated vortex ring doesn't say. Set in the site's web copy, in the art's own type, after Gil approved a before-and-after board. The original art file is unchanged.
+
 ## 0.7.3 2026-12-07
 
 Art slips fixed in the site's web copies, each in the piece's own lettering, after Gil approved a before-and-after board. The original art files are unchanged.

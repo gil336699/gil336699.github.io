@@ -267,7 +267,7 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 ## Known limits, measured
 
 - Anything the site shows, a visitor can save: the pictures at web size, the 3D models at 200,000 triangles and the videos at web size. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
-- 48 pages, 24 parks and 60 pictures, videos and models in 0.7.3; the build takes about 8 seconds, 5 of them making the parks.
+- 48 pages, 24 parks and 60 pictures, videos and models in 0.7.4; the build takes about 8 seconds, 5 of them making the parks.
 - Home page: 28 KB of HTML, 30 KB of CSS and a 10 KB script (7.7, 6.7 and 4.3 KB compressed, in 0.7.0). The inline park is about a third of the HTML. The icons add 4 KB.
 - The largest picture is 0.85 MB (the scalpel comic, in 0.7.1), and the limit is 0.9 MB.
 - 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.

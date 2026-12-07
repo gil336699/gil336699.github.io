@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.7.0 2026-12-06
+
+A work can show videos.
+
+- Short silent loops sit under a work's picture, two side by side, or one under the other on a phone (video board V-3, option B, layout L1). A video plays by itself while it is on screen and stops when it scrolls away. Its title block has Play and Pause, and a time bar drawn like the block scale bar, one block a second, with a red playhead: click or drag it, or use the arrow keys, to hold the video at any moment.
+- With reduced motion a video waits for Play. With Save-Data it waits for a "Play video" button that gives its size. A video is fetched only when it comes near the screen. Without JavaScript the browser's own video controls show.
+- My own brain (M-117) has two: a turntable with each region of the cortex in its own colour, and a coronal cut that moves through the brain from front to back, then back to the front.
+- `npm run video` turns a video into a loop for a sheet: it crops and shrinks it, takes the sound and the file's metadata out, and writes its poster frame. The turntable came out at 1.76 MB and the coronal cut at 0.48 MB. The build reads each video's length and size from the file, and refuses one over 2.5 MB, over 60 s, with sound, or with a poster of another shape, and says how to fix it.
+- The site script is 4.3 KB compressed, up from 3.6 KB, because it now plays the videos.
+
 ## 0.6.4 2026-12-06
 
 - The lecture posters sheet (D-206) now says that Michel Goedert's illustrated portrait on the 2026 Helis poster is AI-generated, in the text and in the poster's caption. Before, it said only that the speaker photographs were not my work.

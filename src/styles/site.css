@@ -310,6 +310,48 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
   .model-stage { aspect-ratio: 4 / 3; }
 }
 .model-load { position: absolute; left: 50%; top: 50%; translate: -50% -50%; font-size: var(--step-ui); padding: 0 var(--space-s); }
+
+/* Videos under the picture (video board V-3, option B, laid out as L1): silent loops in a row, two side by side and
+   stacked on a narrow sheet. Each title block has Play and Pause and a time bar drawn like the block scale bar, one
+   block a second; src/client/videos.ts moves its red playhead. Without a script the browser's own controls show. */
+.videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-l); margin-bottom: var(--space-xl); }
+.videos.n1 { max-width: 40rem; }
+.video { margin: 0; container-type: inline-size; }
+.video [hidden] { display: none !important; }
+.video-stage { position: relative; border: var(--rule) solid var(--line); background: var(--mat); }
+.video-stage video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.video-tb { border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
+.video-row, .video-time { display: flex; }
+.video-row { flex-wrap: wrap; }
+.video-row > *, .video-time > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
+.video-row > * + *, .video-time > * + * { border-left: var(--rule) solid var(--line); }
+.video-time { border-top: var(--rule) solid var(--line); }
+.video-k { font: var(--step--1) var(--mono); color: var(--red); }
+.video-len, .video-end { font: var(--step--1) var(--mono); white-space: nowrap; }
+.video-controls { margin-left: auto; }
+.video button {
+  font-family: inherit; font-size: var(--step-ui); color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); border-radius: 0;
+  padding: 0 var(--space-xs); min-height: var(--target); cursor: pointer;
+}
+.video button:hover { background: var(--hair); }
+.video-load { position: absolute; left: 50%; top: 50%; translate: -50% -50%; padding: 0 var(--space-s); }
+.video-bar { flex: 1; position: relative; cursor: pointer; touch-action: none; }
+.video-bar svg { display: block; width: 100%; height: 8px; overflow: visible; }
+.video-bar rect { stroke: var(--ink); stroke-width: var(--rule); vector-effect: non-scaling-stroke; }
+.video-bar rect.on { fill: var(--ink); }
+.video-bar rect.off { fill: var(--paper); }
+.video-head {
+  position: absolute; top: 50%; left: calc(var(--space-xs) + (100% - 2 * var(--space-xs)) * var(--t, 0));
+  width: 2px; height: 18px; translate: -50% -50%; background: var(--red); pointer-events: none;
+}
+.video-bar:focus-visible { outline-offset: -2px; }
+/* On a narrow plate the title block is two by two: Video and the title, then the length and Play or Pause. */
+@container (max-width: 26rem) {
+  .video-row { display: grid; grid-template-columns: auto 1fr; }
+  .video-row > .video-len, .video-row > .video-controls { border-top: var(--rule) solid var(--line); }
+  .video-row > .video-len { border-left: 0; }
+  .video-controls { margin-left: 0; justify-content: flex-end; }
+}
 .sheet-body { display: grid; grid-template-columns: repeat(12, 1fr); column-gap: var(--gutter); row-gap: var(--space-l); padding-bottom: var(--space-xl); }
 .sheet-body .tblock { grid-column: 1 / 5; align-self: start; }
 .sheet-body .prose { grid-column: 5 / 12; }
@@ -519,6 +561,11 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 
 @media (forced-colors: active) {
   .plate, .tag, .tblock, .sheet, .model-stage, .model-tb, .model-tb > *, .model button { border-color: CanvasText; }
+  .video-stage, .video-tb, .video-row > *, .video-time, .video-time > *, .video button { border-color: CanvasText; }
+  .video-bar rect { stroke: CanvasText; }
+  .video-bar rect.on { fill: CanvasText; }
+  .video-bar rect.off { fill: Canvas; }
+  .video-head { forced-color-adjust: none; background: Highlight; }
   .model .seg button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .filters a[aria-current="page"] { forced-color-adjust: none; background: Highlight; color: HighlightText; }
   .sb-bar {
@@ -550,7 +597,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
     --park-lawn: #d6d6d6; --park-water: #aeaeae;
   }
   body { padding: 0; background: #ffffff; }
-  .skip, .zone-strip, .tb-head, .tb-foot, .filters, .pager, .tip, .sec-end, .model { display: none !important; }
+  .skip, .zone-strip, .tb-head, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos { display: none !important; }
   .sheet {
     padding: 15mm 15mm 39mm 25mm; border: 0; min-height: 0; display: block; background: none;
     box-decoration-break: clone; -webkit-box-decoration-break: clone;

@@ -1,10 +1,11 @@
 // The only script on the site. It draws the zone marks round the screen sheet in the browser's millimetres,
 // picks the scale bar's length, and shows a new park in the key plan on each reload or visit. On a sheet with a 3D
-// model it also loads the viewer (with three.js) as its own file, only when the model comes into view. Everything
-// else is plain HTML.
+// model it also loads the viewer (with three.js) as its own file, only when the model comes into view, and on a
+// sheet with videos it plays them (src/client/videos.ts). Everything else is plain HTML.
 import { parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
 import { NOMINAL_PX_PER_MM, barFor, fieldEdges, zoneLetter } from '../lib/zones'
+import { setUpVideos } from './videos'
 
 document.documentElement.classList.add('js')
 
@@ -182,3 +183,4 @@ function setUpModels() {
   }
 }
 setUpModels()
+setUpVideos()

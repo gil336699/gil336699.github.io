@@ -3,6 +3,8 @@ import type { Content, Post, Tool, Work } from '../lib/content'
 import { formatDate } from '../lib/format'
 import { SERIES, type Field } from '../lib/sheets'
 import type { Model } from '../lib/models'
+import type { Video } from '../lib/videos'
+import { secondsLine, timeBlocks } from '../lib/videobar'
 import { LOOKS, LOOK_NAMES, VIEWS, VIEW_NAMES, megabytes, sizeLine } from '../viewer/drawing'
 import { Card, PageHead, Picture, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
 
@@ -221,6 +223,73 @@ function ModelPlate({ model, title }: { model: Model; title: string }) {
   )
 }
 
+/**
+ * A silent looping video under a sheet's picture (video board V-3, option B): the poster frame, then a title block
+ * with Pause and a time bar drawn like the block scale bar. Without a script the video has the browser's own
+ * controls; the script in src/client/videos.ts swaps them for these, plays the video while it is on screen, and
+ * waits for Play with reduced motion or Save-Data on.
+ */
+function VideoPlate({ v, id }: { v: Video; id: string }) {
+  return (
+    <figure className="video" data-video={v.src} data-bytes={v.bytes} data-seconds={v.seconds}>
+      <div className="video-stage" style={{ aspectRatio: `${String(v.width)} / ${String(v.height)}` }}>
+        <video
+          src={v.src}
+          poster={v.poster.src}
+          width={v.width}
+          height={v.height}
+          muted
+          loop
+          playsInline
+          controls
+          preload="none"
+          aria-label={v.title}
+          aria-describedby={`${id}-d`}
+        />
+        <button type="button" className="video-load" hidden>
+          Play video, {megabytes(v.bytes)}
+        </button>
+      </div>
+      <p className="vh" id={`${id}-d`}>
+        {v.poster.alt}
+      </p>
+      <figcaption className="video-tb">
+        <span className="video-row">
+          <span className="video-k">Video</span>
+          <span className="video-title">{v.title}</span>
+          <span className="video-len">{secondsLine(v.seconds)} loop</span>
+          <span className="video-controls" hidden>
+            <button type="button" className="video-toggle">
+              Play
+            </button>
+          </span>
+        </span>
+        <span className="video-time" hidden>
+          <span className="video-end">0</span>
+          <span
+            className="video-bar"
+            role="slider"
+            tabIndex={0}
+            aria-label={`${v.title}, time`}
+            aria-valuemin={0}
+            aria-valuemax={Number(v.seconds.toFixed(1))}
+            aria-valuenow={0}
+            aria-valuetext={secondsLine(0)}
+          >
+            <svg viewBox={`0 0 ${String(v.seconds)} 1`} preserveAspectRatio="none" aria-hidden="true">
+              {timeBlocks(v.seconds).map((b) => (
+                <rect key={b.at} x={b.at} y={0} width={b.width} height={1} className={b.filled ? 'on' : 'off'} />
+              ))}
+            </svg>
+            <i className="video-head" />
+          </span>
+          <span className="video-end">{secondsLine(v.seconds)}</span>
+        </span>
+      </figcaption>
+    </figure>
+  )
+}
+
 export function WorkPage({ c, w }: { c: Content; w: Work }) {
   const i = c.works.indexOf(w)
   const prev = c.works[i - 1]
@@ -243,6 +312,13 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
         </div>
       </figure>
       {w.model && <ModelPlate model={w.model} title={w.title} />}
+      {w.videos.length > 0 && (
+        <div className={`videos n${String(w.videos.length)}`}>
+          {w.videos.map((v, i) => (
+            <VideoPlate key={v.src} v={v} id={`${w.slug}-v${String(i + 1)}`} />
+          ))}
+        </div>
+      )}
       <div className="sheet-body">
         <dl className="tblock">
           {rows.map(([k, v]) => (

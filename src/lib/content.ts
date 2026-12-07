@@ -7,6 +7,7 @@ import { parse } from 'yaml'
 import { parseFrontmatter } from './frontmatter'
 import { readImage, type Img } from './images'
 import { readModel, type Model } from './models'
+import { readVideo, type Video } from './videos'
 import { renderMarkdown } from './markdown'
 import { checkSheets, sheetValue, withRevisions, type Field } from './sheets'
 
@@ -40,6 +41,8 @@ export interface Work {
   credit?: string
   /** A 3D model beside the file, made with npm run model, drawn by the viewer under the picture. */
   model?: Model
+  /** Silent looping videos, made with npm run video, shown in a row under the picture. */
+  videos: Video[]
   /** Shown by npm run dev only, never on the live site. For work that isn't cleared to publish. */
   draft: boolean
   html: string
@@ -124,6 +127,19 @@ class Header {
     return v as T
   }
 
+  /** A list of "name: value" groups, such as a sheet's videos. Each comes back as its own header, named by its place. */
+  items(key: string): Header[] {
+    const v = this.data[key]
+    if (v === undefined || v === null) return []
+    if (!Array.isArray(v)) throw new Error(`${this.file}: "${key}" should be a list, each item starting with "- "`)
+    return v.map((item: unknown, i) => {
+      if (!item || typeof item !== 'object' || Array.isArray(item)) {
+        throw new Error(`${this.file}: "${key}" #${String(i + 1)} should be a group of "name: value" lines`)
+      }
+      return new Header(item as Record<string, unknown>, `${this.file} ${key} #${String(i + 1)}`)
+    })
+  }
+
   date(key: string): string {
     const v = this.text(key)
     if (!DATE.test(v) || Number.isNaN(Date.parse(v))) {
@@ -172,6 +188,12 @@ function image(e: Entry, key: string, altKey: string): Img {
 function model(e: Entry): Model | undefined {
   const path = e.head.optionalText('model')
   return path ? readModel(path, e) : undefined
+}
+
+function videos(e: Entry): Video[] {
+  return e.head.items('videos').map((v) =>
+    readVideo({ file: v.text('file'), poster: v.text('poster'), title: v.text('title'), alt: v.text('alt') }, e),
+  )
 }
 
 function loadSite(root: string): Site {
@@ -228,6 +250,7 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     year: e.head.optionalText('year'),
     credit: e.head.optionalText('credit'),
     model: model(e),
+    videos: videos(e),
     draft: e.head.flag('draft'),
     html: html(e),
   }))

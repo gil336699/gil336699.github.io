@@ -2,7 +2,7 @@
 
 Medical illustration, design, the tools I build and the things I print, laid out like an architect's drawing set. Each work is a numbered sheet, the header and footer are title blocks, and the journal is the revision log. Everything on the site is a plain text file in `content/`, so posting means adding a folder and running one command.
 
-This repository holds the code, under the MIT License. `content/`, with the texts, pictures and 3D models, is a private repository, [gil336699/portfolio-content](https://github.com/gil336699/portfolio-content), brought in as a git submodule: the pictures and models are on the site, but not here.
+This repository holds the code, under the MIT License. `content/`, with the texts, pictures, 3D models and videos, is a private repository, [gil336699/portfolio-content](https://github.com/gil336699/portfolio-content), brought in as a git submodule: the pictures, models and videos are on the site, but not here.
 
 **Live site:** https://gil336699.github.io
 
@@ -168,17 +168,39 @@ The axonometric turns slowly like a turntable, once every 40 seconds, until the 
 
 The model file is public once the work is live, and anyone can download it.
 
+### A video and `npm run video`
+
+A work can show short silent loops under its picture, two side by side (one under the other on a phone). Make each one from its source video:
+
+```bash
+npm run video -- "path/to/Clip.mp4" content/work/<folder>/<name>.mp4 --crop 1080:1080:0:416 --size 960
+```
+
+The command crops (`--crop W:H:X:Y`, in the source's pixels, optional), scales the picture to `--size` pixels wide (960 by default), takes the sound and the file's metadata out, and writes H.264 with its index at the front, so the browser can start playing before the file has arrived. It also writes the poster, the frame at `--poster` seconds (0 by default), as `<name>.jpg` beside the video. `--quality` is x264's CRF (24 by default; higher is smaller). It needs ffmpeg (`brew install ffmpeg`). Then list the videos in the work's `index.md`:
+
+```yaml
+videos:
+  - file: ./<name>.mp4
+    poster: ./<name>.jpg
+    title: Turntable
+    alt: "What the video shows, from start to end, for people who can't see it."
+```
+
+The build reads each MP4's length and picture size from the file itself, and refuses a video that is not an MP4, bigger than 2.5 MB, longer than 60 s or with a sound track, or a poster that isn't the video's shape, and says how to fix it.
+
+On the page (video board V-3, option B) a video plays by itself on a loop while it is on screen and stops when it scrolls away. Its title block has Play and Pause, and a time bar drawn like the block scale bar, one block a second, with a red playhead: click or drag the bar, or use the arrow keys on it, to hold the video at any moment. With reduced motion a video waits for Play, and with Save-Data it waits for a "Play video" button that gives the download size. Without JavaScript the browser's own video controls show. The printed sheet leaves videos out.
+
 ## Content fields
 
 | File | Required | Optional |
 |---|---|---|
 | `content/site.yaml` | `name`, `tagline`, `heroTitle`, `heroText`, `url`, `links` (each with `label` and `url`) | `email` (the Contact page hides it when empty) |
-| Work | `sheet`, `title`, `field` (medical, design or fun), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `draft` |
+| Work | `sheet`, `title`, `field` (medical, design or fun), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `videos` (a list, each with `file`, `poster`, `title` and `alt`, made with `npm run video`), `draft` |
 | Tool | `sheet`, `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` | `featured` (first four show on the home page) |
 | Journal entry | `title`, `date` (YYYY-MM-DD), `topic`, `summary` | `cover` with `coverAlt`, `draft` |
 | `content/pages/about.md`, `contact.md` | `sheet`, `title` | |
 
-Pictures and models must sit in the same folder as their `index.md`.
+Pictures, models and videos must sit in the same folder as their `index.md`.
 
 ## Keyboard
 
@@ -187,11 +209,12 @@ Pictures and models must sit in the same folder as their `index.md`.
 | Tab | Moves through the skip link, the header, the filters and the page links; links with a tooltip show it on focus |
 | Enter | Opens the focused link |
 | Esc | Hides tooltips until you move the pointer or focus again |
-| Left and Right arrows | Turn a 3D model by 15° when it has focus (this stops the turntable) |
+| Left and Right arrows | Turn a 3D model by 15° when it has focus (this stops the turntable); on a video's time bar, step half a second (2 s with Shift) and hold the video there |
+| Home and End | On a video's time bar, go to the start or the end |
 
 ## How it works
 
-The site is written in React and TypeScript, but React runs only at build time. `npm run build` checks the types, renders every page to plain HTML (`src/entry-server.tsx`, `scripts/prerender.mjs`) and writes `dist/`, with a sitemap, `robots.txt` and a 404 page. Visitors download HTML, one small CSS file and the pictures. Every page reads fully without JavaScript. There are two small scripts: three inline lines that let Esc hide tooltips, and `src/client/main.ts` (3.6 KB compressed), which draws the screen zone marks to fit the sheet, picks the scale bar's length, swaps in a new park and, on a sheet with a 3D model, fetches the viewer. Without it the zone strips stay blank, the scale bar is hidden and every page shows the same park, which still works as a map. The zone and scale bar rules live in `src/lib/zones.ts` and the key plan's gardens in `src/lib/keyplan.ts`, shared by the screen and the printed sheet.
+The site is written in React and TypeScript, but React runs only at build time. `npm run build` checks the types, renders every page to plain HTML (`src/entry-server.tsx`, `scripts/prerender.mjs`) and writes `dist/`, with a sitemap, `robots.txt` and a 404 page. Visitors download HTML, one small CSS file and the pictures. Every page reads fully without JavaScript. There are two small scripts: three inline lines that let Esc hide tooltips, and `src/client/main.ts` (4.3 KB compressed), which draws the screen zone marks to fit the sheet, picks the scale bar's length, swaps in a new park, plays a sheet's videos (`src/client/videos.ts`) and, on a sheet with a 3D model, fetches the viewer. Without it the zone strips stay blank, the scale bar is hidden and every page shows the same park, which still works as a map. The zone and scale bar rules live in `src/lib/zones.ts` and the key plan's gardens in `src/lib/keyplan.ts`, shared by the screen and the printed sheet.
 
 ### The 3D viewer
 
@@ -237,11 +260,12 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 
 ## Known limits, measured
 
-- Anything the site shows, a visitor can save: the pictures at web size and the 3D models at 200,000 triangles. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
+- Anything the site shows, a visitor can save: the pictures at web size, the 3D models at 200,000 triangles and the videos at web size. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
 - 19 pages, 24 parks and 19 pictures in 0.5.0; the build takes about 7 seconds, 5 of them making the parks.
-- Home page: 29 KB of HTML, 28 KB of CSS and a 7.5 KB script (8.0, 6.3 and 3.6 KB compressed). The inline park is about a third of the HTML. The icons add 4 KB.
+- Home page: 28 KB of HTML, 30 KB of CSS and a 10 KB script (7.7, 6.7 and 4.3 KB compressed, in 0.7.0). The inline park is about a third of the HTML. The icons add 4 KB.
 - The largest picture is 0.56 MB, and the limit is 0.9 MB.
 - 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.
+- Videos (0.7.0): the M-117 turntable 1.76 MB (960 × 960, 16.6 s) and coronal cut 0.48 MB (720 × 720, 13.2 s); the limit is 2.5 MB. They are fetched only when they come within 200 px of the screen. Checked in Chrome at 390, 768 and 1440 px, light and dark, with reduced motion, Save-Data and no JavaScript: they play on screen and pause off it, Pause holds them, a click or drag on the time bar holds the coronal cut within 0.1 s of the point, and the keys step it; no sideways scrolling. Safari, Firefox and real phones are not checked yet.
 - Checked at widths of 320, 390, 768, 1024, 1280, 1440 and 1600 px, light and dark, with no sideways scrolling, links at least 24 px tall and no text under 11 px. With the browser's text size at 150% every page still fits from 320 px up. At 200% some pages are wider than the screen: on a 320 px phone most pages, by 3 to 95 px (a work's title block, the home page's opening, the journal and Contact tables); at 390 px only a work's title block, by 11 to 25 px; at 768 px the Contact table, by 14 px.
 - Text contrast is at least 7:1 for body text and 4.5:1 for everything else in both modes (blueprint: white 8.9:1, light blue 6.2:1, red 4.7:1). The red logo on white is 6.5:1, over the 3:1 a graphic needs.
 - Printed from Chromium, every page is A3 and the zone labels sit within 0.1 mm of where ISO 5457 puts them. Measured capitals on the sheet are 1.8, 2.5, 3.5 and 5.0 mm. Every work, the series pages, the journal list, About and Contact take one sheet; home, the work index, Tools and the journal entry take two. The printed scale bar's 0 and 100 marks measure 100.0 mm apart, and its blocks and the key plan's hatch print even with "Background graphics" off. Safari and Firefox printing are not checked yet.
@@ -256,6 +280,7 @@ npm test         # Vitest: content rules, sheet numbers, the parks, and every pa
 npm run build    # type check, render every page, write dist/
 npm run shrink   # fix phone pictures (macOS)
 npm run model -- <file.stl> content/work/<folder>/<name>.glb   # make a 3D model for a work
+npm run video -- <file> content/work/<folder>/<name>.mp4         # make a silent loop and its poster for a work
 ```
 
 ```

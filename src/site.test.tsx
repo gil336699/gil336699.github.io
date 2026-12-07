@@ -283,6 +283,58 @@ describe('the 3D model', () => {
   })
 })
 
+describe('the videos', () => {
+  const brain = live.find((p) => p.path === '/work/my-brain-mri/')?.html ?? ''
+  const figures = [...brain.matchAll(/<figure class="video"[\s\S]*?<\/figure>/g)].map((m) => m[0])
+
+  it('sit in a row of two under the picture, before the text (board V-3, layout L1)', () => {
+    expect(brain).toContain('<div class="videos n2">')
+    expect(figures).toHaveLength(2)
+    expect(brain.indexOf('class="big-plate"')).toBeLessThan(brain.indexOf('class="videos'))
+    expect(brain.indexOf('class="videos')).toBeLessThan(brain.indexOf('class="sheet-body"'))
+  })
+
+  it('show the poster and keep their space before anything loads, with the browser’s controls until the script runs', () => {
+    const [turn, cut] = figures
+    expect(turn).toContain('data-video="/content/work/my-brain-mri/brain-turntable.mp4"')
+    expect(turn).toContain('poster="/content/work/my-brain-mri/brain-turntable.jpg"')
+    expect(turn).toContain('style="aspect-ratio:960 / 960"')
+    expect(turn).toMatch(/<video [^>]*muted=""[^>]*loop=""[^>]*controls="" preload="none"/)
+    expect(cut).toContain('data-video="/content/work/my-brain-mri/brain-coronal-cut.mp4"')
+    // Play, Pause and the time bar do nothing without the script, so they stay hidden until it runs
+    for (const f of figures) {
+      expect(f).toMatch(/<span class="video-controls" hidden="">/)
+      expect(f).toMatch(/<span class="video-time" hidden="">/)
+    }
+  })
+
+  it('describe each video to screen readers, and name the time bar as a slider', () => {
+    const [turn] = figures
+    expect(turn).toContain('aria-label="Turntable" aria-describedby="my-brain-mri-v1-d"')
+    expect(turn).toMatch(/<p class="vh" id="my-brain-mri-v1-d">My brain turning/)
+    expect(turn).toContain('role="slider" tabindex="0" aria-label="Turntable, time" aria-valuemin="0" aria-valuemax="16.6"')
+  })
+
+  it('draw the time bar like the block scale bar: one block a second, with the length at its end', () => {
+    const [turn, cut] = figures
+    expect(turn?.match(/<rect /g)).toHaveLength(17) // 16 whole seconds and the last 0.65 s
+    expect(turn).toContain('<rect x="16" y="0" width="0.65" height="1" class="on">')
+    expect(turn).toContain('<span class="video-end">16.6 s</span>')
+    expect(cut?.match(/<rect /g)).toHaveLength(14)
+    expect(cut).toContain('<span class="video-len">13.2 s loop</span>')
+  })
+
+  it('are copied to the live site, posters too, and appear only on sheets that list videos', () => {
+    for (const f of ['brain-turntable.mp4', 'brain-turntable.jpg', 'brain-coronal-cut.mp4', 'brain-coronal-cut.jpg']) {
+      expect(brain).toContain(`/content/work/my-brain-mri/${f}`)
+      expect(existsSync(join(root, 'content/work/my-brain-mri', f))).toBe(true)
+    }
+    const withVideos = loadContent(join(root, 'content')).works.filter((w) => w.videos.length).map((w) => `/work/${w.slug}/`)
+    expect(withVideos).toContain('/work/my-brain-mri/')
+    expect(live.filter((p) => p.html.includes('data-video=')).map((p) => p.path).sort()).toEqual(withVideos.sort())
+  })
+})
+
 describe('the HTML shell', () => {
   it('loads one small script, for the zone marks and the scale bar', () => {
     const shell = readFileSync(join(root, 'index.html'), 'utf8')

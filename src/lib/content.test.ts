@@ -6,6 +6,7 @@ import { loadContent } from './content'
 import { parseFrontmatter } from './frontmatter'
 import { MAX_IMAGE_BYTES } from './images'
 import { glb } from './models.fixture'
+import { mp4 } from './videos.fixture'
 import { renderMarkdown } from './markdown'
 
 // A 1 x 1 PNG.
@@ -37,6 +38,18 @@ const head = (sheet: string, extra = '') =>
   `sheet: ${sheet}\ntitle: A work\nfield: medical\nkind: Figure\nimage: ./pic.png\nalt: A picture\nsummary: One line${extra}`
 
 describe('loading content', () => {
+  it('reads a sheet’s videos in order, and names a list written wrong', () => {
+    work('a', head('M-101', '\nvideos:\n  - file: ./cut.mp4\n    poster: ./pic.png\n    title: Coronal cut\n    alt: A brain cut front to back'))
+    file('work/a/cut.mp4', mp4({ seconds: 13.2 }))
+    const [w] = loadContent(root).works
+    expect(w?.videos.map((v) => [v.title, v.seconds, v.src])).toEqual([['Coronal cut', 13.2, '/content/work/a/cut.mp4']])
+
+    work('a', head('M-101', '\nvideos: ./cut.mp4'))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md: "videos" should be a list, each item starting with "- "')
+    work('a', head('M-101', '\nvideos:\n  - file: ./cut.mp4\n    poster: ./pic.png\n    alt: A brain'))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md videos #1: "title" is missing or empty')
+  })
+
   it('reads works with image sizes and sorts them by sheet', () => {
     work('b', head('M-102'))
     work('a', head('M-101'))

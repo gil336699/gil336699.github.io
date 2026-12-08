@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.2 2026-12-08
+
+M-117's row lines up exactly, as Gil asked.
+
+- On a desktop the three title blocks under the coronal cut, the 3D model and the turntable now end on one line, and the rule under their titles is level too, at every width from 1025 to 2560 px. Before, the model's title block ended a few pixels higher than the videos', and its first row was shorter.
+
 ## 0.10.1 2026-12-08
 
 M-117 "My own brain" is easier to read: its two videos and its 3D model sit side by side in one row, smaller, instead of filling the sheet one under another. Gil asked for both changes.

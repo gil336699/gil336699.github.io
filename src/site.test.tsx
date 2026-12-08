@@ -417,6 +417,19 @@ describe('the videos', () => {
     expect(brain.indexOf('class="media-row"')).toBeLessThan(brain.indexOf('class="sheet-body"'))
   })
 
+  it('line up the row on a desktop: the same top, the same first rule and the same bottom edge (Gil, 8 Dec 2026)', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const desk = css.slice(css.indexOf('@media (min-width: 64.0625rem) {\n  /* every plate stretches'))
+    // the plates stretch to the row's height, and each title block takes what is left
+    expect(desk).toMatch(/\.media-row \{ display: flex; align-items: stretch; \}/)
+    expect(desk).toMatch(/\.media-row > \* > figcaption \{ flex: 1 0 auto; \}/)
+    // the spare height goes to the last row (the time bar, the model's buttons), never the first
+    expect(desk).toMatch(/\.media-row \.video-time \{ flex: 1 0 auto; \}/)
+    expect(desk).toMatch(/\.media-row \.model-tb \{ display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; \}/)
+    // every row of names is as tall as a row with a button
+    expect(desk).toMatch(/\.media-row \.video-row > \*, \.media-row \.model-tb > \.model-k, \.media-row \.model-tb > \.model-size \{\s*min-height: calc\(var\(--target\) \+ 2 \* var\(--space-2xs\) \+ 2 \* var\(--rule\)\);/)
+  })
+
   it('print the picture in place of the row', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     const print = css.slice(css.indexOf('@media print'))

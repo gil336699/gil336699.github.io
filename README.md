@@ -198,7 +198,7 @@ videos:
 
 The build reads each MP4's length and picture size from the file itself, and refuses a video that is not an MP4, bigger than 2.5 MB, longer than 60 s or with a sound track, or a poster that isn't the video's shape, and says how to fix it.
 
-A sheet with both a 3D model and videos, such as M-117, shows them side by side in one row, smaller: the `top: true` video first, then the model, then the other videos, all the same height on a desktop, with the model 1.6 times as wide so its labels fit. On a tablet the videos share a row with the model under them, and on a phone they stack; the printed sheet shows the picture in their place.
+A sheet with both a 3D model and videos, such as M-117, shows them side by side in one row, smaller: the `top: true` video first, then the model, then the other videos, all the same height on a desktop, with the model 1.6 times as wide so its labels fit. Their title blocks stretch to one height, the spare room going to the last row, so the rule under the titles and the bottom edges are level across the three. On a tablet the videos share a row with the model under them, and on a phone they stack; the printed sheet shows the picture in their place.
 
 On the page (video board V-3, option B) a video plays by itself on a loop while it is on screen and stops when it scrolls away. Its title block has Play and Pause, and a time bar drawn like the block scale bar, one block a second, with a red playhead: click or drag the bar, or use the arrow keys on it, to hold the video at any moment. With reduced motion a video waits for Play, and with Save-Data it waits for a "Play video" button that gives the download size. Without JavaScript the browser's own video controls show. The printed sheet leaves videos out.
 
@@ -279,7 +279,7 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 ## Known limits, measured
 
 - Anything the site shows, a visitor can save: the pictures at web size, the 3D models at 200,000 triangles and the videos at web size. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
-- 48 pages, 24 parks and 60 pictures, videos and models in 0.10.1; the build takes about 8 seconds, 5 of them making the parks.
+- 48 pages, 24 parks and 60 pictures, videos and models in 0.10.2; the build takes about 8 seconds, 5 of them making the parks.
 - Home page: 28 KB of HTML, 30 KB of CSS and a 10 KB script (7.7, 6.7 and 4.3 KB compressed, in 0.7.0). The inline park is about a third of the HTML. The icons add 4 KB.
 - The largest picture is 0.85 MB (the scalpel comic, in 0.7.1), and the limit is 0.9 MB.
 - 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.

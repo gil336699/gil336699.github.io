@@ -338,6 +338,23 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 /* a sheet whose video plays at the top: the video in the picture's place, the picture kept for print */
 .big-plate .top-video { margin-inline: auto; }
 .big-plate .print-plate { display: none; }
+.big-plate.print-only { display: none; }
+/* A sheet with a 3D model and videos (M-117) shows them smaller, side by side (Gil, 8 Dec 2026): one row with the
+   top video first and the model next. The model is 1.6 times as wide as a square video and drawn 8 by 5, so the
+   stages share one height and the model keeps room at its sides for the leader-line labels. On a tablet the videos
+   share a row and the model takes the one under them; on a phone they stack. */
+.media-row { display: grid; gap: var(--space-l); margin-bottom: var(--space-xl); }
+.media-row > .model { margin-bottom: 0; }
+@media (min-width: 40.0625rem) {
+  .media-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .media-row > .model { grid-column: 1 / -1; order: 1; }
+}
+@media (min-width: 64.0625rem) {
+  .media-row { display: flex; align-items: flex-start; }
+  .media-row > * { flex: 1 1 0; min-width: 0; }
+  .media-row > .model { flex-grow: 1.6; order: 0; }
+  .media-row .model-stage { aspect-ratio: 8 / 5; }
+}
 
 /* The 3D model under the picture (3D viewer boards V-1, look A, and V-2, B): ink lines on the sheet's own paper, so
    it is black on white and white on the blueprint, with the drawing views and the turntable's Pause in its title
@@ -708,7 +725,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
     --park-lawn: #d6d6d6; --park-water: #aeaeae;
   }
   body { padding: 0; background: #ffffff; }
-  .skip, .zone-strip, .tb-head, .tb-pin, .tb-dock, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos { display: none !important; }
+  .skip, .zone-strip, .tb-head, .tb-pin, .tb-dock, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos, .media-row { display: none !important; }
   .sheet {
     padding: 15mm 15mm 39mm 25mm; border: 0; min-height: 0; display: block; background: none;
     box-decoration-break: clone; -webkit-box-decoration-break: clone;
@@ -748,6 +765,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet-view > .big-plate .plate { aspect-ratio: auto; height: 100%; max-height: 180mm; }
   .big-plate .top-video { display: none; }
   .big-plate .print-plate { display: block; }
+  .big-plate.print-only { display: block; }
   .sheet-view > .sheet-body { grid-column: 2; display: block; }
   .sheet-view > .sheet-body .tblock { max-width: none; margin-bottom: 6mm; }
 

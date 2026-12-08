@@ -5,7 +5,7 @@ import { SERIES, type Field } from '../lib/sheets'
 import type { Model } from '../lib/models'
 import type { Video } from '../lib/videos'
 import { secondsLine, timeBlocks } from '../lib/videobar'
-import { LOOK_NAMES, looksFor, VIEWS, VIEW_NAMES, megabytes, sizeLine } from '../viewer/drawing'
+import { LOOK_NAMES, firstLook, looksFor, VIEWS, VIEW_NAMES, megabytes, sizeLine } from '../viewer/drawing'
 import { Card, PageHead, Picture, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
 
 const FIELD_NAME: Record<Field, string> = { medical: 'Medical', design: 'Design', fun: 'Fun' }
@@ -196,7 +196,7 @@ function ModelPlate({ model, title }: { model: Model; title: string }) {
         <span className="model-controls" hidden>
           <span className="seg" role="group" aria-label="Look">
             {looksFor(model.colours).map((l) => (
-              <button key={l} type="button" data-look={l} aria-pressed={l === 'lines'}>
+              <button key={l} type="button" data-look={l} aria-pressed={l === firstLook(model.colours)}>
                 {LOOK_NAMES[l]}
               </button>
             ))}
@@ -301,12 +301,30 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
   ]
   if (w.year) rows.push(['Year', w.year])
   if (w.credit) rows.push(['Credit', w.credit])
+  const inRow = Boolean(w.model && (w.topVideo || w.videos.length > 0))
   return (
     <article className="sheet-view">
       <PageHead sheet={w.sheet} title={w.title} stamp={w.draft}>
         <p>{w.summary}</p>
       </PageHead>
-      {w.topVideo ? (
+      {w.model && inRow ? (
+        // a sheet with a 3D model and videos shows them in one row, the top video first and the model next; the
+        // picture stays for print, where neither can play
+        <>
+          <div className="media-row">
+            {w.topVideo && <VideoPlate v={w.topVideo} id={`${w.slug}-v0`} />}
+            <ModelPlate model={w.model} title={w.title} />
+            {w.videos.map((v, i) => (
+              <VideoPlate key={v.src} v={v} id={`${w.slug}-v${String(i + 1)}`} />
+            ))}
+          </div>
+          <figure className="big-plate print-only">
+            <div className={`plate mat-${w.mat}`}>
+              <Picture img={w.image} />
+            </div>
+          </figure>
+        </>
+      ) : w.topVideo ? (
         // the video plays where the picture would be; the picture stays for print, where a video can't play
         <figure className="big-plate has-video">
           {/* as tall as a big picture may be (78vh), never wider than the sheet */}
@@ -324,8 +342,8 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
           </div>
         </figure>
       )}
-      {w.model && <ModelPlate model={w.model} title={w.title} />}
-      {w.videos.length > 0 && (
+      {w.model && !inRow && <ModelPlate model={w.model} title={w.title} />}
+      {w.videos.length > 0 && !inRow && (
         <div className={`videos n${String(w.videos.length)}`}>
           {w.videos.map((v, i) => (
             <VideoPlate key={v.src} v={v} id={`${w.slug}-v${String(i + 1)}`} />

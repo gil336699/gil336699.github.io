@@ -366,6 +366,10 @@ describe('the 3D model', () => {
     for (const p of live.filter((q) => q.html.includes('data-model=') && q.path !== '/work/my-brain-mri/')) {
       expect(looks(p.html)).toEqual(['lines', 'clay'])
     }
+    // a model starts in Colour (Gil, 8 Dec 2026), or in Lines when it has no coloured parts
+    const pressed = (html: string) => /data-look="(\w+)" aria-pressed="true"/.exec(html)?.[1]
+    expect(pressed(brain)).toBe('colour')
+    expect(pressed(slug)).toBe('lines')
   })
 
   it('is copied to the live site, because its address is in the page', () => {
@@ -395,27 +399,30 @@ describe('the videos', () => {
   const brain = live.find((p) => p.path === '/work/my-brain-mri/')?.html ?? ''
   const figures = [...brain.matchAll(/<figure class="video"[\s\S]*?<\/figure>/g)].map((m) => m[0])
 
-  it('play the coronal cut at the top in the picture’s place, then the 3D view, then the turntable (board V-4)', () => {
+  it('show the coronal cut, the 3D model and the turntable side by side in one row (Gil, 8 Dec 2026)', () => {
     expect(figures).toHaveLength(2)
-    const top = /<figure class="big-plate has-video">([\s\S]*?)<\/figure><figure class="model"/.exec(brain)?.[1] ?? ''
-    expect(top).toContain('data-video="/content/work/my-brain-mri/brain-coronal-cut.mp4"')
-    // as tall as a big picture may be, for a square video
-    expect(top).toContain('<div class="top-video" style="max-width:min(100%, calc(78vh * 1))">')
-    // the picture stays in the plate for print, where a video can't play, and loads only when it shows
-    expect(top).toMatch(/<div class="plate mat-white print-plate"><img [^>]*src="\/content\/work\/my-brain-mri\/brain-coronal-cut[^"]*"[^>]*loading="lazy"/)
+    const row = /<div class="media-row">([\s\S]*?)<\/div><figure class="big-plate print-only">/.exec(brain)?.[1] ?? ''
+    const cut = row.indexOf('data-video="/content/work/my-brain-mri/brain-coronal-cut.mp4"')
+    const model = row.indexOf('class="model"')
+    const turn = row.indexOf('data-video="/content/work/my-brain-mri/brain-turntable.mp4"')
+    expect(cut).toBeGreaterThan(-1)
+    expect(cut).toBeLessThan(model)
+    expect(model).toBeLessThan(turn)
+    // the row replaces the big plate and the row of videos under it
+    expect(brain).not.toContain('class="top-video"')
+    expect(brain).not.toContain('class="videos')
     expect(brain).not.toContain('brain-still')
-    expect(brain).toContain('<div class="videos n1">')
-    expect(brain.indexOf('class="big-plate has-video"')).toBeLessThan(brain.indexOf('class="model"'))
-    expect(brain.indexOf('class="model"')).toBeLessThan(brain.indexOf('class="videos'))
-    expect(brain.indexOf('class="videos')).toBeLessThan(brain.indexOf('class="sheet-body"'))
+    // the picture stays in a plate for print, where neither a video nor the model can play, and loads only then
+    expect(brain).toMatch(/<figure class="big-plate print-only"><div class="plate mat-white"><img [^>]*src="\/content\/work\/my-brain-mri\/brain-coronal-cut[^"]*"[^>]*loading="lazy"/)
+    expect(brain.indexOf('class="media-row"')).toBeLessThan(brain.indexOf('class="sheet-body"'))
   })
 
-  it('print the picture in the top video’s place', () => {
+  it('print the picture in place of the row', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     const print = css.slice(css.indexOf('@media print'))
-    expect(css).toMatch(/\.big-plate \.print-plate \{ display: none; \}/)
-    expect(print).toMatch(/\.big-plate \.top-video \{ display: none; \}/)
-    expect(print).toMatch(/\.big-plate \.print-plate \{ display: block; \}/)
+    expect(css).toMatch(/\.big-plate\.print-only \{ display: none; \}/)
+    expect(print).toMatch(/\.media-row \{ display: none !important; \}/)
+    expect(print).toMatch(/\.big-plate\.print-only \{ display: block; \}/)
   })
 
   it('show the poster and keep their space before anything loads, with the browser’s controls until the script runs', () => {

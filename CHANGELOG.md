@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.10.1 2026-12-08
+
+M-117 "My own brain" is easier to read: its two videos and its 3D model sit side by side in one row, smaller, instead of filling the sheet one under another. Gil asked for both changes.
+
+- On a desktop the coronal cut, the 3D model and the turntable share one row, all the same height, with the model wider so its labels fit beside it. On a tablet the videos sit side by side with the model under them, and on a phone they stack. The text and title block now start right under the row.
+- A 3D model opens in the Colour look when it has coloured parts, as M-117's brain does. Before, every model opened in Lines. A look a visitor picked is still remembered from sheet to sheet, and models without coloured parts still open in Lines.
+- On a model with labels, the turning view keeps room at each side for the names, so they show in a smaller frame too. Before, the names were hidden whenever they would have run off the frame.
+
 ## 0.10.0 2026-12-08
 
 The 3D viewer draws with line weights, as a technical illustrator does, and M-117 "My own brain" gets its 3D model, coloured by lobe and labelled with leader lines. Gil picked the weights, the new Colour look and fold shadows in Clay from board V-4, the lobe colours from board V-5 and the labels from board V-6.

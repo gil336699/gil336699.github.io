@@ -285,11 +285,11 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   let ready = false
   let frame = 0
   let last = 0
-  let look: Look = 'lines'
+  let look: Look = 'colour'
   try {
     look = savedLook(localStorage.getItem(LOOK_KEY))
   } catch {
-    // storage blocked: start with the lines
+    // storage blocked: start in Colour
   }
 
   // read from the stage, where the clay look puts the white mat's colours
@@ -360,7 +360,10 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function frameCamera() {
     const aspect = width / height
     if (view === 'axo' || view === 'free') {
-      Object.assign(cam, fitTurntable(turnRoom, aspect))
+      // room for the labels at each side, unless it would leave the model less than half the width (a phone,
+      // where the labels don't show)
+      const side = labels.length ? labelRoom() / width : 0
+      Object.assign(cam, fitTurntable(turnRoom, aspect, undefined, side <= 0.25 ? side : 0))
     } else {
       const fit = fitFlatView(viewExtents(view, size), width, height)
       const pxPerUnit = fit.pxPerMm * 1000 // the model is in metres
@@ -518,6 +521,20 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     }
     // a sheet too small for a column of names (a phone) shows no labels rather than cut ones
     if (!fits) for (const e of drawn) e.remove()
+  }
+
+  let labelWidth = -1
+  /** Room a column of labels takes beside the model, in px: the gap, the shoulder and the widest name. */
+  function labelRoom(): number {
+    if (labelWidth < 0) {
+      labelWidth = 0
+      for (const l of labels) {
+        const t = mark('text', { class: 'label-text' }, l.text)
+        labelWidth = Math.max(labelWidth, t.getComputedTextLength())
+        t.remove()
+      }
+    }
+    return LEADER.gap + LEADER.shoulder + 4 + labelWidth + 4
   }
 
   /** Every point's height above the middle and distance from the turning axis, for turnBounds. */

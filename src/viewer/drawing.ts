@@ -46,10 +46,15 @@ export function outlineReach(ratio: number, step: number): number {
   return ratio > 1 ? (2 * ratio - 1) * step : 0
 }
 
+/** The look a model starts in until a visitor picks one: Colour, or Lines for a model without coloured parts. */
+export function firstLook(colours: boolean): Look {
+  return colours ? 'colour' : 'lines'
+}
 /** The look a visitor picked last, kept in their browser so it follows them from sheet to sheet. */
 export const LOOK_KEY = 'gil-model-look'
+/** The visitor's saved look, or Colour when they haven't picked one (a model without colours shows it as Lines). */
 export function savedLook(value: string | null): Look {
-  return value === 'clay' || value === 'colour' ? value : 'lines'
+  return value === 'lines' || value === 'clay' ? value : 'colour'
 }
 
 /** Width, depth and height in mm, as the part sits on the print bed. */
@@ -109,16 +114,22 @@ export function turnBounds(up: ArrayLike<number>, out: ArrayLike<number>): TurnB
   return { half, top, bottom }
 }
 
-/** The camera's box for the turning model, in the model's units, with a little room round it. */
-export function fitTurntable(b: TurnBounds, aspect: number, room = 1.06) {
+/**
+ * The camera's box for the turning model, in the model's units, with a little room round it. `side` is the share of
+ * the width kept free at each side, for a column of labels; the model shrinks only when it would reach into it.
+ */
+export function fitTurntable(b: TurnBounds, aspect: number, room = 1.06, side = 0) {
+  const keep = 1 - 2 * Math.min(Math.max(side, 0), 0.4)
+  const usable = aspect * keep
   let x = b.half * room
   let top = b.top * room
   let bottom = b.bottom * room
   const tall = top - bottom
-  if ((2 * x) / tall > aspect) {
-    const extra = ((2 * x) / aspect - tall) / 2
+  if ((2 * x) / tall > usable) {
+    const extra = ((2 * x) / usable - tall) / 2
     top += extra
     bottom -= extra
+    x /= keep
   } else {
     x = (tall * aspect) / 2
   }

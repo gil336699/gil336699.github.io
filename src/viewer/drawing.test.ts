@@ -14,6 +14,7 @@ import {
   loadPlan,
   megabytes,
   savedLook,
+  firstLook,
   scaleBarBlock,
   sizeLine,
   turnBounds,
@@ -85,6 +86,17 @@ describe('the turntable', () => {
     expect(tall.right).toBe(50)
     expect(tall.top - tall.bottom).toBeCloseTo(200)
   })
+
+  it('keeps a share of the width free at each side for labels, shrinking the model only when it would reach in', () => {
+    const b = { half: 50, top: 30, bottom: -20 }
+    // a quarter each side: the model's 100 units take the middle half of a 200-unit box
+    const tight = fitTurntable(b, 2, 1, 0.25)
+    expect(tight.right).toBeCloseTo(100)
+    expect(tight.top - tight.bottom).toBeCloseTo(100)
+    expect((tight.right - b.half) / (tight.right - tight.left)).toBeCloseTo(0.25)
+    // a wide frame already has the room, so nothing changes
+    expect(fitTurntable(b, 4, 1, 0.25)).toEqual(fitTurntable(b, 4, 1))
+  })
 })
 
 describe('loading and looks', () => {
@@ -99,11 +111,14 @@ describe('loading and looks', () => {
     expect(megabytes(20_000)).toBe('0.1 MB')
   })
 
-  it('starts with the lines unless the visitor picked clay or colour', () => {
-    expect(savedLook(null)).toBe('lines')
+  it('starts in Colour unless the visitor picked lines or clay, and in Lines on a model without colours', () => {
+    expect(savedLook(null)).toBe('colour')
+    expect(savedLook('lines')).toBe('lines')
     expect(savedLook('clay')).toBe('clay')
     expect(savedLook('colour')).toBe('colour')
-    expect(savedLook('anything')).toBe('lines')
+    expect(savedLook('anything')).toBe('colour')
+    expect(firstLook(true)).toBe('colour')
+    expect(firstLook(false)).toBe('lines')
   })
 
   it('offers Colour only on a model made of coloured parts, and shades the folds in Clay and Colour (board V-4)', () => {

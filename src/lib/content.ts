@@ -47,6 +47,8 @@ export interface Work {
    * sheet's card and link preview, and is what a printed sheet shows.
    */
   topVideo?: Video
+  /** "row: true": the picture and the 3D model side by side in one row, as a sheet with videos shows them. */
+  row: boolean
   /** Shown by npm run dev only, never on the live site. For work that isn't cleared to publish. */
   draft: boolean
   html: string
@@ -195,6 +197,12 @@ function model(e: Entry): Model | undefined {
   return path ? readModel(path, e) : undefined
 }
 
+function row(e: Entry): boolean {
+  const on = e.head.flag('row')
+  if (on && !e.head.optionalText('model')) throw new Error(`${e.file}: "row: true" puts the picture beside the 3D model, so it needs a model`)
+  return on
+}
+
 function videos(e: Entry): { videos: Video[]; topVideo?: Video } {
   const items = e.head.items('videos')
   const read = (v: (typeof items)[number]) =>
@@ -259,6 +267,7 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     credit: e.head.optionalText('credit'),
     model: model(e),
     ...videos(e),
+    row: row(e),
     draft: e.head.flag('draft'),
     html: html(e),
   }))

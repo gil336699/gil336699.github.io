@@ -13,8 +13,10 @@ import {
   fitTurntable,
   loadPlan,
   megabytes,
+  mm,
   savedLook,
   firstLook,
+  turnFrom,
   scaleBarBlock,
   sizeLine,
   turnBounds,
@@ -54,8 +56,13 @@ describe('the drawing views', () => {
     expect(scaleBarBlock(5.9, 1026)).toBe(20)
   })
 
-  it('write sizes in whole millimetres, width × depth × height', () => {
+  it('write sizes in whole millimetres, width × depth × height, and in tenths under 20 mm', () => {
     expect(sizeLine(SLUG)).toBe('174 × 68 × 29 mm')
+    // a small part, such as M-101's 13 mm mouse brain, reads in tenths
+    expect(sizeLine([10.38, 13.17, 7.41])).toBe('10.4 × 13.2 × 7.4 mm')
+    expect(sizeLine([19.96, 12, 5])).toBe('20 × 12.0 × 5.0 mm')
+    expect(mm(13.17)).toBe('13.2 mm')
+    expect(mm(174.2)).toBe('174 mm')
   })
 })
 
@@ -109,6 +116,12 @@ describe('loading and looks', () => {
   it('says the download size on the button', () => {
     expect(megabytes(618_680)).toBe('0.6 MB')
     expect(megabytes(20_000)).toBe('0.1 MB')
+  })
+
+  it('turns on from the angle the visitor dragged to, and from the axonometric after a flat view', () => {
+    expect(turnFrom('free')).toBe('free')
+    expect(turnFrom('axo')).toBe('axo')
+    for (const v of ['plan', 'front', 'side'] as const) expect(turnFrom(v)).toBe('axo')
   })
 
   it('starts in Colour unless the visitor picked lines or clay, and in Lines on a model without colours', () => {

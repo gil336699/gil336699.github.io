@@ -174,7 +174,7 @@ On the page the model is drawn by the viewer (3D viewer boards V-1, V-2 and V-4)
 - **Lines, Clay or Colour.** Lines inks every fold and outline on the paper, black on white or white on the blueprint. Clay shades it in soft grey under one light, with soft shadows in the folds, on the white picture mat in both modes. Colour, offered only by a model made of coloured parts, shows each part in its own colour, as the model gives it, with the same fold shadows, in David Goodsell's way. On a model with labels, Colour names its groups with leader lines while the model stands still. A model with coloured parts opens in Colour, and one without opens in Lines. The browser remembers the pick from sheet to sheet; on a sheet without Colour, a visitor who picked it sees Lines.
 - **Plan, Front, Side or Axonometric.** The flat views have red dimensions in whole millimetres and a block scale bar.
 
-The axonometric turns slowly like a turntable, once every 40 seconds, until the visitor drags the model, picks a flat view or presses Pause.
+The axonometric turns slowly like a turntable, once every 40 seconds, until the visitor drags the model, picks a flat view or presses Pause. Turn starts it again from the angle the visitor dragged to, round the vertical axis; after a flat view it starts from the axonometric. Sizes under 20 mm read in tenths of a millimetre.
 
 The model file is public once the work is live, and anyone can download it.
 
@@ -198,7 +198,7 @@ videos:
 
 The build reads each MP4's length and picture size from the file itself, and refuses a video that is not an MP4, bigger than 2.5 MB, longer than 60 s or with a sound track, or a poster that isn't the video's shape, and says how to fix it.
 
-A sheet with both a 3D model and videos, such as M-117, shows them side by side in one row, smaller: the `top: true` video first, then the model, then the other videos, all the same height on a desktop, with the model 1.6 times as wide so its labels fit. Their title blocks stretch to one height, the spare room going to the last row, so the rule under the titles and the bottom edges are level across the three. On a tablet the videos share a row with the model under them, and on a phone they stack; the printed sheet shows the picture in their place.
+A sheet with both a 3D model and videos, such as M-117, shows them side by side in one row, smaller, and so does a sheet marked `row: true`, such as M-101, with its picture first; beside the model the picture runs the model's full height, picture and title block. In a row with videos: the `top: true` video first, then the model, then the other videos, all the same height on a desktop, with the model 1.6 times as wide so its labels fit. Their title blocks stretch to one height, the spare room going to the last row, so the rule under the titles and the bottom edges are level across the three. On a tablet the videos share a row with the model under them (a row of two stays side by side), and on a phone they stack; the printed sheet shows the picture in their place.
 
 On the page (video board V-3, option B) a video plays by itself on a loop while it is on screen and stops when it scrolls away. Its title block has Play and Pause, and a time bar drawn like the block scale bar, one block a second, with a red playhead: click or drag the bar, or use the arrow keys on it, to hold the video at any moment. With reduced motion a video waits for Play, and with Save-Data it waits for a "Play video" button that gives the download size. Without JavaScript the browser's own video controls show. The printed sheet leaves videos out.
 
@@ -209,7 +209,7 @@ Add `top: true` to one video to play it at the top of the sheet in the picture's
 | File | Required | Optional |
 |---|---|---|
 | `content/site.yaml` | `name`, `tagline`, `heroTitle`, `heroText`, `url`, `links` (each with `label` and `url`) | `email` (the Contact page hides it when empty) |
-| Work | `sheet`, `title`, `field` (medical, design or fun), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `videos` (a list, each with `file`, `poster`, `title` and `alt`, and `top: true` on at most one, made with `npm run video`), `draft` |
+| Work | `sheet`, `title`, `field` (medical, design or fun), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `row` (true puts the picture beside the model, in one row), `videos` (a list, each with `file`, `poster`, `title` and `alt`, and `top: true` on at most one, made with `npm run video`), `draft` |
 | Tool | `sheet`, `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` | `featured` (first four show on the home page) |
 | Journal entry | `title`, `date` (YYYY-MM-DD), `topic`, `summary` | `cover` with `coverAlt`, `draft` |
 | `content/pages/about.md`, `contact.md` | `sheet`, `title` | |
@@ -279,7 +279,7 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 ## Known limits, measured
 
 - Anything the site shows, a visitor can save: the pictures at web size, the 3D models at 200,000 triangles and the videos at web size. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
-- 48 pages, 24 parks and 60 pictures, videos and models in 0.10.2; the build takes about 8 seconds, 5 of them making the parks.
+- 48 pages, 24 parks and 60 pictures, videos and models in 0.11.0; the build takes about 8 seconds, 5 of them making the parks.
 - Home page: 28 KB of HTML, 30 KB of CSS and a 10 KB script (7.7, 6.7 and 4.3 KB compressed, in 0.7.0). The inline park is about a third of the HTML. The icons add 4 KB.
 - The largest picture is 0.85 MB (the scalpel comic, in 0.7.1), and the limit is 0.9 MB.
 - 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.

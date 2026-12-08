@@ -50,6 +50,11 @@ describe('loading content', () => {
     expect(() => loadContent(root)).toThrow('content/work/a/index.md videos #1: "title" is missing or empty')
   })
 
+  it('takes "row: true" only on a sheet with a 3D model', () => {
+    work('a', head('M-101', '\nrow: true'))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md: "row: true" puts the picture beside the 3D model, so it needs a model')
+  })
+
   it('takes a video marked "top: true" out of the row, to play in the picture’s place, and allows only one', () => {
     const cut = '\n  - file: ./cut.mp4\n    poster: ./pic.png\n    title: Coronal cut\n    alt: A brain cut front to back'
     const turn = '\n  - file: ./turn.mp4\n    poster: ./pic.png\n    title: Turntable\n    alt: A brain turning'

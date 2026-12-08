@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 2026-12-08
+
+M-101 "Mouse brain atlas model" gets its 3D model, beside its picture, and Turn keeps the angle you dragged to. Gil asked for both.
+
+- M-101 shows the cutaway render and the same cutaway as a 3D model side by side, the model opening in Colour: the outer tissue in soft pinks, a shade apart for each region, the fiber tracts nearly white, the striatum in purple and the ventricles in pale blue. While it stands still, leader lines name the regions that show. The model is built from the Allen CCFv3 region meshes of the render's Blender scene, with the same cut, and it starts looking into the cut, as the render does.
+- After you drag a model to look at it, Turn turns it on from that angle, round its vertical axis. Before, Turn first jumped back to the starting view. After a flat view (Plan, Front or Side), Turn still starts from the axonometric.
+- Sizes under 20 mm read in tenths of a millimetre, so M-101's brain is 10.4 × 13.2 × 7.4 mm. Before, every size was rounded to whole millimetres, which made it 10 × 13 × 7.
+- A sheet can ask for its picture and 3D model side by side with `row: true`. On a tablet a row of two stays side by side.
+
 ## 0.10.2 2026-12-08
 
 M-117's row lines up exactly, as Gil asked.

@@ -363,8 +363,9 @@ describe('the 3D model', () => {
     const looks = (html: string) => [...html.matchAll(/data-look="(\w+)"/g)].map((m) => m[1])
     expect(looks(brain)).toEqual(['lines', 'clay', 'colour'])
     expect(brain).toContain('<span class="model-size">145 × 164 × 144 mm</span>')
-    for (const p of live.filter((q) => q.html.includes('data-model=') && q.path !== '/work/my-brain-mri/')) {
-      expect(looks(p.html)).toEqual(['lines', 'clay'])
+    const coloured = ['/work/my-brain-mri/', '/work/mouse-brain-atlas-model/']
+    for (const p of live.filter((q) => q.html.includes('data-model='))) {
+      expect(looks(p.html)).toEqual(coloured.includes(p.path) ? ['lines', 'clay', 'colour'] : ['lines', 'clay'])
     }
     // a model starts in Colour (Gil, 8 Dec 2026), or in Lines when it has no coloured parts
     const pressed = (html: string) => /data-look="(\w+)" aria-pressed="true"/.exec(html)?.[1]
@@ -401,7 +402,7 @@ describe('the videos', () => {
 
   it('show the coronal cut, the 3D model and the turntable side by side in one row (Gil, 8 Dec 2026)', () => {
     expect(figures).toHaveLength(2)
-    const row = /<div class="media-row">([\s\S]*?)<\/div><figure class="big-plate print-only">/.exec(brain)?.[1] ?? ''
+    const row = /<div class="media-row n3">([\s\S]*?)<\/div><figure class="big-plate print-only">/.exec(brain)?.[1] ?? ''
     const cut = row.indexOf('data-video="/content/work/my-brain-mri/brain-coronal-cut.mp4"')
     const model = row.indexOf('class="model"')
     const turn = row.indexOf('data-video="/content/work/my-brain-mri/brain-turntable.mp4"')
@@ -419,7 +420,7 @@ describe('the videos', () => {
 
   it('line up the row on a desktop: the same top, the same first rule and the same bottom edge (Gil, 8 Dec 2026)', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
-    const desk = css.slice(css.indexOf('@media (min-width: 64.0625rem) {\n  /* every plate stretches'))
+    const desk = css.slice(css.indexOf('@media (min-width: 40.0625rem) {\n  /* every plate stretches'))
     // the plates stretch to the row's height, and each title block takes what is left
     expect(desk).toMatch(/\.media-row \{ display: flex; align-items: stretch; \}/)
     expect(desk).toMatch(/\.media-row > \* > figcaption \{ flex: 1 0 auto; \}/)
@@ -428,6 +429,26 @@ describe('the videos', () => {
     expect(desk).toMatch(/\.media-row \.model-tb \{ display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; \}/)
     // every row of names is as tall as a row with a button
     expect(desk).toMatch(/\.media-row \.video-row > \*, \.media-row \.model-tb > \.model-k, \.media-row \.model-tb > \.model-size \{\s*min-height: calc\(var\(--target\) \+ 2 \* var\(--space-2xs\) \+ 2 \* var\(--rule\)\);/)
+  })
+
+  it('put M-101’s picture and its 3D model side by side, as "row: true" asks (Gil, 8 Dec 2026)', () => {
+    const mouse = live.find((p) => p.path === '/work/mouse-brain-atlas-model/')?.html ?? ''
+    const row = /<div class="media-row n2">([\s\S]*?)<\/div><figure class="big-plate print-only">/.exec(mouse)?.[1] ?? ''
+    // the picture first, on its mat in its own shape, with a title block like a video's, then the model
+    expect(row).toMatch(/^<figure class="picture" style="--ratio:1200 \/ 1200"><div class="plate mat-white"><img [^>]*src="\/content\/work\/mouse-brain-atlas-model\/mouse-brain-cutaway[^"]*"[^>]*loading="eager"/)
+    // beside the model the picture runs the model's full height, picture and title block, so it needs none of its own
+    expect(row.slice(0, row.indexOf('</figure>'))).not.toContain('<figcaption')
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    expect(css).toMatch(/\.media-row \.picture \.plate \{ flex: 1 0 auto; aspect-ratio: auto; \}/)
+    expect(row.indexOf('class="picture"')).toBeLessThan(row.indexOf('data-model="/content/work/mouse-brain-atlas-model/mouse-brain.glb"'))
+    expect(mouse).toContain('<span class="model-size">10.4 × 13.2 × 7.4 mm</span>')
+    // the big plate is left for print only
+    expect(mouse).not.toMatch(/<figure class="big-plate">/)
+  })
+
+  it('lay a row of two side by side on a tablet too, and only a longer row as two plus one', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    expect(css).toMatch(/@media \(min-width: 40\.0625rem\) and \(max-width: 64rem\) \{\n {2}\.media-row:not\(\.n2\) \{ display: grid;/)
   })
 
   it('print the picture in place of the row', () => {

@@ -19,6 +19,7 @@ import {
   type Look,
   TILT_RANGE,
   fitTurntable,
+  turnFrom,
   turnBounds,
   type TurnBounds,
   TURN_SECONDS,
@@ -405,7 +406,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function setTurning(on: boolean) {
     turning = on
     turnButton!.textContent = on ? 'Pause' : 'Turn'
-    if (on && view !== 'axo') setView('axo')
+    // a dragged view turns on from its own angle; a flat view goes back to the axonometric
+    if (on && turnFrom(view) !== view) setView('axo')
     last = 0
     requestDraw()
   }

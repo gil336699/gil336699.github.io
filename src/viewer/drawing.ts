@@ -46,6 +46,14 @@ export function outlineReach(ratio: number, step: number): number {
   return ratio > 1 ? (2 * ratio - 1) * step : 0
 }
 
+/**
+ * The view the turntable turns from: a view the visitor dragged to keeps its angle and turns round the vertical axis
+ * from there (Gil, 8 Dec 2026); a flat drawing view goes back to the axonometric first.
+ */
+export function turnFrom(view: View | 'free'): 'axo' | 'free' {
+  return view === 'free' ? 'free' : 'axo'
+}
+
 /** The look a model starts in until a visitor picks one: Colour, or Lines for a model without coloured parts. */
 export function firstLook(colours: boolean): Look {
   return colours ? 'colour' : 'lines'
@@ -163,14 +171,18 @@ export function scaleBarBlock(pxPerMm: number, drawingPx: number): number {
   return pick
 }
 
-/** Dimensions read in whole millimetres, as on a drawing. */
+/** A length as a drawing gives it: whole millimetres, or tenths under 20 mm, where a whole millimetre is too coarse. */
+function mmNumber(value: number): string {
+  return value < 19.95 ? value.toFixed(1) : String(Math.round(value))
+}
+/** Dimensions read in whole millimetres, as on a drawing, and in tenths on a small part. */
 export function mm(value: number): string {
-  return `${String(Math.round(value))} mm`
+  return `${mmNumber(value)} mm`
 }
 
 /** The size line in the title block: width × depth × height. */
 export function sizeLine(size: SizeMm): string {
-  return `${size.map((v) => String(Math.round(v))).join(' × ')} mm`
+  return `${size.map(mmNumber).join(' × ')} mm`
 }
 
 export interface Visitor {

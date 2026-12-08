@@ -1,4 +1,5 @@
 // Every page of the site, as a sheet in the set. Each takes the loaded content and returns its body.
+import type { CSSProperties } from 'react'
 import type { Content, Post, Tool, Work } from '../lib/content'
 import { formatDate } from '../lib/format'
 import { SERIES, type Field } from '../lib/sheets'
@@ -301,18 +302,30 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
   ]
   if (w.year) rows.push(['Year', w.year])
   if (w.credit) rows.push(['Credit', w.credit])
-  const inRow = Boolean(w.model && (w.topVideo || w.videos.length > 0))
+  const inRow = Boolean(w.model && (w.topVideo || w.videos.length > 0 || w.row))
+  const rowCount = (w.topVideo || w.row ? 1 : 0) + 1 + w.videos.length
   return (
     <article className="sheet-view">
       <PageHead sheet={w.sheet} title={w.title} stamp={w.draft}>
         <p>{w.summary}</p>
       </PageHead>
       {w.model && inRow ? (
-        // a sheet with a 3D model and videos shows them in one row, the top video first and the model next; the
-        // picture stays for print, where neither can play
+        // a sheet with a 3D model and videos, or marked "row: true", shows them in one row, the top video or the
+        // picture first and the model next; the picture stays for print, where neither a video nor the model can play
         <>
-          <div className="media-row">
-            {w.topVideo && <VideoPlate v={w.topVideo} id={`${w.slug}-v0`} />}
+          <div className={`media-row n${String(rowCount)}`}>
+            {w.topVideo ? (
+              <VideoPlate v={w.topVideo} id={`${w.slug}-v0`} />
+            ) : (
+              w.row && (
+                // the picture's own shape on a phone; beside the model it runs the model's full height
+                <figure className="picture" style={{ '--ratio': `${String(w.image.width)} / ${String(w.image.height)}` } as CSSProperties}>
+                  <div className={`plate mat-${w.mat}`}>
+                    <Picture img={w.image} eager />
+                  </div>
+                </figure>
+              )
+            )}
             <ModelPlate model={w.model} title={w.title} />
             {w.videos.map((v, i) => (
               <VideoPlate key={v.src} v={v} id={`${w.slug}-v${String(i + 1)}`} />

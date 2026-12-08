@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.10.0 2026-12-08
+
+The 3D viewer draws with line weights, as a technical illustrator does, and M-117 "My own brain" gets its 3D model, coloured by lobe and labelled with leader lines. Gil picked the weights, the new Colour look and fold shadows in Clay from board V-4, the lobe colours from board V-5 and the labels from board V-6.
+
+- The outline round a model is now 2.5 times as heavy as the inside lines and drawn outward with round corners, and steps in depth inside it are a middle weight. Before, every line had the same weight.
+- A model made of coloured parts draws the lines between its parts at a middle weight and leaves out the small folds inside each part, so the parts read clearly.
+- A new Colour look shows each part in its own colour, as the model gives it, with shadows in the folds, after David Goodsell. It is offered only on models made of coloured parts.
+- Clay shades the folds too, so fine relief such as the lily pad's veins reads without a strong light.
+- Lines are drawn at 2 pixels a CSS pixel on every screen, so they are smooth on a plain monitor too.
+- M-117: the coronal cut plays at the top of the sheet where the still was, then the 3D model of the brain's surface, then the turntable video. The card and link preview show the coronal cut's first frame, the whole brain, and the printed sheet shows it in the video's place.
+- M-117's Colour look codes the cortex by lobe: frontal blue, parietal gold, temporal green and occipital coral, with the cingulate gyrus and the insula as groups of their own. Inside a lobe, regions differ in lightness and drift a little in hue, so neighbours tell apart.
+- In the Colour look, when the model stands still (a flat view, paused, or after a drag), leader lines name each lobe that shows, as on a technical drawing: a thin ink line over a wider halo in the paper's colour, a dot on the surface and the name level in a column beside the model. The names are spread down the model so the leaders slant and never cross. A sheet too narrow for the names, such as a phone's, shows none.
+- `npm run model` reads OBJ files with their colours, such as a 3D Slicer export, and can leave out hidden parts. `--colours` gives parts colours of your own, and `--labels` names groups of parts for the leader lines.
+
 ## 0.9.0 2026-12-07
 
 The key plan floats in the corner of the window at full size, so you can read it anywhere on a long sheet. Before, the pinned strip carried a 66 by 28 px copy, too small to read. Gil picked the full size, no corner plan on phones, and showing it with the strip, from a mood board.

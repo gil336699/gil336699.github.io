@@ -6,22 +6,50 @@ export const VIEWS: readonly View[] = ['plan', 'front', 'side', 'axo']
 export const VIEW_NAMES: Record<View, string> = { plan: 'Plan', front: 'Front', side: 'Side', axo: 'Axonometric' }
 
 /**
- * The two looks (3D viewer board V-1): Lines, look A, inks every fold and outline on the sheet's paper, black on
+ * The looks (3D viewer board V-1): Lines, look A, inks every fold and outline on the sheet's paper, black on
  * white or white on the blueprint; Clay, look B, shades the form in soft grey under one light and inks only the
- * sharp folds and outlines, on the white picture mat in both modes, like the site's other pictures.
+ * sharp folds and outlines, on the white picture mat in both modes, like the site's other pictures. Colour (board
+ * V-4, G) shows each part of a model made of coloured parts in David Goodsell's way: even colours, as the model
+ * gives them, with the form shown by shadows in the folds and by the lines. Only models made of coloured parts offer it.
  */
-export type Look = 'lines' | 'clay'
-export const LOOKS: readonly Look[] = ['lines', 'clay']
-export const LOOK_NAMES: Record<Look, string> = { lines: 'Lines', clay: 'Clay' }
+export type Look = 'lines' | 'clay' | 'colour'
+export const LOOKS: readonly Look[] = ['lines', 'clay', 'colour']
+export const LOOK_NAMES: Record<Look, string> = { lines: 'Lines', clay: 'Clay', colour: 'Colour' }
 /** How sharp a fold (change of facing) or a step in depth has to be before it is inked, in each look. */
 export const EDGE_THRESHOLDS: Record<Look, { fold: number; depth: number }> = {
   lines: { fold: 0.12, depth: 0.0015 },
   clay: { fold: 0.35, depth: 0.004 },
+  colour: { fold: 0.35, depth: 0.004 },
 }
+/** The looks a model offers: Colour only when it is made of coloured parts. */
+export function looksFor(colours: boolean): Look[] {
+  return LOOKS.filter((l) => l !== 'colour' || colours)
+}
+/** Looks that shade the folds, as Goodsell's Illustrate does (board V-4: G, and H for Clay). */
+export const FOLD_SHADOWS: Record<Look, boolean> = { lines: false, clay: true, colour: true }
+
+/**
+ * Line weights (board V-4, C and E), as multiples of the inside lines, after technical illustration (Kulkarni 2017:
+ * a 0.35 mm outline against 0.18 mm inside lines): the outline round the model, steps in depth inside it, and the
+ * lines between a model's parts. Folds stay the thinnest.
+ */
+export const LINE_WEIGHTS = { outline: 2.5, steps: 2, parts: 1.6 }
+/** Pixels the viewer draws per CSS pixel on every screen, so every line is supersampled (as Molecule Studio does). */
+export const PIXELS_PER_CSS = 2
+
+/**
+ * How far past the model's edge the outline is drawn, in pixels, for inside lines `step` pixels apart. An inside line
+ * is about two steps wide (the pixels either side of an edge), and the outline also takes the edge pixel inside the
+ * model, so the outline ends `ratio` times as wide as an inside line.
+ */
+export function outlineReach(ratio: number, step: number): number {
+  return ratio > 1 ? (2 * ratio - 1) * step : 0
+}
+
 /** The look a visitor picked last, kept in their browser so it follows them from sheet to sheet. */
 export const LOOK_KEY = 'gil-model-look'
 export function savedLook(value: string | null): Look {
-  return value === 'clay' ? 'clay' : 'lines'
+  return value === 'clay' || value === 'colour' ? value : 'lines'
 }
 
 /** Width, depth and height in mm, as the part sits on the print bed. */

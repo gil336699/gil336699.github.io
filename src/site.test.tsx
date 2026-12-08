@@ -358,6 +358,16 @@ describe('the 3D model', () => {
     expect(slug).toContain('The 3D model needs JavaScript to show.')
   })
 
+  it('offers the Colour look only on a model made of coloured parts (board V-4)', () => {
+    const brain = live.find((p) => p.path === '/work/my-brain-mri/')?.html ?? ''
+    const looks = (html: string) => [...html.matchAll(/data-look="(\w+)"/g)].map((m) => m[1])
+    expect(looks(brain)).toEqual(['lines', 'clay', 'colour'])
+    expect(brain).toContain('<span class="model-size">145 × 164 × 144 mm</span>')
+    for (const p of live.filter((q) => q.html.includes('data-model=') && q.path !== '/work/my-brain-mri/')) {
+      expect(looks(p.html)).toEqual(['lines', 'clay'])
+    }
+  })
+
   it('is copied to the live site, because its address is in the page', () => {
     const copied = [...slug.matchAll(/\/content\/[^"'\s)]+/g)].map((m) => m[0])
     expect(copied).toContain('/content/work/sea-slug-tray/sea-slug-tray.glb')
@@ -385,15 +395,31 @@ describe('the videos', () => {
   const brain = live.find((p) => p.path === '/work/my-brain-mri/')?.html ?? ''
   const figures = [...brain.matchAll(/<figure class="video"[\s\S]*?<\/figure>/g)].map((m) => m[0])
 
-  it('sit in a row of two under the picture, before the text (board V-3, layout L1)', () => {
-    expect(brain).toContain('<div class="videos n2">')
+  it('play the coronal cut at the top in the picture’s place, then the 3D view, then the turntable (board V-4)', () => {
     expect(figures).toHaveLength(2)
-    expect(brain.indexOf('class="big-plate"')).toBeLessThan(brain.indexOf('class="videos'))
+    const top = /<figure class="big-plate has-video">([\s\S]*?)<\/figure><figure class="model"/.exec(brain)?.[1] ?? ''
+    expect(top).toContain('data-video="/content/work/my-brain-mri/brain-coronal-cut.mp4"')
+    // as tall as a big picture may be, for a square video
+    expect(top).toContain('<div class="top-video" style="max-width:min(100%, calc(78vh * 1))">')
+    // the picture stays in the plate for print, where a video can't play, and loads only when it shows
+    expect(top).toMatch(/<div class="plate mat-white print-plate"><img [^>]*src="\/content\/work\/my-brain-mri\/brain-coronal-cut[^"]*"[^>]*loading="lazy"/)
+    expect(brain).not.toContain('brain-still')
+    expect(brain).toContain('<div class="videos n1">')
+    expect(brain.indexOf('class="big-plate has-video"')).toBeLessThan(brain.indexOf('class="model"'))
+    expect(brain.indexOf('class="model"')).toBeLessThan(brain.indexOf('class="videos'))
     expect(brain.indexOf('class="videos')).toBeLessThan(brain.indexOf('class="sheet-body"'))
   })
 
+  it('print the picture in the top video’s place', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const print = css.slice(css.indexOf('@media print'))
+    expect(css).toMatch(/\.big-plate \.print-plate \{ display: none; \}/)
+    expect(print).toMatch(/\.big-plate \.top-video \{ display: none; \}/)
+    expect(print).toMatch(/\.big-plate \.print-plate \{ display: block; \}/)
+  })
+
   it('show the poster and keep their space before anything loads, with the browser’s controls until the script runs', () => {
-    const [turn, cut] = figures
+    const [cut, turn] = figures
     expect(turn).toContain('data-video="/content/work/my-brain-mri/brain-turntable.mp4"')
     expect(turn).toContain('poster="/content/work/my-brain-mri/brain-turntable.jpg"')
     expect(turn).toContain('style="aspect-ratio:960 / 960"')
@@ -407,14 +433,15 @@ describe('the videos', () => {
   })
 
   it('describe each video to screen readers, and name the time bar as a slider', () => {
-    const [turn] = figures
+    const [cut, turn] = figures
+    expect(cut).toContain('aria-label="Coronal cut" aria-describedby="my-brain-mri-v0-d"')
     expect(turn).toContain('aria-label="Turntable" aria-describedby="my-brain-mri-v1-d"')
     expect(turn).toMatch(/<p class="vh" id="my-brain-mri-v1-d">My brain turning/)
     expect(turn).toContain('role="slider" tabindex="0" aria-label="Turntable, time" aria-valuemin="0" aria-valuemax="16.6"')
   })
 
   it('draw the time bar like the block scale bar: one block a second, with the length at its end', () => {
-    const [turn, cut] = figures
+    const [cut, turn] = figures
     expect(turn?.match(/<rect /g)).toHaveLength(17) // 16 whole seconds and the last 0.65 s
     expect(turn).toContain('<rect x="16" y="0" width="0.65" height="1" class="on">')
     expect(turn).toContain('<span class="video-end">16.6 s</span>')

@@ -8,6 +8,10 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
 import {
   EDGE_THRESHOLDS,
+  FOLD_SHADOWS,
+  LINE_WEIGHTS,
+  PIXELS_PER_CSS,
+  outlineReach,
   KEY_TURN_DEGREES,
   LOOKS,
   LOOK_KEY,
@@ -27,6 +31,7 @@ import {
   type SizeMm,
   type View,
 } from './drawing'
+import { LEADER, findAnchors, modelLabels, placeLabels, showLabels, type Anchor, type LabelGroup } from './labels'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -39,23 +44,106 @@ const DIRECTIONS: Record<View, [THREE.Vector3, THREE.Vector3]> = {
   axo: [new THREE.Vector3(1, 1, 1).normalize(), new THREE.Vector3(0, 1, 0)],
 }
 
-// Pass 1 draws each triangle's facing and depth; this shader then finds creases (sudden changes of facing) and
-// outlines (jumps in depth) and inks them over the model, which is filled with the paper colour, so hidden edges
-// stay hidden, as in a drawn elevation.
+// Pass 1 draws each triangle's facing and its part's number, and the depth; this shader then inks folds (sudden
+// changes of facing) and steps in depth over the model, which is filled with the paper colour (or shaded), so hidden
+// edges stay hidden, as in a drawn elevation. The lines have three weights (board V-4, C and E, after technical
+// illustration): folds are the thinnest; steps in depth inside the outline and the lines between a model's parts are
+// a middle weight; the outline is drawn outward onto the paper, heaviest of all, with round corners. On a model made
+// of parts, a fold or a small step inside one part is left out, so the parts read clearly (Molecule Studio's "each
+// group"). In Clay and Colour, surface nearer the eye round a point shades it, as Goodsell's Illustrate does in a
+// crevice, so the folds show without a strong light.
 const EDGE_SHADER = {
   vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0., 1.); }',
   fragmentShader: `
-    uniform sampler2D tN; uniform sampler2D tD; uniform vec2 texel; uniform vec3 ink; uniform float nT; uniform float dT;
+    uniform sampler2D tN; uniform sampler2D tD; uniform sampler2D tH; uniform vec2 texel; uniform vec3 ink;
+    uniform float nT; uniform float dT; uniform float wOut; uniform float wMid; uniform float rMax;
+    uniform float wPart; uniform float deep;
+    uniform float shadeOn; uniform float reach; uniform float cone; uniform float rise; uniform float strength;
+    uniform float depthSpan;
     varying vec2 vUv;
     float d(vec2 o){ return texture2D(tD, vUv + o * texel).r; }
     vec3 n(vec2 o){ return texture2D(tN, vUv + o * texel).rgb * 2. - 1.; }
+    float part(vec2 o){ return floor(texture2D(tN, vUv + o * texel).a * 255. + .5); }
+    // a tap that falls on the paper counts as the middle pixel, so only steps inside the outline are found
+    float di(vec2 o, float d0){ float v = d(o); return v >= 1. ? d0 : v; }
     void main(){
       float d0 = d(vec2(0.));
-      float de = abs(d(vec2(1.,0.)) + d(vec2(-1.,0.)) + d(vec2(0.,1.)) + d(vec2(0.,-1.)) - 4. * d0);
       vec3 n0 = n(vec2(0.));
-      float ne = 1. - min(min(dot(n0, n(vec2(1.,0.))), dot(n0, n(vec2(-1.,0.)))), min(dot(n0, n(vec2(0.,1.))), dot(n0, n(vec2(0.,-1.)))));
-      float e = max(smoothstep(dT, dT * 1.6, de), smoothstep(nT, nT * 1.8, ne));
-      gl_FragColor = vec4(ink, e);
+      float p0 = part(vec2(0.));
+      bool covered = d0 < 1.;
+      bool parts = wPart > 0.;
+      vec2 offs[4]; offs[0] = vec2(1., 0.); offs[1] = vec2(-1., 0.); offs[2] = vec2(0., 1.); offs[3] = vec2(0., -1.);
+      float lap = -4. * d0; float fold = 0.; float gap = 0.;
+      for (int k = 0; k < 4; k++) {
+        float dn = d(offs[k]);
+        if (parts && covered && dn < 1. && part(offs[k]) == p0) { gap = max(gap, abs(dn - d0)); lap += d0; }
+        else { lap += dn; fold = max(fold, 1. - dot(n0, n(offs[k]))); }
+      }
+      float e = max(smoothstep(dT, dT * 1.6, abs(lap)), smoothstep(nT, nT * 1.8, fold));
+      if (parts) e = max(e, smoothstep(deep, deep * 1.6, gap));
+      if (wMid > 0. && covered) {
+        // the same step in depth, measured wMid pixels out, inks a band about twice as wide
+        float k = wMid;
+        float dk = abs(di(vec2(k, 0.), d0) + di(vec2(-k, 0.), d0) + di(vec2(0., k), d0) + di(vec2(0., -k), d0) - 4. * d0);
+        e = max(e, smoothstep(dT * k, dT * k * 1.6, dk));
+      }
+      if (parts && covered) {
+        // lines between parts, centred on the boundary: half way to the other part's nearest pixel
+        float best = 1e9;
+        for (int i = -3; i <= 3; i++) for (int j = -3; j <= 3; j++) {
+          vec2 o = vec2(float(i), float(j));
+          float r = length(o);
+          if (r > wPart + 1.) continue;
+          if (d(o) < 1. && part(o) != p0) best = min(best, r);
+        }
+        e = max(e, clamp(wPart - (best - .5) + .5, 0., 1.));
+      }
+      if (wOut > 0. && !covered) {
+        // the outline: paper within wOut of the model, from the row pass's nearest model pixel down each column
+        for (int j = -8; j <= 8; j++) {
+          float fj = float(j);
+          if (abs(fj) > rMax) continue;
+          float dx = texture2D(tH, vUv + vec2(0., fj) * texel).r * (rMax + 1.);
+          if (dx > rMax) continue;
+          e = max(e, clamp(wOut - (length(vec2(dx, fj)) - .5) + .5, 0., 1.));
+        }
+      }
+      float dark = 0.;
+      if (shadeOn > 0. && covered) {
+        float count = 0.;
+        for (int i = 0; i < 64; i++) {
+          float fi = float(i) + .5;
+          float r = sqrt(fi / 64.) * reach;
+          float a = fi * 2.39996; // the golden angle, so the samples spread evenly over the disc
+          float dn = d(vec2(cos(a), sin(a)) * r);
+          if (dn >= 1.) continue;
+          float dz = (d0 - dn) * depthSpan; // how much nearer the eye that point is, in pixels
+          if (dz > rise && r * cone < dz + rise) count += 1.;
+        }
+        dark = min(count * strength, .5);
+      }
+      gl_FragColor = vec4(ink, 1. - (1. - e) * (1. - dark));
+    }`,
+}
+
+// The outline's first half: for each pixel, how far along its row the nearest pixel of the model is (up to rMax).
+// The edge shader then searches the column, so the outline costs about 4 x rMax lookups a pixel, not a whole disc.
+const ROW_SHADER = {
+  vertexShader: EDGE_SHADER.vertexShader,
+  fragmentShader: `
+    uniform sampler2D tD; uniform vec2 texel; uniform float rMax;
+    varying vec2 vUv;
+    void main(){
+      float best = 1.;
+      for (int i = 0; i <= 8; i++) {
+        float fi = float(i);
+        if (fi > rMax) break;
+        if (texture2D(tD, vUv + vec2(fi, 0.) * texel).r < 1. || texture2D(tD, vUv - vec2(fi, 0.) * texel).r < 1.) {
+          best = fi / (rMax + 1.);
+          break;
+        }
+      }
+      gl_FragColor = vec4(best, 0., 0., 1.);
     }`,
 }
 
@@ -121,7 +209,16 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   const sun = new THREE.DirectionalLight(0xffffff, 1.5)
   scene.add(sun, sun.target)
   const meshes: THREE.Mesh[] = []
-  const facing = new THREE.MeshNormalMaterial({ side: THREE.DoubleSide })
+  // Colour: each part in the colour the model was made with (only models made of coloured parts have it).
+  const own = new Map<THREE.Mesh, THREE.Material>()
+  let hasColours = false
+  // facing (view normal) in rgb and the part's number in alpha, so lines can tell parts apart
+  const facing = new THREE.ShaderMaterial({
+    side: THREE.DoubleSide,
+    uniforms: { part: { value: 1 } },
+    vertexShader: 'varying vec3 vN; void main(){ vN = normalize(normalMatrix * normal); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+    fragmentShader: 'uniform float part; varying vec3 vN; void main(){ vec3 n = normalize(vN) * (gl_FrontFacing ? 1. : -1.); gl_FragColor = vec4(n * .5 + .5, part / 255.); }',
+  })
   let target = new THREE.WebGLRenderTarget(2, 2, { depthTexture: new THREE.DepthTexture(2, 2) })
   const edges = new THREE.ShaderMaterial({
     ...EDGE_SHADER,
@@ -135,8 +232,42 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       ink: { value: new THREE.Vector3() },
       nT: { value: EDGE_THRESHOLDS.lines.fold },
       dT: { value: EDGE_THRESHOLDS.lines.depth },
+      tH: { value: null },
+      wOut: { value: 0 },
+      wMid: { value: 0 },
+      rMax: { value: 1 },
+      wPart: { value: 0 },
+      deep: { value: 0.01 },
+      shadeOn: { value: 0 },
+      reach: { value: 20 },
+      cone: { value: 2 },
+      rise: { value: 1 },
+      strength: { value: 0.012 },
+      depthSpan: { value: 1000 },
     },
   })
+  const nearest = () => ({ minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter })
+  // Labels: a small picture of part numbers, read back each frame to find where each label's parts show.
+  let labels: LabelGroup[] = []
+  let anchors: Anchor[] = []
+  let silhouette: [number, number, number, number] = [0, 0, 0, 0]
+  const ID_SCALE = 4 // CSS px per pixel of the picture of part numbers
+  let idTarget = new THREE.WebGLRenderTarget(2, 2, { ...nearest() })
+  let idPixels = new Uint8Array(16)
+  let ids = new Uint8Array(4)
+  let rowTarget = new THREE.WebGLRenderTarget(2, 2, { ...nearest(), depthBuffer: false })
+  const rows = new THREE.ShaderMaterial({
+    ...ROW_SHADER,
+    depthTest: false,
+    depthWrite: false,
+    uniforms: {
+      tD: { value: target.depthTexture },
+      texel: { value: new THREE.Vector2(0.5, 0.5) },
+      rMax: { value: 1 },
+    },
+  })
+  const rowScene = new THREE.Scene()
+  rowScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), rows))
   const edgeScene = new THREE.Scene()
   edgeScene.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), edges))
   const edgeCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1)
@@ -149,6 +280,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   let width = 1
   let height = 1
   let turning = false
+  let dragging = false
   let visible = true
   let ready = false
   let frame = 0
@@ -170,20 +302,25 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     ;(edges.uniforms.ink as { value: THREE.Vector3 }).value = srgb(style.getPropertyValue('--ink').trim() || '#111111')
   }
 
-  function setLook(l: Look) {
+  /** Shows a look; `remember` keeps it for the next sheet (a look this model lacks is shown as Lines, not kept). */
+  function setLook(l: Look, remember: boolean) {
+    if (l === 'colour' && !hasColours) l = 'lines'
     look = l
-    stage!.classList.toggle('is-clay', l === 'clay')
-    for (const m of meshes) m.material = l === 'clay' ? clay : fill
+    edges.uniforms.shadeOn!.value = FOLD_SHADOWS[l] ? 1 : 0
+    stage!.classList.toggle('is-clay', l !== 'lines')
+    for (const m of meshes) m.material = l === 'clay' ? clay : l === 'colour' ? (own.get(m) ?? clay) : fill
     edges.uniforms.nT!.value = EDGE_THRESHOLDS[l].fold
     edges.uniforms.dT!.value = EDGE_THRESHOLDS[l].depth
     readColours()
     for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-look]')) {
       b.setAttribute('aria-pressed', String(b.dataset.look === l))
     }
-    try {
-      localStorage.setItem(LOOK_KEY, l)
-    } catch {
-      // storage blocked: the pick lasts for this page
+    if (remember) {
+      try {
+        localStorage.setItem(LOOK_KEY, l)
+      } catch {
+        // storage blocked: the pick lasts for this page
+      }
     }
     requestDraw()
   }
@@ -191,7 +328,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function resize() {
     width = Math.max(1, stage!.clientWidth)
     height = Math.max(1, stage!.clientHeight)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2))
+    renderer.setPixelRatio(PIXELS_PER_CSS)
     renderer.setSize(width, height, false)
     const px = renderer.getDrawingBufferSize(new THREE.Vector2())
     target.dispose()
@@ -199,6 +336,22 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     edges.uniforms.tN!.value = target.texture
     edges.uniforms.tD!.value = target.depthTexture
     ;(edges.uniforms.texel!.value as THREE.Vector2).set(1 / px.x, 1 / px.y)
+    rowTarget.dispose()
+    rowTarget = new THREE.WebGLRenderTarget(px.x, px.y, { ...nearest(), depthBuffer: false })
+    rows.uniforms.tD!.value = target.depthTexture
+    ;(rows.uniforms.texel!.value as THREE.Vector2).set(1 / px.x, 1 / px.y)
+    edges.uniforms.tH!.value = rowTarget.texture
+    // folds are one pixel apart at PIXELS_PER_CSS, so every weight is a whole number of steps of 1 pixel
+    const step = 1
+    const outline = outlineReach(LINE_WEIGHTS.outline, step)
+    edges.uniforms.wOut!.value = outline
+    edges.uniforms.wMid!.value = LINE_WEIGHTS.steps * step
+    edges.uniforms.rMax!.value = Math.ceil(outline + 1)
+    rows.uniforms.rMax!.value = Math.ceil(outline + 1)
+    idTarget.dispose()
+    idTarget = new THREE.WebGLRenderTarget(Math.ceil(width / ID_SCALE), Math.ceil(height / ID_SCALE), { ...nearest() })
+    idPixels = new Uint8Array(idTarget.width * idTarget.height * 4)
+    ids = new Uint8Array(idTarget.width * idTarget.height)
     marks!.setAttribute('viewBox', `0 0 ${String(width)} ${String(height)}`)
     if (ready) frameCamera()
   }
@@ -217,6 +370,14 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       cam.bottom = -(height - fit.cy) / pxPerUnit
     }
     cam.updateProjectionMatrix()
+    // pixels per metre on screen, so the crevice shadow and the depth gap work in the model's own units
+    const pxPerM = renderer.getDrawingBufferSize(new THREE.Vector2()).y / (cam.top - cam.bottom)
+    edges.uniforms.depthSpan!.value = (cam.far - cam.near) * pxPerM
+    // the shadows look 6 mm round each point (at most 40 pixels) and ignore rises under 0.4 mm; inside one part,
+    // only steps in depth over 3 mm are inked (the orthographic depth runs evenly from near to far)
+    edges.uniforms.reach!.value = Math.min(40, 0.006 * pxPerM)
+    edges.uniforms.rise!.value = 0.0004 * pxPerM
+    edges.uniforms.deep!.value = 0.003 / (cam.far - cam.near)
     requestDraw()
   }
 
@@ -281,10 +442,14 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     if (!ready) return
     scene.overrideMaterial = facing
     renderer.setRenderTarget(target)
-    renderer.setClearColor(0x8080ff, 1)
+    renderer.setClearColor(0x8080ff, 0)
     renderer.clear()
     renderer.render(scene, cam)
     scene.overrideMaterial = null
+    if ((edges.uniforms.wOut!.value as number) > 0) {
+      renderer.setRenderTarget(rowTarget)
+      renderer.render(rowScene, edgeCam)
+    }
     renderer.setRenderTarget(null)
     renderer.setClearColor(0x000000, 0)
     renderer.clear()
@@ -292,7 +457,67 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     renderer.autoClear = false
     renderer.render(edgeScene, edgeCam)
     renderer.autoClear = true
+    findLabels()
     drawMarks()
+  }
+
+  /** Draws the part numbers small, reads them back, and finds each label's anchor and the model's outline. */
+  function findLabels() {
+    anchors = []
+    if (!labels.length || !showLabels(look, turning || dragging)) return
+    scene.overrideMaterial = facing
+    renderer.setRenderTarget(idTarget)
+    renderer.setClearColor(0x8080ff, 0)
+    renderer.clear()
+    renderer.render(scene, cam)
+    scene.overrideMaterial = null
+    renderer.readRenderTargetPixels(idTarget, 0, 0, idTarget.width, idTarget.height, idPixels)
+    renderer.setRenderTarget(null)
+    renderer.setClearColor(0x000000, 0)
+    const w = idTarget.width
+    const h = idTarget.height
+    let lo = w
+    let hi = -1
+    let top = h
+    let bottom = -1
+    for (let y = 0; y < h; y++)
+      for (let x = 0; x < w; x++) {
+        // WebGL reads rows from the bottom up
+        const v = idPixels[((h - 1 - y) * w + x) * 4 + 3] ?? 0
+        ids[y * w + x] = v
+        if (v) {
+          lo = Math.min(lo, x)
+          hi = Math.max(hi, x)
+          top = Math.min(top, y)
+          bottom = y
+        }
+      }
+    if (hi < 0) return
+    silhouette = [lo * ID_SCALE, (hi + 1) * ID_SCALE, top * ID_SCALE, (bottom + 1) * ID_SCALE]
+    // a dot lands at least 16 CSS px inside the area it names, so a sliver at the outline gets no label
+    anchors = findAnchors(ids, w, h, labels, 16 / ID_SCALE).map((a) => ({ ...a, x: a.x * ID_SCALE, y: a.y * ID_SCALE }))
+  }
+
+  /** The labels' leaders, each over a halo in the paper's colour, with a dot on the surface and the name level. */
+  function drawLabels(right: number) {
+    const row = 18
+    const [x0, x1, y0, y1] = silhouette
+    const drawn: SVGElement[] = []
+    let fits = true
+    for (const p of placeLabels(anchors, x0, Math.max(x1, right), y0, y1, height, row)) {
+      const points = `${String(p.ax)},${String(p.ay)} ${String(p.ex)},${String(p.ey)} ${String(p.tx)},${String(p.ey)}`
+      drawn.push(mark('polyline', { class: 'label-halo', points }))
+      drawn.push(mark('circle', { class: 'label-halo-dot', cx: p.ax, cy: p.ay, r: LEADER.dot / 2 + LEADER.halo / 2 }))
+      drawn.push(mark('polyline', { class: 'label-line', points }))
+      drawn.push(mark('circle', { class: 'label-dot', cx: p.ax, cy: p.ay, r: LEADER.dot / 2 }))
+      const left = p.side === 'left'
+      const t = mark('text', { class: 'label-text', x: p.tx + (left ? -4 : 4), y: p.ey + 4, 'text-anchor': left ? 'end' : 'start' }, p.text)
+      drawn.push(t)
+      const w = t.getComputedTextLength()
+      if ((left ? p.tx - 4 - w < 4 : p.tx + 4 + w > width - 4) || p.ey + 4 > height) fits = false
+    }
+    // a sheet too small for a column of names (a phone) shows no labels rather than cut ones
+    if (!fits) for (const e of drawn) e.remove()
   }
 
   /** Every point's height above the middle and distance from the turning axis, for turnBounds. */
@@ -323,7 +548,10 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   /** Red dimensions round a flat view's part, with 45° ticks, and a four-block scale bar at the bottom left. */
   function drawMarks() {
     marks!.replaceChildren()
-    if (view === 'axo' || view === 'free') return
+    if (view === 'axo' || view === 'free') {
+      drawLabels(0)
+      return
+    }
     const pxPerMm = height / ((cam.top - cam.bottom) * 1000)
     const corners: [number, number][] = []
     for (const x of [box.min.x, box.max.x])
@@ -372,12 +600,19 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       label.setAttribute('y', String(ty + 4))
       label.setAttribute('text-anchor', 'start')
     }
+    drawLabels(dx + 12)
   }
 
   // The visitor's own turn stops the turntable and leaves the drawn view.
   controls.addEventListener('start', () => {
+    dragging = true
     setTurning(false)
     leaveDrawnView()
+  })
+  // the labels come back once the visitor lets go
+  controls.addEventListener('end', () => {
+    dragging = false
+    requestDraw()
   })
   controls.addEventListener('change', requestDraw)
   canvas.addEventListener('keydown', (e) => {
@@ -400,7 +635,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-look]')) {
     b.addEventListener('click', () => {
       const l = b.dataset.look as Look
-      if (LOOKS.includes(l)) setLook(l)
+      if (LOOKS.includes(l)) setLook(l, true)
     })
   }
   turnButton.addEventListener('click', () => setTurning(!turning))
@@ -428,11 +663,24 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       gltf.scene.traverse((o) => {
         if (!(o instanceof THREE.Mesh)) return
         meshes.push(o)
+        const part = meshes.length
+        o.onBeforeRender = () => {
+          facing.uniforms.part!.value = Math.min(255, part)
+          facing.uniformsNeedUpdate = true
+        }
+        const material = o.material as THREE.MeshStandardMaterial
+        if (material.isMeshStandardMaterial) {
+          // Goodsell's even colour: the shadows and the lines alone show the form
+          own.set(o, new THREE.MeshBasicMaterial({ color: material.color, side: THREE.DoubleSide }))
+        }
         // Models made with `npm run model` carry smooth normals from the full-detail surface. For any other model
         // they are worked out here, so curved surfaces read as one surface and only real folds and outlines are inked.
         const geometry = o.geometry as THREE.BufferGeometry
         if (!geometry.getAttribute('normal')) geometry.computeVertexNormals()
       })
+      hasColours = (gltf.scene.userData as { colours?: unknown }).colours === true && own.size > 1
+      labels = modelLabels(gltf.scene.userData).filter((l) => l.parts.every((p) => p <= Math.min(255, meshes.length)))
+      edges.uniforms.wPart!.value = hasColours ? LINE_WEIGHTS.parts : 0
       scene.add(gltf.scene)
       gltf.scene.updateMatrixWorld(true)
       box.setFromObject(gltf.scene)
@@ -449,7 +697,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       // on a touch screen an up or down swipe scrolls the page, so only a sideways one turns the model
       hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Swipe sideways to turn' : 'Drag to turn'
       stage.append(hint)
-      setLook(look)
+      setLook(look, false)
       setView('axo')
       setTurning(turnAtStart && !reduceMotion.matches)
       fig.dataset.ready = 'true'

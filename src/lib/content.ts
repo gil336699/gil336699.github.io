@@ -42,6 +42,11 @@ export interface Work {
   model?: Model
   /** Silent looping videos, made with npm run video, shown in a row under the picture. */
   videos: Video[]
+  /**
+   * A video marked "top: true", which plays at the top of the sheet in place of the picture. The picture stays the
+   * sheet's card and link preview, and is what a printed sheet shows.
+   */
+  topVideo?: Video
   /** Shown by npm run dev only, never on the live site. For work that isn't cleared to publish. */
   draft: boolean
   html: string
@@ -190,10 +195,13 @@ function model(e: Entry): Model | undefined {
   return path ? readModel(path, e) : undefined
 }
 
-function videos(e: Entry): Video[] {
-  return e.head.items('videos').map((v) =>
-    readVideo({ file: v.text('file'), poster: v.text('poster'), title: v.text('title'), alt: v.text('alt') }, e),
-  )
+function videos(e: Entry): { videos: Video[]; topVideo?: Video } {
+  const items = e.head.items('videos')
+  const read = (v: (typeof items)[number]) =>
+    readVideo({ file: v.text('file'), poster: v.text('poster'), title: v.text('title'), alt: v.text('alt') }, e)
+  const tops = items.filter((v) => v.flag('top'))
+  if (tops.length > 1) throw new Error(`${e.file}: only one video can have "top: true" (it plays at the top of the sheet)`)
+  return { videos: items.filter((v) => !v.flag('top')).map(read), topVideo: tops[0] && read(tops[0]) }
 }
 
 function loadSite(root: string): Site {
@@ -250,7 +258,7 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     year: e.head.optionalText('year'),
     credit: e.head.optionalText('credit'),
     model: model(e),
-    videos: videos(e),
+    ...videos(e),
     draft: e.head.flag('draft'),
     html: html(e),
   }))

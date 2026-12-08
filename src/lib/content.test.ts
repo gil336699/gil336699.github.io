@@ -50,6 +50,23 @@ describe('loading content', () => {
     expect(() => loadContent(root)).toThrow('content/work/a/index.md videos #1: "title" is missing or empty')
   })
 
+  it('takes a video marked "top: true" out of the row, to play in the picture’s place, and allows only one', () => {
+    const cut = '\n  - file: ./cut.mp4\n    poster: ./pic.png\n    title: Coronal cut\n    alt: A brain cut front to back'
+    const turn = '\n  - file: ./turn.mp4\n    poster: ./pic.png\n    title: Turntable\n    alt: A brain turning'
+    file('work/a/cut.mp4', mp4({ seconds: 13.2 }))
+    file('work/a/turn.mp4', mp4({ seconds: 16.6 }))
+    work('a', head('M-101', `\nvideos:${cut}\n    top: true${turn}`))
+    const [w] = loadContent(root).works
+    expect(w?.topVideo?.title).toBe('Coronal cut')
+    expect(w?.videos.map((v) => v.title)).toEqual(['Turntable'])
+    work('a', head('M-101', `\nvideos:${cut}${turn}`))
+    expect(loadContent(root).works[0]?.topVideo).toBeUndefined()
+    work('a', head('M-101', `\nvideos:${cut}\n    top: true${turn}\n    top: true`))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md: only one video can have "top: true"')
+    work('a', head('M-101', `\nvideos:${cut}\n    top: yes`))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md videos #1: "top" should be true or false')
+  })
+
   it('reads works with image sizes and sorts them by sheet', () => {
     work('b', head('M-102'))
     work('a', head('M-101'))
@@ -75,7 +92,7 @@ describe('loading content', () => {
   it('reads a 3D model beside the sheet, with its size in mm', () => {
     work('a', head('M-101', '\nmodel: ./tray.glb'))
     file('work/a/tray.glb', glb({ asset: { version: '2.0' }, scenes: [{ extras: { sizeMm: [10, 20, 30] } }] }))
-    expect(loadContent(root).works[0]?.model).toEqual({ src: '/content/work/a/tray.glb', bytes: expect.any(Number) as number, sizeMm: [10, 20, 30] })
+    expect(loadContent(root).works[0]?.model).toEqual({ src: '/content/work/a/tray.glb', bytes: expect.any(Number) as number, sizeMm: [10, 20, 30], colours: false })
     work('b', head('M-102'))
     expect(loadContent(root).works[1]?.model).toBeUndefined()
   })

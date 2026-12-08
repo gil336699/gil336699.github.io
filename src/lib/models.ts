@@ -13,6 +13,8 @@ export interface Model {
   bytes: number
   /** Width, depth and height in millimetres, as the part sits on the print bed. */
   sizeMm: [number, number, number]
+  /** Made of coloured parts (an OBJ with its colours, by `npm run model`), so the viewer offers the Colour look. */
+  colours: boolean
 }
 
 export interface ModelContext {
@@ -51,6 +53,14 @@ export function modelSize(json: Record<string, unknown>): [number, number, numbe
   return [size[0], size[1], size[2]] as [number, number, number]
 }
 
+/** Whether `npm run model` made the model from coloured parts. */
+export function modelColours(json: Record<string, unknown>): boolean {
+  const scenes = json.scenes
+  const index = typeof json.scene === 'number' ? json.scene : 0
+  if (!Array.isArray(scenes)) return false
+  return (scenes[index] as { extras?: { colours?: unknown } } | undefined)?.extras?.colours === true
+}
+
 export function readModel(path: string, ctx: ModelContext): Model {
   const rel = normalize(path.replace(/^\.\//, ''))
   if (rel.startsWith('..') || rel.startsWith('/')) {
@@ -81,5 +91,5 @@ export function readModel(path: string, ctx: ModelContext): Model {
   if (!sizeMm) {
     throw new Error(`${ctx.file}: ${path} has no size in millimetres. Make it with "npm run model", which writes the size in.`)
   }
-  return { src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`), bytes, sizeMm }
+  return { src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`), bytes, sizeMm, colours: modelColours(json) }
 }

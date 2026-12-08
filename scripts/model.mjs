@@ -1,18 +1,29 @@
-// Turns an STL file into a small 3D model for a work sheet:
-//   npm run model -- <file.stl> content/work/<slug>/<name>.glb [--triangles 200000]
+// Turns an STL or OBJ file into a small 3D model for a work sheet:
+//   npm run model -- <file.stl or file.obj> content/work/<slug>/<name>.glb [--triangles 200000] [--error 0.001]
+//     [--crease 60] [--skip <OBJ materials, comma separated>] [--colours <colours.json>] [--labels <labels.json>]
+// An OBJ (such as a 3D Slicer export) keeps its parts and their colours from the .mtl file beside it, each part as its
+// own piece of the model, so the viewer can show them in colour. Its millimetres are read like an STL's. A colours
+// file, {"material": "#rrggbb"}, gives parts colours of your own, such as one family of colours for each lobe of a brain.
+// A labels file, {"Frontal lobe": ["material", ...]}, names groups of parts, which the viewer labels with leader lines.
 // It reads the STL in millimetres with Z up, as slicers and CAD apps write it, and writes a binary glTF (GLB) in
 // metres with Y up, as glTF expects. On the way it welds the triangles into one surface, shades it smooth (sharp
 // edges stay sharp), simplifies it to about --triangles, and compresses it (meshopt), which makes a printable model
-// 18 to 45 times smaller: 14 to 48 MB STL files come out at 0.75 to 1.05 MB. The model's real size goes into the file, so the work page can show its dimensions
-// without running any script.
-import { readFileSync, writeFileSync } from 'node:fs'
-import { basename } from 'node:path'
+// 18 to 45 times smaller: 14 to 48 MB STL files come out at 0.75 to 1.05 MB. The model's real size goes into the
+// file, so the work page can show its dimensions without running any script.
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { Document, Logger, NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { center, meshopt, simplify, weld } from '@gltf-transform/functions'
 import { MeshoptEncoder, MeshoptSimplifier } from 'meshoptimizer'
 import { MAX_MODEL_BYTES, glbJson, modelSize } from '../src/lib/models.ts'
+
+/**
+ * How far simplifying may move the surface, as a share of the model's size. A print's surface keeps its texture at
+ * 0.001; a scan's stepped surface (a 3D Slicer export) needs more before it gets down to the triangles asked for.
+ */
+export const DEFAULT_ERROR = 0.001
 
 /** Enough triangles that a print's surface texture still reads in the ink drawing, at about 1 MB. */
 export const DEFAULT_TRIANGLES = 200_000
@@ -40,11 +51,89 @@ export function readStl(data) {
   return new Float32Array(values)
 }
 
+/**
+ * Reads a Wavefront OBJ: its points, and its faces in groups by material (usemtl), split into triangles. Returns the
+ * corners of every triangle of each group in a row, like readStl, with the group's material name, and the material
+ * file it names (mtllib), if any.
+ */
+export function readObj(text) {
+  const points = []
+  const groups = new Map()
+  let corners = null
+  const use = (material) => {
+    if (!groups.has(material)) groups.set(material, [])
+    corners = groups.get(material)
+  }
+  let mtllib = null
+  for (let at = 0; at < text.length; ) {
+    let end = text.indexOf('\n', at)
+    if (end < 0) end = text.length
+    const line = text.slice(at, end).trim()
+    at = end + 1
+    if (line.startsWith('v ')) {
+      const [, x, y, z] = line.split(/\s+/)
+      points.push(Number(x), Number(y), Number(z))
+    } else if (line.startsWith('f ')) {
+      if (!corners) use('')
+      // each corner is point/texture/normal; only the point counts, from 1, or from the end if negative
+      const ids = line.slice(2).trim().split(/\s+/).map((c) => {
+        const n = parseInt(c, 10)
+        return n < 0 ? points.length / 3 + n : n - 1
+      })
+      for (let k = 1; k + 1 < ids.length; k++) corners.push(ids[0], ids[k], ids[k + 1])
+    } else if (line.startsWith('usemtl ')) {
+      use(line.slice(7).trim())
+    } else if (line.startsWith('mtllib ')) {
+      mtllib = line.slice(7).trim()
+    }
+  }
+  const count = points.length / 3
+  if (!count || points.some((v) => !Number.isFinite(v))) throw new Error('is a damaged OBJ file')
+  const parts = []
+  for (const [material, ids] of groups) {
+    if (!ids.length) continue
+    const out = new Float32Array(ids.length * 3)
+    ids.forEach((id, c) => {
+      if (!(id >= 0 && id < count)) throw new Error('is a damaged OBJ file')
+      out[c * 3] = points[id * 3]
+      out[c * 3 + 1] = points[id * 3 + 1]
+      out[c * 3 + 2] = points[id * 3 + 2]
+    })
+    parts.push({ material, corners: out })
+  }
+  if (!parts.length) throw new Error('has no triangles')
+  return { parts, mtllib }
+}
+
+/** The diffuse colour (Kd) of each material in a .mtl file, as sRGB numbers from 0 to 1. */
+export function readMtl(text) {
+  const colours = new Map()
+  let name = null
+  for (const raw of text.split('\n')) {
+    const line = raw.trim()
+    if (line.startsWith('newmtl ')) name = line.slice(7).trim()
+    else if (name !== null && line.startsWith('Kd ')) {
+      const rgb = line.slice(3).trim().split(/\s+/).map(Number)
+      if (rgb.length === 3 && rgb.every((v) => Number.isFinite(v) && v >= 0)) colours.set(name, rgb)
+    }
+  }
+  return colours
+}
+
+/**
+ * Some exporters write each colour dimmed by the lighting (3D Slicer's OBJ files store them at a third), so the
+ * colours are scaled together until the brightest channel is full. Returns the scale.
+ */
+export function colourScale(colours) {
+  const top = Math.max(0, ...[...colours.values()].flat())
+  return top > 0 && top < 1 ? 1 / top : 1
+}
+
 /** Width, depth and height (x, y, z of the STL) in millimetres, to 0.1 mm. */
-export function sizeOf(positions) {
+export function sizeOf(...partsCorners) {
   const lo = [Infinity, Infinity, Infinity]
   const hi = [-Infinity, -Infinity, -Infinity]
-  for (let i = 0; i < positions.length; i += 3) {
+  for (const positions of partsCorners) for (let i = 0; i < positions.length; i += 3) {
     for (let a = 0; a < 3; a++) {
       const v = positions[i + a]
       if (v < lo[a]) lo[a] = v
@@ -157,26 +246,104 @@ function countTriangles(doc) {
   return n
 }
 
-/** Makes the GLB. Returns its bytes with the size in mm and the triangle counts before and after. */
-export async function makeModel(stl, { name = 'model', triangles = DEFAULT_TRIANGLES } = {}) {
-  const corners = readStl(stl)
-  const trianglesIn = corners.length / 9
+/** An sRGB channel (0 to 1) as the linear value glTF colours are written in. */
+const linear = (c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4)
+
+/** Makes the GLB from an STL. Returns its bytes with the size in mm and the triangle counts before and after. */
+export async function makeModel(stl, options = {}) {
+  return buildModel([{ corners: readStl(stl) }], options)
+}
+
+/**
+ * Makes the GLB from an OBJ and its .mtl text (or null): one piece for each material, in that material's colour,
+ * the colours scaled by colourScale. Returns what makeModel does, and the scale.
+ */
+/** Reads a colours file, {"material": "#rrggbb"}, as sRGB numbers from 0 to 1. */
+export function readColours(text) {
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch {
+    throw new Error('is not a JSON file')
+  }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('should list "material": "#rrggbb" pairs')
+  const colours = new Map()
+  for (const [name, hex] of Object.entries(json)) {
+    const m = typeof hex === 'string' ? /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex) : null
+    if (!m) throw new Error(`gives "${name}" the colour ${JSON.stringify(hex)}; write it as "#rrggbb"`)
+    colours.set(name, [m[1], m[2], m[3]].map((h) => parseInt(h, 16) / 255))
+  }
+  return colours
+}
+
+/** Reads a labels file, {"label": ["material", ...]}, as a Map from each label to its materials. */
+export function readLabels(text) {
+  let json
+  try {
+    json = JSON.parse(text)
+  } catch {
+    throw new Error('is not a JSON file')
+  }
+  if (!json || typeof json !== 'object' || Array.isArray(json)) throw new Error('should list "label": ["material", ...] pairs')
+  const labels = new Map()
+  for (const [text, materials] of Object.entries(json)) {
+    if (!text.trim() || !Array.isArray(materials) || !materials.length || !materials.every((m) => typeof m === 'string')) {
+      throw new Error(`gives "${text}" ${JSON.stringify(materials)}; give each label a list of materials`)
+    }
+    labels.set(text.trim(), materials)
+  }
+  return labels
+}
+
+export async function makeObjModel(obj, mtl, { skip = [], colours: own, labels: named, ...options } = {}) {
+  // parts that never show from outside, such as the ventricles inside the brain, can be left out by material
+  const parts = readObj(obj).parts.filter((p) => !skip.includes(p.material))
+  const colours = mtl ? readMtl(mtl) : new Map()
+  const scale = colourScale(colours)
+  const missing = own ? parts.filter((p) => !own.has(p.material)).map((p) => p.material) : []
+  if (missing.length) throw new Error(`has parts the colours file doesn't name: ${missing.join(', ')}`)
+  // each label as the numbers of its pieces, in the order the model keeps them (the viewer's part numbers less 1)
+  const labels = named
+    ? [...named].map(([text, materials]) => {
+        const unknown = materials.filter((m) => !parts.some((p) => p.material === m))
+        if (unknown.length) throw new Error(`has no parts called ${unknown.join(', ')} for the label "${text}"`)
+        return { text, parts: parts.flatMap((p, i) => (materials.includes(p.material) ? [i] : [])) }
+      })
+    : undefined
+  const made = await buildModel(
+    parts.map((p) => ({ corners: p.corners, colour: own ? own.get(p.material) : colours.get(p.material)?.map((c) => Math.min(1, c * scale)) })),
+    { ...options, labels },
+  )
+  return { ...made, scale }
+}
+
+async function buildModel(parts, { name = 'model', triangles = DEFAULT_TRIANGLES, error = DEFAULT_ERROR, crease = CREASE_DEGREES, labels } = {}) {
+  const trianglesIn = parts.reduce((n, p) => n + p.corners.length / 9, 0)
   if (!trianglesIn) throw new Error('has no triangles')
-  const sizeMm = sizeOf(corners)
+  const sizeMm = sizeOf(...parts.map((p) => p.corners))
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready])
 
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.WARN))
   const buffer = doc.createBuffer()
-  const position = doc.createAccessor().setType('VEC3').setArray(toGltfAxes(corners)).setBuffer(buffer)
-  const mesh = doc.createMesh(name).addPrimitive(doc.createPrimitive().setAttribute('POSITION', position))
+  const mesh = doc.createMesh(name)
+  const coloured = parts.some((p) => p.colour)
+  parts.forEach((part, i) => {
+    const position = doc.createAccessor().setType('VEC3').setArray(toGltfAxes(part.corners)).setBuffer(buffer)
+    const prim = doc.createPrimitive().setAttribute('POSITION', position)
+    if (part.colour) {
+      const [r, g, b] = part.colour.map(linear)
+      prim.setMaterial(doc.createMaterial(`part ${String(i + 1)}`).setBaseColorFactor([r, g, b, 1]).setRoughnessFactor(1).setMetallicFactor(0))
+    }
+    mesh.addPrimitive(prim)
+  })
   const scene = doc.createScene(name).addChild(doc.createNode(name).setMesh(mesh))
-  // Read back by src/lib/models.ts for the work page's title block.
-  scene.setExtras({ sizeMm, madeWith: 'npm run model' })
+  // Read back by src/lib/models.ts for the work page's title block, and for the viewer's colour look.
+  scene.setExtras({ sizeMm, madeWith: 'npm run model', ...(coloured ? { colours: true } : {}), ...(labels?.length ? { labels } : {}) })
   doc.getRoot().setDefaultScene(scene)
 
-  const steps = [weld(), smoothNormals(), weld()]
+  const steps = [weld(), smoothNormals(crease), weld()]
   if (trianglesIn > triangles) {
-    steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: triangles / trianglesIn, error: 0.001 }))
+    steps.push(simplify({ simplifier: MeshoptSimplifier, ratio: triangles / trianglesIn, error }))
   }
   steps.push(center({ pivot: 'below' }), meshopt({ encoder: MeshoptEncoder, level: 'high' }))
   await doc.transform(...steps)
@@ -194,14 +361,59 @@ async function main(argv) {
   const t = argv.indexOf('--triangles')
   const triangles = t >= 0 ? Number(argv[t + 1]) : DEFAULT_TRIANGLES
   if (t >= 0) args.splice(args.indexOf(argv[t + 1]), 1)
+  const e = argv.indexOf('--error')
+  const error = e >= 0 ? Number(argv[e + 1]) : DEFAULT_ERROR
+  if (e >= 0) args.splice(args.indexOf(argv[e + 1]), 1)
+  // a scan's surface steps at every voxel; --crease 180 shades it smooth all over, so no step splits it
+  const k = argv.indexOf('--crease')
+  const crease = k >= 0 ? Number(argv[k + 1]) : CREASE_DEGREES
+  if (k >= 0) args.splice(args.indexOf(argv[k + 1]), 1)
+  const s = argv.indexOf('--skip')
+  const skip = s >= 0 ? (argv[s + 1] ?? '').split(',').filter(Boolean) : []
+  if (s >= 0) args.splice(args.indexOf(argv[s + 1]), 1)
+  const c = argv.indexOf('--colours')
+  const coloursFile = c >= 0 ? argv[c + 1] : undefined
+  if (c >= 0) args.splice(args.indexOf(argv[c + 1]), 1)
+  const l = argv.indexOf('--labels')
+  const labelsFile = l >= 0 ? argv[l + 1] : undefined
+  if (l >= 0) args.splice(args.indexOf(argv[l + 1]), 1)
   const [input, output] = args
-  if (!input || !output || !/\.glb$/i.test(output) || !(triangles > 0)) {
-    console.error('Usage: npm run model -- <file.stl> content/work/<slug>/<name>.glb [--triangles 200000]')
+  if (!input || !output || !/\.glb$/i.test(output) || !(triangles > 0) || !(error > 0) || !(crease > 0 && crease <= 180)) {
+    console.error('Usage: npm run model -- <file.stl or file.obj> content/work/<slug>/<name>.glb [--triangles 200000] [--error 0.001] [--crease 60] [--skip <OBJ materials>] [--colours <colours.json>] [--labels <labels.json>]')
+    process.exit(1)
+  }
+  let colours
+  try {
+    colours = coloursFile ? readColours(readFileSync(coloursFile, 'utf8')) : undefined
+  } catch (e) {
+    console.error(`${coloursFile} ${e.code === 'ENOENT' ? "can't be found" : e.message}`)
+    process.exit(1)
+  }
+  let labels
+  try {
+    labels = labelsFile ? readLabels(readFileSync(labelsFile, 'utf8')) : undefined
+  } catch (e) {
+    console.error(`${labelsFile} ${e.code === 'ENOENT' ? "can't be found" : e.message}`)
+    process.exit(1)
+  }
+  if (labels && !/\.obj$/i.test(input)) {
+    console.error('--labels names an OBJ file\'s parts, so it needs an OBJ file')
     process.exit(1)
   }
   let made
   try {
-    made = await makeModel(readFileSync(input), { name: basename(output, '.glb'), triangles })
+    const options = { name: basename(output, '.glb'), triangles, error, crease, skip, colours, labels }
+    if (/\.obj$/i.test(input)) {
+      const text = readFileSync(input, 'latin1')
+      const lib = /^mtllib (.+)$/m.exec(text)?.[1]?.trim()
+      const mtlPath = lib ? join(dirname(input), lib) : null
+      const mtl = mtlPath && existsSync(mtlPath) ? readFileSync(mtlPath, 'latin1') : null
+      made = await makeObjModel(text, mtl, options)
+      if (coloursFile) console.log(`Colours from ${coloursFile}`)
+      else console.log(mtl ? `Colours from ${lib}, scaled by ${made.scale.toFixed(2)}` : 'No .mtl file beside it: the model has no colours')
+    } else {
+      made = await makeModel(readFileSync(input), options)
+    }
   } catch (e) {
     console.error(`${input} ${e.message}`)
     process.exit(1)

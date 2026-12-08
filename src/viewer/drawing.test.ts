@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  FOLD_SHADOWS,
+  LINE_WEIGHTS,
+  LOOKS,
+  PIXELS_PER_CSS,
+  looksFor,
+  outlineReach,
   AXO_ELEVATION,
   SHEET_MARGINS,
   TILT_RANGE,
@@ -93,9 +99,29 @@ describe('loading and looks', () => {
     expect(megabytes(20_000)).toBe('0.1 MB')
   })
 
-  it('starts with the lines unless the visitor picked clay', () => {
+  it('starts with the lines unless the visitor picked clay or colour', () => {
     expect(savedLook(null)).toBe('lines')
     expect(savedLook('clay')).toBe('clay')
+    expect(savedLook('colour')).toBe('colour')
     expect(savedLook('anything')).toBe('lines')
+  })
+
+  it('offers Colour only on a model made of coloured parts, and shades the folds in Clay and Colour (board V-4)', () => {
+    expect(looksFor(true)).toEqual(['lines', 'clay', 'colour'])
+    expect(looksFor(false)).toEqual(['lines', 'clay'])
+    expect(LOOKS.filter((l) => FOLD_SHADOWS[l])).toEqual(['clay', 'colour'])
+  })
+})
+
+describe('line weights (board V-4)', () => {
+  it('draws the outline 2.5 times as wide as the inside lines, and the lines between parts at 1.6 times', () => {
+    expect(LINE_WEIGHTS).toEqual({ outline: 2.5, steps: 2, parts: 1.6 })
+    // an inside line covers about 2 steps (a pixel either side of an edge); the outline adds the edge pixel inside
+    // the model to what it draws past the edge, so 1 + 4 = 5 pixels = 2.5 x 2
+    expect(outlineReach(2.5, 1)).toBe(4)
+    expect(1 + outlineReach(2.5, 1)).toBe(2.5 * 2)
+    expect(outlineReach(2.5, 2)).toBe(8)
+    expect(outlineReach(1, 1)).toBe(0) // one weight: no outline of its own
+    expect(PIXELS_PER_CSS).toBe(2)
   })
 })

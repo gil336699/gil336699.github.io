@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
-import { glbJson, modelSize } from '../src/lib/models.ts'
-import { makeModel, readStl, sizeOf, toGltfAxes } from './model.mjs'
+import { glbJson, modelColours, modelSize } from '../src/lib/models.ts'
+import { colourScale, makeModel, makeObjModel, readColours, readLabels, readMtl, readObj, readStl, sizeOf, toGltfAxes } from './model.mjs'
 
 /** A binary STL from a list of triangles, each nine numbers. */
 function binaryStl(triangles) {
@@ -133,5 +133,81 @@ describe('npm run model', () => {
     const wavy = await makeModel(binaryStl(sheet(60, true)), { triangles: 1000 })
     expect(wavy.trianglesOut).toBeGreaterThan(1000)
     expect(wavy.trianglesOut).toBeLessThan(7200 / 2)
+  })
+
+  // a 10 mm cube in two coloured halves, as 3D Slicer writes an OBJ: a quad per side, and the last part counting
+  // its points back from the end
+  const CUBE_OBJ = [
+    '# 3D Slicer output. SPACE=LPS', 'mtllib cube.mtl',
+    'v 0 0 0', 'v 10 0 0', 'v 10 10 0', 'v 0 10 0', 'v 0 0 10', 'v 10 0 10', 'v 10 10 10', 'v 0 10 10',
+    'usemtl red', 'f 1//1 4//4 3//3 2//2', 'f 5 6 7 8', 'f 1 2 6 5',
+    'usemtl green', 'f 2 3 7 6', 'f 3 4 8 7', 'f -8 -4 -1 -5',
+  ].join('\n')
+  const CUBE_MTL = 'newmtl red\nKd 0.3 0 0\nnewmtl green\nKd 0 0.2 0\nKd broken\n'
+
+  it('reads an OBJ by material, splitting each polygon into triangles', () => {
+    const { parts, mtllib } = readObj(CUBE_OBJ)
+    expect(mtllib).toBe('cube.mtl')
+    expect(parts.map((p) => [p.material, p.corners.length / 9])).toEqual([['red', 6], ['green', 6]])
+    expect(sizeOf(...parts.map((p) => p.corners))).toEqual([10, 10, 10])
+    // -8 -4 -1 -5 are points 1, 5, 8 and 4: the cube's x = 0 side
+    expect([...parts[1].corners.slice(36)].filter((_, i) => i % 3 === 0)).toEqual([0, 0, 0, 0, 0, 0])
+    expect(() => readObj('v 0 0 0\nf 1 2 3')).toThrow('is a damaged OBJ file')
+    expect(() => readObj('v 0 0 0')).toThrow('has no triangles')
+  })
+
+  it('reads each material’s colour, and brightens colours an exporter stored dimmed', () => {
+    const colours = readMtl(CUBE_MTL)
+    expect([...colours]).toEqual([['red', [0.3, 0, 0]], ['green', [0, 0.2, 0]]])
+    expect(colourScale(colours)).toBeCloseTo(1 / 0.3)
+    expect(colourScale(new Map([['a', [1, 0.5, 0]]]))).toBe(1)
+    expect(colourScale(new Map())).toBe(1)
+  })
+
+  it('writes a coloured part per material, marked for the viewer’s Colour look, leaving out skipped parts', async () => {
+    const made = await makeObjModel(CUBE_OBJ, CUBE_MTL)
+    const json = glbJson(made.glb)
+    expect(modelColours(json)).toBe(true)
+    expect(modelSize(json)).toEqual([10, 10, 10])
+    expect(json.meshes[0].primitives).toHaveLength(2)
+    // red at a third is brought to full red, written in linear light as glTF asks
+    expect(json.materials.map((m) => m.pbrMetallicRoughness.baseColorFactor.map((c) => Math.round(c * 1000) / 1000)))
+      .toEqual([[1, 0, 0, 1], [0, 0.402, 0, 1]])
+    const one = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { skip: ['green'] })).glb)
+    expect(one.meshes[0].primitives).toHaveLength(1)
+    expect(modelSize(one)).toEqual([10, 10, 10])
+    // an STL has no parts or colours, so it doesn't offer the Colour look
+    expect(modelColours(glbJson((await makeModel(binaryStl(box(10, 10, 10)))).glb))).toBe(false)
+  })
+
+  it('gives the parts colours of your own from a colours file, and names any part it leaves out', async () => {
+    const own = readColours('{"red": "#ff8000", "green": "#0000FF"}')
+    expect([...own]).toEqual([['red', [1, 128 / 255, 0]], ['green', [0, 0, 1]]])
+    const json = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { colours: own })).glb)
+    // written in linear light: sRGB 128/255 is 0.216
+    expect(json.materials.map((m) => m.pbrMetallicRoughness.baseColorFactor.map((c) => Math.round(c * 1000) / 1000)))
+      .toEqual([[1, 0.216, 0, 1], [0, 0, 1, 1]])
+    await expect(makeObjModel(CUBE_OBJ, CUBE_MTL, { colours: readColours('{"red": "#ff0000"}') })).rejects.toThrow("has parts the colours file doesn't name: green")
+    expect(() => readColours('{"red": "red"}')).toThrow('gives "red" the colour "red"; write it as "#rrggbb"')
+    expect(() => readColours('[1]')).toThrow('should list "material": "#rrggbb" pairs')
+    expect(() => readColours('{')).toThrow('is not a JSON file')
+  })
+
+  it('names groups of parts from a labels file, by their place in the model, for the viewer’s leader lines', async () => {
+    const labels = readLabels('{"Whole cube": ["red", "green"], " Green side ": ["green"]}')
+    expect([...labels]).toEqual([['Whole cube', ['red', 'green']], ['Green side', ['green']]])
+    const json = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { labels })).glb)
+    expect(json.scenes[0].extras.labels).toEqual([{ text: 'Whole cube', parts: [0, 1] }, { text: 'Green side', parts: [1] }])
+    // a skipped part moves the rest up, and the labels follow
+    const skipped = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { skip: ['red'], labels: readLabels('{"Green": ["green"]}') })).glb)
+    expect(skipped.scenes[0].extras.labels).toEqual([{ text: 'Green', parts: [0] }])
+    // without a labels file there are none
+    expect(glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL)).glb).scenes[0].extras.labels).toBeUndefined()
+    expect(Object.keys(glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { labels: readLabels('{}') })).glb).scenes[0].extras)).not.toContain('labels')
+    await expect(makeObjModel(CUBE_OBJ, CUBE_MTL, { skip: ['red'], labels: readLabels('{"Red": ["red"]}') })).rejects.toThrow('has no parts called red for the label "Red"')
+    expect(() => readLabels('{"Red": "red"}')).toThrow('gives "Red" "red"; give each label a list of materials')
+    expect(() => readLabels('{"Red": []}')).toThrow('give each label a list of materials')
+    expect(() => readLabels('[1]')).toThrow('should list "label": ["material", ...] pairs')
+    expect(() => readLabels('{')).toThrow('is not a JSON file')
   })
 })

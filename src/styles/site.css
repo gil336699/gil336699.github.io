@@ -335,6 +335,9 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .big-plate { margin-bottom: var(--space-xl); }
 .big-plate .plate { aspect-ratio: auto; padding: var(--space-l); }
 .big-plate img { max-height: 78vh; }
+/* a sheet whose video plays at the top: the video in the picture's place, the picture kept for print */
+.big-plate .top-video { margin-inline: auto; }
+.big-plate .print-plate { display: none; }
 
 /* The 3D model under the picture (3D viewer boards V-1, look A, and V-2, B): ink lines on the sheet's own paper, so
    it is black on white and white on the blueprint, with the drawing views and the turntable's Pause in its title
@@ -354,6 +357,14 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .model-marks .dim-ext { stroke: var(--red); stroke-width: 0.75px; }
 .model-marks .bar-solid { fill: var(--ink); stroke: var(--ink); stroke-width: var(--rule); }
 .model-marks .bar-open { fill: none; stroke: var(--ink); stroke-width: var(--rule); }
+/* Labels with leader lines (labels.ts): a thin ink leader over a wider halo in the paper's colour */
+.model-marks .label-halo { fill: none; stroke: var(--paper); stroke-width: 3.75px; stroke-linejoin: round; stroke-linecap: round; }
+.model-stage.is-clay .model-marks .label-halo, .model-stage.is-clay .model-marks .label-halo-dot { stroke: var(--mat); fill: var(--mat); }
+.model-marks .label-halo-dot { fill: var(--paper); }
+.model-marks .label-line { fill: none; stroke: var(--ink); stroke-width: 0.75px; stroke-linejoin: round; }
+.model-marks .label-dot { fill: var(--ink); }
+.model-marks .label-text { font-size: var(--step-note); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.model-stage.is-clay .model-marks .label-text { stroke: var(--mat); }
 .model-note {
   position: absolute; inset: 0; margin: 0; padding: var(--space-s); display: grid; place-items: center;
   font: var(--step--1) var(--mono); color: var(--ink-2); text-align: center;
@@ -735,6 +746,8 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet-view > .page-head { grid-column: 1 / -1; }
   .sheet-view > .big-plate { grid-column: 1; margin: 0; align-self: stretch; }
   .sheet-view > .big-plate .plate { aspect-ratio: auto; height: 100%; max-height: 180mm; }
+  .big-plate .top-video { display: none; }
+  .big-plate .print-plate { display: block; }
   .sheet-view > .sheet-body { grid-column: 2; display: block; }
   .sheet-view > .sheet-body .tblock { max-width: none; margin-bottom: 6mm; }
 

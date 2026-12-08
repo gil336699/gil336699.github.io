@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MAX_MODEL_BYTES, glbJson, readModel } from './models'
+import { MAX_MODEL_BYTES, glbJson, modelColours, readModel } from './models'
 import { glb } from './models.fixture'
 
 const SIZED = { asset: { version: '2.0' }, scene: 0, scenes: [{ extras: { sizeMm: [173.9, 67.9, 29.3] } }] }
@@ -23,6 +23,16 @@ describe('a model beside a sheet', () => {
     expect(m.src).toBe('/content/work/a/tray.glb')
     expect(m.sizeMm).toEqual([173.9, 67.9, 29.3])
     expect(m.bytes).toBeGreaterThan(20)
+  })
+
+  it('says whether it is made of coloured parts, for the Colour look', () => {
+    writeFileSync(join(dir, 'tray.glb'), glb(SIZED))
+    expect(readModel('./tray.glb', ctx()).colours).toBe(false)
+    const coloured = { ...SIZED, scenes: [{ extras: { sizeMm: [145.2, 164.3, 143.8], colours: true } }] }
+    writeFileSync(join(dir, 'brain.glb'), glb(coloured))
+    expect(readModel('./brain.glb', ctx()).colours).toBe(true)
+    expect(modelColours({ scenes: [{ extras: { colours: 'yes' } }] })).toBe(false)
+    expect(modelColours({})).toBe(false)
   })
 
   it('must sit in the sheet’s own folder', () => {

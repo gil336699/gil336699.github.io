@@ -16,6 +16,13 @@ import {
   mm,
   savedLook,
   firstLook,
+  ease,
+  FIELD,
+  fieldPush,
+  fieldMoves,
+  shownAt,
+  frontWeight,
+  follow,
   turnFrom,
   scaleBarBlock,
   sizeLine,
@@ -60,7 +67,9 @@ describe('the drawing views', () => {
     expect(sizeLine(SLUG)).toBe('174 × 68 × 29 mm')
     // a small part, such as M-101's 13 mm mouse brain, reads in tenths
     expect(sizeLine([10.38, 13.17, 7.41])).toBe('10.4 × 13.2 × 7.4 mm')
-    expect(sizeLine([19.96, 12, 5])).toBe('20 × 12.0 × 5.0 mm')
+    expect(sizeLine([19.96, 12.04, 5])).toBe('20 × 12.0 × 5 mm')
+    // a round length, such as a scale bar block, stays whole
+    expect(mm(4)).toBe('4 mm')
     expect(mm(13.17)).toBe('13.2 mm')
     expect(mm(174.2)).toBe('174 mm')
   })
@@ -118,6 +127,69 @@ describe('loading and looks', () => {
     expect(megabytes(20_000)).toBe('0.1 MB')
   })
 
+  it('moves the parts inside the cursor’s field away from the cursor, most at the middle and none at the ring', () => {
+    // a part 10 px right of the cursor in a 100 px field goes right, by push × (100 − 10)
+    const [x, y] = fieldPush(10, 0, 100)
+    expect(+x.toFixed(6)).toBe(+(90 * FIELD.push).toFixed(6))
+    expect(y).toBe(0)
+    // up and to the left stays up and to the left
+    const [ux, uy] = fieldPush(-30, -40, 100)
+    expect(ux).toBeLessThan(0)
+    expect(uy).toBeLessThan(0)
+    expect(Math.hypot(ux, uy)).toBeCloseTo(50 * FIELD.push)
+    // at and past the ring nothing moves, and moves shrink evenly toward it
+    expect(fieldPush(100, 0, 100)).toEqual([0, 0])
+    expect(fieldPush(0, 300, 100)).toEqual([0, 0])
+    expect(fieldPush(99, 0, 100)[0]).toBeLessThan(fieldPush(50, 0, 100)[0])
+    // right under the cursor a part goes the way it is told, the whole push
+    const [fx, fy] = fieldPush(0, 0, 100, [3, 4])
+    expect(fx).toBeCloseTo(0.6 * 100 * FIELD.push)
+    expect(fy).toBeCloseTo(0.8 * 100 * FIELD.push)
+    // no field, no move
+    expect(fieldPush(1, 1, 0)).toEqual([0, 0])
+  })
+
+  it('lets the front parts take the field’s whole move and the deep ones none', () => {
+    expect(frontWeight(10, 10)).toBe(1)
+    expect(frontWeight(-10, 10)).toBe(0)
+    expect(frontWeight(-3, 10)).toBe(0)
+    const middle = frontWeight(0, 10)
+    expect(middle).toBeGreaterThan(0)
+    expect(middle).toBeLessThan(0.5)
+    expect(frontWeight(4, 10)).toBeGreaterThan(middle)
+  })
+
+  it('peels the model a layer at a time, and the field opens only the layer on show (board V-11, A)', () => {
+    // outside (0): every part shows; deep (2): only the deep parts
+    expect([0, 1, 2].map((p) => shownAt(p, 0))).toEqual([true, true, true])
+    expect([0, 1, 2].map((p) => shownAt(p, 1))).toEqual([false, true, true])
+    expect([0, 1, 2].map((p) => shownAt(p, 2))).toEqual([false, false, true])
+    // the ring moves the layer on show and leaves the deeper ones in place, to be seen through it
+    expect([0, 1, 2].map((p) => fieldMoves(p, 0))).toEqual([true, false, false])
+    expect([0, 1, 2].map((p) => fieldMoves(p, 1))).toEqual([false, true, false])
+  })
+
+  it('glides a part toward where it should be, never past it', () => {
+    expect(follow(0, 1, 0)).toBe(0)
+    const a = follow(0, 1, 16)
+    expect(a).toBeGreaterThan(0)
+    expect(a).toBeLessThan(1)
+    expect(follow(a, 1, 16)).toBeGreaterThan(a)
+    expect(follow(0, 1, 10_000)).toBeCloseTo(1)
+    expect(follow(1, 0, 90)).toBeCloseTo(Math.exp(-1))
+    // reduced motion: straight there
+    expect(follow(0, 1, 16, 0)).toBe(1)
+  })
+
+  it('eases the parts in and out, and holds them at either end', () => {
+    expect(ease(-1)).toBe(0)
+    expect(ease(0)).toBe(0)
+    expect(ease(0.5)).toBe(0.5)
+    expect(ease(1)).toBe(1)
+    expect(ease(2)).toBe(1)
+    expect(ease(0.1)).toBeLessThan(0.1)
+  })
+
   it('turns on from the angle the visitor dragged to, and from the axonometric after a flat view', () => {
     expect(turnFrom('free')).toBe('free')
     expect(turnFrom('axo')).toBe('axo')
@@ -142,8 +214,8 @@ describe('loading and looks', () => {
 })
 
 describe('line weights (board V-4)', () => {
-  it('draws the outline 2.5 times as wide as the inside lines, and the lines between parts at 1.6 times', () => {
-    expect(LINE_WEIGHTS).toEqual({ outline: 2.5, steps: 2, parts: 1.6 })
+  it('draws the outline 2.5 times as wide as the inside lines, the lines between parts among them (Gil, 8 Dec 2026)', () => {
+    expect(LINE_WEIGHTS).toEqual({ outline: 2.5, steps: 2, parts: 1 })
     // an inside line covers about 2 steps (a pixel either side of an edge); the outline adds the edge pixel inside
     // the model to what it draws past the edge, so 1 + 4 = 5 pixels = 2.5 x 2
     expect(outlineReach(2.5, 1)).toBe(4)

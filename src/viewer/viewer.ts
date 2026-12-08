@@ -19,6 +19,12 @@ import {
   type Look,
   TILT_RANGE,
   fitTurntable,
+  FIELD,
+  fieldMoves,
+  fieldPush,
+  shownAt,
+  follow,
+  frontWeight,
   turnFrom,
   turnBounds,
   type TurnBounds,
@@ -32,7 +38,7 @@ import {
   type SizeMm,
   type View,
 } from './drawing'
-import { LEADER, findAnchors, modelLabels, placeLabels, showLabels, type Anchor, type LabelGroup } from './labels'
+import { LEADER, findAnchors, modelLabels, partNames, placeLabels, showLabels, type Anchor, type LabelGroup } from './labels'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -163,6 +169,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   const note = fig.querySelector<HTMLElement>('.model-note')
   const controlsCell = fig.querySelector<HTMLElement>('.model-controls')
   const turnButton = fig.querySelector<HTMLButtonElement>('.model-turn')
+  // only on a layered model (board V-11, A)
+  const layerButtons = [...fig.querySelectorAll<HTMLButtonElement>('[data-layer]')]
   const src = fig.dataset.model
   const size = (fig.dataset.size ?? '').split(' ').map(Number) as unknown as SizeMm
   if (!stage || !marks || !note || !controlsCell || !turnButton || !src || size.length !== 3) return
@@ -277,6 +285,25 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   const centre = new THREE.Vector3()
   let radius = 1
   let turnRoom: TurnBounds = { half: 1, top: 1, bottom: -1 }
+  // Exploring the parts (board V-11, A). Each part has its place (in its parent's space), its centre in the world,
+  // its layer (0 outside), the turn from world moves to its parent's space, and how far the cursor's field has moved
+  // it (a world move). The Layer buttons peel the model a layer at a time; the field moves aside only the parts of
+  // the layer on show, so it opens a window one layer down; and the part under the cursor or finger is named.
+  interface Part {
+    at: THREE.Vector3
+    mid: THREE.Vector3
+    layer: number
+    toLocal: THREE.Matrix3
+    now: THREE.Vector3
+  }
+  const parts = new Map<THREE.Mesh, Part>()
+  let layer = 0 // the layer on show: its parts and every deeper one
+  const field = { on: false, x: 0, y: 0 } // the cursor, in CSS px on the stage, while it is over the model
+  let tap: { x: number; y: number } | null = null // where a finger last tapped a part, until the next tap
+  let named: { x: number; y: number; text: string } | null = null // the part under the cursor or the tap
+  let names: string[] = [] // each part's name, by part number (the first label that holds it)
+  let settling = false // parts still on their way
+  let stepAt = 0
   let view: View | 'free' = 'axo'
   let width = 1
   let height = 1
@@ -364,6 +391,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       // room for the labels at each side, unless it would leave the model less than half the width (a phone,
       // where the labels don't show)
       const side = labels.length ? labelRoom() / width : 0
+      // the frame holds the whole model at every layer, so a deeper layer stays where it sits in the brain
       Object.assign(cam, fitTurntable(turnRoom, aspect, undefined, side <= 0.25 ? side : 0))
     } else {
       const fit = fitFlatView(viewExtents(view, size), width, height)
@@ -440,7 +468,119 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     } else {
       last = 0
     }
+    if (settling || field.on) stepParts(now)
+    else stepAt = 0
     draw()
+  }
+
+  /** Whether the field can work now: a model of parts, over the axonometric, not while dragging, nor with reduced motion. */
+  function fieldWorks() {
+    return field.on && parts.size > 1 && hasColours && !dragging && ready && (view === 'axo' || view === 'free') && !reduceMotion.matches
+  }
+
+  /** Where the field puts a part (a world move), into `out`: only the parts of the layer on show move. */
+  function goal(p: Part, out: THREE.Vector3, r: number, pxPerM: number, right: THREE.Vector3, up: THREE.Vector3, toward: THREE.Vector3) {
+    out.set(0, 0, 0)
+    if (!fieldWorks() || !fieldMoves(p.layer, layer)) return out
+    // the part's centre on the stage, from where it sits still, so the field never chases its own moves
+    const n = p.mid.clone().project(cam)
+    const sx = ((n.x + 1) / 2) * width
+    const sy = ((1 - n.y) / 2) * height
+    // a part right under the cursor moves outward, away from the model's middle
+    const c = centre.clone().project(cam)
+    const away: [number, number] = [field.x - ((c.x + 1) / 2) * width, field.y - ((1 - c.y) / 2) * height]
+    const [px, py] = fieldPush(sx - field.x, sy - field.y, r, away)
+    if (!px && !py) return out
+    const w = frontWeight(p.mid.clone().sub(centre).dot(toward), radius) / pxPerM
+    return out.addScaledVector(right, px * w).addScaledVector(up, -py * w)
+  }
+
+  /** Moves each part a step toward where the field puts it; keeps the frames coming until every part has arrived. */
+  function stepParts(now: number) {
+    const dt = stepAt ? Math.min(50, now - stepAt) : 16
+    stepAt = now
+    const tau = reduceMotion.matches ? 0 : undefined
+    const r = FIELD.share * Math.min(width, height)
+    const pxPerM = height / (cam.top - cam.bottom)
+    const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0)
+    const up = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 1)
+    const toward = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 2)
+    const want = new THREE.Vector3()
+    const local = new THREE.Vector3()
+    let far = 0
+    for (const [m, p] of parts) {
+      goal(p, want, r, pxPerM, right, up, toward)
+      p.now.set(follow(p.now.x, want.x, dt, tau), follow(p.now.y, want.y, dt, tau), follow(p.now.z, want.z, dt, tau))
+      const off = p.now.distanceTo(want)
+      if (off < radius * 1e-4) p.now.copy(want)
+      far = Math.max(far, off)
+      m.position.copy(p.at).add(local.copy(p.now).applyMatrix3(p.toLocal))
+    }
+    // the leader lines come back once the parts have stopped
+    settling = far >= radius * 1e-4
+    if (settling) requestDraw()
+  }
+
+  /** Shows a layer: its parts and every deeper one. A peeled layer belongs to the axonometric, as a cutaway does. */
+  function setLayer(k: number) {
+    if (!ready || !layerButtons.length) return
+    layer = Math.min(Math.max(0, k), layerButtons.length - 1)
+    for (const [m, p] of parts) m.visible = shownAt(p.layer, layer)
+    for (const b of layerButtons) b.setAttribute('aria-pressed', String(Number(b.dataset.layer) === layer))
+    if (layer > 0 && view !== 'axo' && view !== 'free') {
+      setView('axo')
+      setTurning(!reduceMotion.matches)
+    }
+    tap = null
+    settling = true
+    requestDraw()
+  }
+
+  /** The cursor's field: follows the cursor over the stage, and lets the parts go back when it leaves. */
+  let pointer: { x: number; y: number } | null = null
+  // (an arrow, so it keeps the stage found above)
+  const moveField = () => {
+    const was = field.on
+    if (pointer) {
+      const r = stage.getBoundingClientRect()
+      field.x = pointer.x - r.left
+      field.y = pointer.y - r.top
+      field.on = field.x >= 0 && field.y >= 0 && field.x <= r.width && field.y <= r.height
+    } else {
+      field.on = false
+    }
+    if (field.on || was) {
+      settling = true
+      requestDraw()
+    }
+  }
+
+  /** The part number at a point on the stage (CSS px), read from a small picture of part numbers; 0 for paper. */
+  const pickBuffer = new Uint8Array(4)
+  function partAt(x: number, y: number): number {
+    const px = Math.floor(x / ID_SCALE)
+    const py = idTarget.height - 1 - Math.floor(y / ID_SCALE)
+    if (px < 0 || py < 0 || px >= idTarget.width || py >= idTarget.height) return 0
+    scene.overrideMaterial = facing
+    renderer.setRenderTarget(idTarget)
+    renderer.setClearColor(0x8080ff, 0)
+    renderer.clear()
+    renderer.render(scene, cam)
+    scene.overrideMaterial = null
+    renderer.readRenderTargetPixels(idTarget, px, py, 1, 1, pickBuffer)
+    renderer.setRenderTarget(null)
+    renderer.setClearColor(0x000000, 0)
+    return pickBuffer[3] ?? 0
+  }
+
+  /** Names the part under the cursor (or the last tap), in the axonometric. */
+  function findName() {
+    named = null
+    if (!names.length || (view !== 'axo' && view !== 'free') || dragging) return
+    const at = field.on ? field : tap
+    if (!at) return
+    const text = names[partAt(at.x, at.y)]
+    if (text) named = { x: at.x, y: at.y, text }
   }
 
   function draw() {
@@ -462,6 +602,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     renderer.autoClear = false
     renderer.render(edgeScene, edgeCam)
     renderer.autoClear = true
+    findName()
     findLabels()
     drawMarks()
   }
@@ -469,7 +610,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   /** Draws the part numbers small, reads them back, and finds each label's anchor and the model's outline. */
   function findLabels() {
     anchors = []
-    if (!labels.length || !showLabels(look, turning || dragging)) return
+    // while the cursor or a tap names one part, that name is the only one, so the eye goes to it
+    if (!labels.length || named || !showLabels(look, turning || dragging || settling)) return
     scene.overrideMaterial = facing
     renderer.setRenderTarget(idTarget)
     renderer.setClearColor(0x8080ff, 0)
@@ -507,22 +649,28 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function drawLabels(right: number) {
     const row = 18
     const [x0, x1, y0, y1] = silhouette
-    const drawn: SVGElement[] = []
-    let fits = true
-    for (const p of placeLabels(anchors, x0, Math.max(x1, right), y0, y1, height, row)) {
-      const points = `${String(p.ax)},${String(p.ay)} ${String(p.ex)},${String(p.ey)} ${String(p.tx)},${String(p.ey)}`
-      drawn.push(mark('polyline', { class: 'label-halo', points }))
-      drawn.push(mark('circle', { class: 'label-halo-dot', cx: p.ax, cy: p.ay, r: LEADER.dot / 2 + LEADER.halo / 2 }))
-      drawn.push(mark('polyline', { class: 'label-line', points }))
-      drawn.push(mark('circle', { class: 'label-dot', cx: p.ax, cy: p.ay, r: LEADER.dot / 2 }))
-      const left = p.side === 'left'
-      const t = mark('text', { class: 'label-text', x: p.tx + (left ? -4 : 4), y: p.ey + 4, 'text-anchor': left ? 'end' : 'start' }, p.text)
-      drawn.push(t)
-      const w = t.getComputedTextLength()
-      if ((left ? p.tx - 4 - w < 4 : p.tx + 4 + w > width - 4) || p.ey + 4 > height) fits = false
+    // the largest areas first: when the names don't all fit, the smallest areas' names go, one at a time, and a
+    // sheet too small for even one column of names (a phone) shows none rather than cut ones
+    let shown = [...anchors].sort((a, b) => b.area - a.area)
+    while (shown.length) {
+      const drawn: SVGElement[] = []
+      let fits = true
+      for (const p of placeLabels(shown, x0, Math.max(x1, right), y0, y1, height, row)) {
+        const points = `${String(p.ax)},${String(p.ay)} ${String(p.ex)},${String(p.ey)} ${String(p.tx)},${String(p.ey)}`
+        drawn.push(mark('polyline', { class: 'label-halo', points }))
+        drawn.push(mark('circle', { class: 'label-halo-dot', cx: p.ax, cy: p.ay, r: LEADER.dot / 2 + LEADER.halo / 2 }))
+        drawn.push(mark('polyline', { class: 'label-line', points }))
+        drawn.push(mark('circle', { class: 'label-dot', cx: p.ax, cy: p.ay, r: LEADER.dot / 2 }))
+        const left = p.side === 'left'
+        const t = mark('text', { class: 'label-text', x: p.tx + (left ? -4 : 4), y: p.ey + 4, 'text-anchor': left ? 'end' : 'start' }, p.text)
+        drawn.push(t)
+        const w = t.getComputedTextLength()
+        if ((left ? p.tx - 4 - w < 4 : p.tx + 4 + w > width - 4) || p.ey + 4 > height || p.ey - 12 < 0) fits = false
+      }
+      if (fits) return
+      for (const e of drawn) e.remove()
+      shown = shown.slice(0, -1)
     }
-    // a sheet too small for a column of names (a phone) shows no labels rather than cut ones
-    if (!fits) for (const e of drawn) e.remove()
   }
 
   let labelWidth = -1
@@ -564,11 +712,39 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     return e
   }
 
+  /**
+   * The name of the part under the cursor or the tap, in the leader lines' style: a dot on the part, a leader up and
+   * out to a level shoulder, the name beside it (to the left near the stage's right edge).
+   */
+  function drawName() {
+    if (!named) return
+    const { x, y, text } = named
+    const left = x > width / 2
+    const up = y > 48 ? -1 : 1
+    const ex = x + (left ? -1 : 1) * 28
+    const ey = y + up * 28
+    const tx = ex + (left ? -1 : 1) * LEADER.shoulder
+    const points = `${String(x)},${String(y)} ${String(ex)},${String(ey)} ${String(tx)},${String(ey)}`
+    mark('polyline', { class: 'label-halo', points })
+    mark('circle', { class: 'label-halo-dot', cx: x, cy: y, r: LEADER.dot / 2 + LEADER.halo / 2 })
+    mark('polyline', { class: 'label-line', points })
+    mark('circle', { class: 'label-dot', cx: x, cy: y, r: LEADER.dot / 2 })
+    const t = mark('text', { class: 'label-text live-name', x: tx + (left ? -4 : 4), y: ey + 4, 'text-anchor': left ? 'end' : 'start' }, text)
+    // a halo behind the name, so it reads over the model
+    const b = t.getBBox()
+    const halo = document.createElementNS(SVG, 'rect')
+    for (const [k, v] of Object.entries({ class: 'name-halo', x: b.x - 3, y: b.y - 1, width: b.width + 6, height: b.height + 2 })) halo.setAttribute(k, String(v))
+    marks!.insertBefore(halo, t)
+  }
+
   /** Red dimensions round a flat view's part, with 45° ticks, and a four-block scale bar at the bottom left. */
   function drawMarks() {
     marks!.replaceChildren()
     if (view === 'axo' || view === 'free') {
+      // the field's ring, a thin dashed circle round the cursor
+      if (fieldWorks()) mark('circle', { class: 'field-ring', cx: field.x, cy: field.y, r: FIELD.share * Math.min(width, height) })
       drawLabels(0)
+      drawName()
       return
     }
     const pxPerMm = height / ((cam.top - cam.bottom) * 1000)
@@ -625,12 +801,14 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   // The visitor's own turn stops the turntable and leaves the drawn view.
   controls.addEventListener('start', () => {
     dragging = true
+    settling = parts.size > 0
     setTurning(false)
     leaveDrawnView()
   })
   // the labels come back once the visitor lets go
   controls.addEventListener('end', () => {
     dragging = false
+    settling = parts.size > 0
     requestDraw()
   })
   controls.addEventListener('change', requestDraw)
@@ -646,6 +824,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     b.addEventListener('click', () => {
       const v = b.dataset.view as View
       if (!VIEWS.includes(v)) return
+      // a flat view carries the whole model's real dimensions, so it shows the whole model
+      if (v !== 'axo' && layer > 0) setLayer(0)
       setView(v)
       // the turntable belongs to the axonometric: a flat view stands still, and the axonometric turns again
       setTurning(v === 'axo' && !reduceMotion.matches)
@@ -658,6 +838,37 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     })
   }
   turnButton.addEventListener('click', () => setTurning(!turning))
+  for (const b of layerButtons) b.addEventListener('click', () => setLayer(Number(b.dataset.layer)))
+  // The field follows a mouse or a pen. A finger has no hover, so a tap names the part under it instead (and stops
+  // the turntable, so the part stays under the name); a tap on the paper puts the name away.
+  stage.addEventListener('pointermove', (e) => {
+    if (e.pointerType === 'touch') return
+    pointer = { x: e.clientX, y: e.clientY }
+    moveField()
+  })
+  stage.addEventListener('pointerleave', (e) => {
+    if (e.pointerType === 'touch') return
+    pointer = null
+    moveField()
+  })
+  // scrolling under a still cursor moves the stage beneath it
+  addEventListener('scroll', () => pointer && moveField(), { passive: true })
+  let down: { x: number; y: number } | null = null
+  stage.addEventListener('pointerdown', (e) => {
+    down = e.pointerType === 'touch' ? { x: e.clientX, y: e.clientY } : null
+  })
+  stage.addEventListener('pointerup', (e) => {
+    if (!down || e.pointerType !== 'touch' || !ready || !names.length) return
+    const moved = Math.hypot(e.clientX - down.x, e.clientY - down.y)
+    down = null
+    if (moved > 8) return
+    const r = stage.getBoundingClientRect()
+    const x = e.clientX - r.left
+    const y = e.clientY - r.top
+    tap = partAt(x, y) ? { x, y } : null
+    if (tap) setTurning(false)
+    requestDraw()
+  })
   reduceMotion.addEventListener('change', () => {
     if (reduceMotion.matches) setTurning(false)
   })
@@ -706,6 +917,30 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       box.getCenter(centre)
       radius = box.getBoundingSphere(new THREE.Sphere()).radius || 1
       turnRoom = measureTurn(gltf.scene)
+      // each part's centre in the world, its layer, and the turn into its parent's space (the camera turns, never
+      // the model, so these hold)
+      const layerOf = new Map<number, number>()
+      const layered = (gltf.scene.userData as { layers?: unknown }).layers
+      if (Array.isArray(layered) && layered.length === layerButtons.length)
+        layered.forEach((l: unknown, i) => {
+          for (const n of ((l as { parts?: unknown } | null)?.parts as unknown[] | undefined) ?? []) if (Number.isInteger(n)) layerOf.set((n as number) + 1, i)
+        })
+      meshes.forEach((m, i) => {
+        const mid = new THREE.Box3().setFromObject(m).getCenter(new THREE.Vector3())
+        const parent = m.parent ?? gltf.scene
+        parts.set(m, {
+          at: m.position.clone(),
+          mid,
+          layer: layerOf.get(i + 1) ?? 0,
+          toLocal: new THREE.Matrix3().setFromMatrix4(parent.matrixWorld).invert(),
+          now: new THREE.Vector3(),
+        })
+      })
+      // each part's name for the hover and the tap: the first label that holds it, then the names kept for the
+      // cursor alone (small areas, never a standing label)
+      names = []
+      const hoverOnly = modelLabels({ labels: (gltf.scene.userData as { names?: unknown }).names })
+      if (hasColours) names = partNames(labels, hoverOnly)
       sun.position.copy(centre).add(new THREE.Vector3(-0.6, 1, 0.8).multiplyScalar(radius * 3))
       sun.target.position.copy(centre)
       ready = true
@@ -714,8 +949,18 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       const hint = document.createElement('span')
       hint.className = 'model-hint'
       // on a touch screen an up or down swipe scrolls the page, so only a sideways one turns the model
-      hint.textContent = matchMedia('(pointer: coarse)').matches ? 'Swipe sideways to turn' : 'Drag to turn'
+      const coarse = matchMedia('(pointer: coarse)').matches
+      const short = coarse ? 'Swipe sideways to turn' : 'Drag to turn'
+      const long = coarse ? 'Swipe sideways to turn, tap to name' : 'Drag to turn, hover to look inside'
+      hint.textContent = short
       stage.append(hint)
+      // the longer hint, for a model whose parts have names, only where it fits on one line (on the narrowest
+      // phones it would cover the model)
+      if (names.length) {
+        const one = hint.offsetHeight
+        hint.textContent = long
+        if (hint.offsetHeight > one) hint.textContent = short
+      }
       setLook(look, false)
       setView('axo')
       setTurning(turnAtStart && !reduceMotion.matches)

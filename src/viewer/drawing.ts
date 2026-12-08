@@ -31,9 +31,11 @@ export const FOLD_SHADOWS: Record<Look, boolean> = { lines: false, clay: true, c
 /**
  * Line weights (board V-4, C and E), as multiples of the inside lines, after technical illustration (Kulkarni 2017:
  * a 0.35 mm outline against 0.18 mm inside lines): the outline round the model, steps in depth inside it, and the
- * lines between a model's parts. Folds stay the thinnest.
+ * lines between a model's parts. Folds stay the thinnest. The lines between parts are as thin as a fold (Gil, 8 Dec
+ * 2026: on a coloured model nearly every inside line is one, and at 1.6 they read almost as heavy as the outline,
+ * measured 4 px against 6 px), so the outline is 2.5 times every line inside it.
  */
-export const LINE_WEIGHTS = { outline: 2.5, steps: 2, parts: 1.6 }
+export const LINE_WEIGHTS = { outline: 2.5, steps: 2, parts: 1 }
 /** Pixels the viewer draws per CSS pixel on every screen, so every line is supersampled (as Molecule Studio does). */
 export const PIXELS_PER_CSS = 2
 
@@ -52,6 +54,56 @@ export function outlineReach(ratio: number, step: number): number {
  */
 export function turnFrom(view: View | 'free'): 'axo' | 'free' {
   return view === 'free' ? 'free' : 'axo'
+}
+
+/**
+ * The cursor's field (Gil, 8 Dec 2026): a ring round the cursor, `share` of the stage's shorter side across its
+ * radius. The parts whose centres fall inside it move aside, away from the cursor, so a visitor looks into the model
+ * wherever the cursor goes. The front parts, the ones in the way, move the most, and the deep ones hardly at all.
+ */
+export const FIELD = { share: 0.2, push: 0.85 } as const
+/** How quickly the parts follow (ms): about two thirds of the way in this time, so they glide and never jump. */
+export const FOLLOW_MS = 90
+
+/**
+ * How far, in screen px, the field moves a part whose centre is (`dx`, `dy`) px from the cursor, with the field `r`
+ * px across its radius. A part at the cursor goes to `push` of the radius, one at the ring stays put, and the moves
+ * between run evenly, so nothing jumps as the ring passes. A part right under the cursor goes along `fallback`.
+ */
+export function fieldPush(dx: number, dy: number, r: number, fallback: readonly [number, number] = [0, -1]): [number, number] {
+  const d = Math.hypot(dx, dy)
+  if (!(r > 0) || d >= r) return [0, 0]
+  let [ux, uy] = d > 1e-6 ? [dx / d, dy / d] : fallback
+  const f = Math.hypot(ux, uy) || 1
+  ux /= f
+  uy /= f
+  const by = (r - d) * FIELD.push
+  return [ux * by, uy * by]
+}
+
+/** How much of the field's move a part takes, from its depth `z` toward the viewer (−radius at the back, +radius at the front). */
+export function frontWeight(z: number, radius: number): number {
+  return ease((z / (radius || 1) + 0.3) / 0.8)
+}
+
+/** Moves `current` toward `target` over `dt` ms, as a weight on a spring would settle (at once when `tau` is 0). */
+export function follow(current: number, target: number, dt: number, tau = FOLLOW_MS): number {
+  return tau > 0 ? target + (current - target) * Math.exp(-Math.max(0, dt) / tau) : target
+}
+
+/** A part shows when its layer is the one on show or deeper (layers count from 0, outside). */
+export function shownAt(partLayer: number, layer: number): boolean {
+  return partLayer >= layer
+}
+/** The field moves only the parts of the layer on show, so it opens a window one layer down. */
+export function fieldMoves(partLayer: number, layer: number): boolean {
+  return partLayer === layer
+}
+
+/** Smoothstep, held at 0 and 1 outside them. */
+export function ease(t: number): number {
+  const k = Math.min(1, Math.max(0, t))
+  return k * k * (3 - 2 * k)
 }
 
 /** The look a model starts in until a visitor picks one: Colour, or Lines for a model without coloured parts. */
@@ -171,9 +223,12 @@ export function scaleBarBlock(pxPerMm: number, drawingPx: number): number {
   return pick
 }
 
-/** A length as a drawing gives it: whole millimetres, or tenths under 20 mm, where a whole millimetre is too coarse. */
+/**
+ * A length as a drawing gives it: whole millimetres, or tenths under 20 mm, where a whole millimetre is too coarse. A
+ * round length, such as a scale bar's, stays whole.
+ */
 function mmNumber(value: number): string {
-  return value < 19.95 ? value.toFixed(1) : String(Math.round(value))
+  return value < 19.95 && !Number.isInteger(value) ? value.toFixed(1) : String(Math.round(value))
 }
 /** Dimensions read in whole millimetres, as on a drawing, and in tenths on a small part. */
 export function mm(value: number): string {

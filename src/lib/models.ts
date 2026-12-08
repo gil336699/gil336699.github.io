@@ -15,6 +15,8 @@ export interface Model {
   sizeMm: [number, number, number]
   /** Made of coloured parts (an OBJ with its colours, by `npm run model`), so the viewer offers the Colour look. */
   colours: boolean
+  /** The model's layers, outside first, for the Layer buttons (board V-11, A); none when it isn't layered. */
+  layers: string[]
 }
 
 export interface ModelContext {
@@ -61,6 +63,17 @@ export function modelColours(json: Record<string, unknown>): boolean {
   return (scenes[index] as { extras?: { colours?: unknown } } | undefined)?.extras?.colours === true
 }
 
+/** The names of the layers `npm run model --layers` writes in, outside first; none unless there are two or more. */
+export function modelLayers(json: Record<string, unknown>): string[] {
+  const scenes = json.scenes
+  const index = typeof json.scene === 'number' ? json.scene : 0
+  if (!Array.isArray(scenes)) return []
+  const list = (scenes[index] as { extras?: { layers?: unknown } } | undefined)?.extras?.layers
+  if (!Array.isArray(list)) return []
+  const names = list.map((l: unknown) => (l as { name?: unknown } | null)?.name)
+  return names.length >= 2 && names.every((n): n is string => typeof n === 'string' && n.trim() !== '') ? names.map((n) => n.trim()) : []
+}
+
 export function readModel(path: string, ctx: ModelContext): Model {
   const rel = normalize(path.replace(/^\.\//, ''))
   if (rel.startsWith('..') || rel.startsWith('/')) {
@@ -91,5 +104,5 @@ export function readModel(path: string, ctx: ModelContext): Model {
   if (!sizeMm) {
     throw new Error(`${ctx.file}: ${path} has no size in millimetres. Make it with "npm run model", which writes the size in.`)
   }
-  return { src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`), bytes, sizeMm, colours: modelColours(json) }
+  return { src: encodeURI(`${ctx.url}/${rel.split('\\').join('/')}`), bytes, sizeMm, colours: modelColours(json), layers: modelLayers(json) }
 }

@@ -218,6 +218,16 @@ function ModelPlate({ model, title }: { model: Model; title: string }) {
           <button type="button" className="model-turn">
             Pause
           </button>
+          {/* a layered model is peeled a layer at a time, outside first (board V-11, A) */}
+          {model.layers.length > 1 && (
+            <span className="seg model-layers" role="group" aria-label="Layer">
+              {model.layers.map((name, i) => (
+                <button key={name} type="button" data-layer={i} aria-pressed={i === 0}>
+                  {name}
+                </button>
+              ))}
+            </span>
+          )}
         </span>
       </figcaption>
     </figure>

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.12.0 2026-12-08
+
+The 3D brains can be explored and learned from: M-101's model is now the whole Allen mouse brain, peeled a layer at a time, and the part under the cursor or a finger is named. Gil asked for the Allen model, then for a way in, and picked A on board V-11.
+
+- M-101's 3D model is the whole brain from the Allen CCFv3 (2017) meshes: 43 isocortical areas and the regions under and around them, 52 parts, 10.3 × 13.2 × 7.4 mm. Before, it was the cutaway of the picture beside it.
+- A Layer row (Outside, Under the neocortex, Deep) peels M-101 from the outside in: first the neocortex goes, showing the fibre tracts and the cortical subplate, then those, showing the cerebral nuclei, the interbrain and the hippocampal formation. Every layer keeps its leader lines.
+- Hover over a coloured model (M-101 or M-117), or tap it on a phone, and the part under the cursor or finger is named beside it. While one part is named the other names step aside, and they come back when the cursor leaves.
+- Round the cursor, a thin dashed ring moves the parts of the layer on show aside, so you can look one layer down; the parts glide back when it moves on. It stays off on touch screens and with reduced motion.
+- The lines between a model's parts are as thin as a fold, so the outline is 2.5 times every line inside it. Before, they were 1.6 times a fold and read nearly as heavy as the outline.
+- When a model's names don't all fit beside it, the smallest areas' names go first. Before, all of them went.
+- `npm run model` takes `--layers` and `--names` files.
+
 ## 0.11.0 2026-12-08
 
 M-101 "Mouse brain atlas model" gets its 3D model, beside its picture, and Turn keeps the angle you dragged to. Gil asked for both.

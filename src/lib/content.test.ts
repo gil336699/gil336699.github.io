@@ -97,7 +97,7 @@ describe('loading content', () => {
   it('reads a 3D model beside the sheet, with its size in mm', () => {
     work('a', head('M-101', '\nmodel: ./tray.glb'))
     file('work/a/tray.glb', glb({ asset: { version: '2.0' }, scenes: [{ extras: { sizeMm: [10, 20, 30] } }] }))
-    expect(loadContent(root).works[0]?.model).toEqual({ src: '/content/work/a/tray.glb', bytes: expect.any(Number) as number, sizeMm: [10, 20, 30], colours: false })
+    expect(loadContent(root).works[0]?.model).toEqual({ src: '/content/work/a/tray.glb', bytes: expect.any(Number) as number, sizeMm: [10, 20, 30], colours: false, layers: [] })
     work('b', head('M-102'))
     expect(loadContent(root).works[1]?.model).toBeUndefined()
   })

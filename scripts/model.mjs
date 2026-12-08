@@ -1,6 +1,7 @@
 // Turns an STL or OBJ file into a small 3D model for a work sheet:
 //   npm run model -- <file.stl or file.obj> content/work/<slug>/<name>.glb [--triangles 200000] [--error 0.001]
 //     [--crease 60] [--skip <OBJ materials, comma separated>] [--colours <colours.json>] [--labels <labels.json>]
+//     [--layers <layers.json>] [--names <names.json>]
 // An OBJ (such as a 3D Slicer export) keeps its parts and their colours from the .mtl file beside it, each part as its
 // own piece of the model, so the viewer can show them in colour. Its millimetres are read like an STL's. A colours
 // file, {"material": "#rrggbb"}, gives parts colours of your own, such as one family of colours for each lobe of a brain.
@@ -295,7 +296,17 @@ export function readLabels(text) {
   return labels
 }
 
-export async function makeObjModel(obj, mtl, { skip = [], colours: own, labels: named, ...options } = {}) {
+/**
+ * Reads a layers file, {"layer": ["material", ...]}, outside first, as a Map from each layer to its materials. A
+ * visitor peels the model a layer at a time (board V-11, A): each layer shows its own parts and every deeper one.
+ */
+export function readLayers(text) {
+  const layers = readLabels(text)
+  if (layers.size < 2) throw new Error('should name two layers or more, outside first')
+  return layers
+}
+
+export async function makeObjModel(obj, mtl, { skip = [], colours: own, labels: named, layers: peeled, names: hover, ...options } = {}) {
   // parts that never show from outside, such as the ventricles inside the brain, can be left out by material
   const parts = readObj(obj).parts.filter((p) => !skip.includes(p.material))
   const colours = mtl ? readMtl(mtl) : new Map()
@@ -303,21 +314,40 @@ export async function makeObjModel(obj, mtl, { skip = [], colours: own, labels: 
   const missing = own ? parts.filter((p) => !own.has(p.material)).map((p) => p.material) : []
   if (missing.length) throw new Error(`has parts the colours file doesn't name: ${missing.join(', ')}`)
   // each label as the numbers of its pieces, in the order the model keeps them (the viewer's part numbers less 1)
-  const labels = named
-    ? [...named].map(([text, materials]) => {
-        const unknown = materials.filter((m) => !parts.some((p) => p.material === m))
-        if (unknown.length) throw new Error(`has no parts called ${unknown.join(', ')} for the label "${text}"`)
-        return { text, parts: parts.flatMap((p, i) => (materials.includes(p.material) ? [i] : [])) }
-      })
-    : undefined
+  const numbered = (list, what) =>
+    list
+      ? [...list].map(([text, materials]) => {
+          const unknown = materials.filter((m) => !parts.some((p) => p.material === m))
+          if (unknown.length) throw new Error(`has no parts called ${unknown.join(', ')} for the ${what} "${text}"`)
+          return { text, parts: parts.flatMap((p, i) => (materials.includes(p.material) ? [i] : [])) }
+        })
+      : undefined
+  const labels = numbered(named, 'label')
+  // names shown only for the part under the cursor or a tap, never as a standing label: small areas whose long
+  // names would crowd the column of labels
+  const names = numbered(hover, 'name')
+  // every part in exactly one layer, so each part is peeled at one step and never shown twice or lost
+  let layers
+  if (peeled) {
+    const where = parts.map((p) => [...peeled].filter(([, materials]) => materials.includes(p.material)).map(([name]) => name))
+    const none = parts.filter((_, i) => !where[i].length).map((p) => p.material)
+    if (none.length) throw new Error(`has parts in no layer: ${none.join(', ')}`)
+    const twice = parts.filter((_, i) => where[i].length > 1).map((p) => p.material)
+    if (twice.length) throw new Error(`has parts in more than one layer: ${twice.join(', ')}`)
+    for (const [name, materials] of peeled) {
+      const unknown = materials.filter((m) => !parts.some((p) => p.material === m))
+      if (unknown.length) throw new Error(`has no parts called ${unknown.join(', ')} for the layer "${name}"`)
+    }
+    layers = [...peeled].map(([name, materials]) => ({ name, parts: parts.flatMap((p, i) => (materials.includes(p.material) ? [i] : [])) }))
+  }
   const made = await buildModel(
     parts.map((p) => ({ corners: p.corners, colour: own ? own.get(p.material) : colours.get(p.material)?.map((c) => Math.min(1, c * scale)) })),
-    { ...options, labels },
+    { ...options, labels, layers, names },
   )
   return { ...made, scale }
 }
 
-async function buildModel(parts, { name = 'model', triangles = DEFAULT_TRIANGLES, error = DEFAULT_ERROR, crease = CREASE_DEGREES, labels } = {}) {
+async function buildModel(parts, { name = 'model', triangles = DEFAULT_TRIANGLES, error = DEFAULT_ERROR, crease = CREASE_DEGREES, labels, layers, names } = {}) {
   const trianglesIn = parts.reduce((n, p) => n + p.corners.length / 9, 0)
   if (!trianglesIn) throw new Error('has no triangles')
   const sizeMm = sizeOf(...parts.map((p) => p.corners))
@@ -338,7 +368,7 @@ async function buildModel(parts, { name = 'model', triangles = DEFAULT_TRIANGLES
   })
   const scene = doc.createScene(name).addChild(doc.createNode(name).setMesh(mesh))
   // Read back by src/lib/models.ts for the work page's title block, and for the viewer's colour look.
-  scene.setExtras({ sizeMm, madeWith: 'npm run model', ...(coloured ? { colours: true } : {}), ...(labels?.length ? { labels } : {}) })
+  scene.setExtras({ sizeMm, madeWith: 'npm run model', ...(coloured ? { colours: true } : {}), ...(labels?.length ? { labels } : {}), ...(layers?.length ? { layers } : {}), ...(names?.length ? { names } : {}) })
   doc.getRoot().setDefaultScene(scene)
 
   const steps = [weld(), smoothNormals(crease), weld()]
@@ -377,9 +407,15 @@ async function main(argv) {
   const l = argv.indexOf('--labels')
   const labelsFile = l >= 0 ? argv[l + 1] : undefined
   if (l >= 0) args.splice(args.indexOf(argv[l + 1]), 1)
+  const y = argv.indexOf('--layers')
+  const layersFile = y >= 0 ? argv[y + 1] : undefined
+  if (y >= 0) args.splice(args.indexOf(argv[y + 1]), 1)
+  const nm = argv.indexOf('--names')
+  const namesFile = nm >= 0 ? argv[nm + 1] : undefined
+  if (nm >= 0) args.splice(args.indexOf(argv[nm + 1]), 1)
   const [input, output] = args
   if (!input || !output || !/\.glb$/i.test(output) || !(triangles > 0) || !(error > 0) || !(crease > 0 && crease <= 180)) {
-    console.error('Usage: npm run model -- <file.stl or file.obj> content/work/<slug>/<name>.glb [--triangles 200000] [--error 0.001] [--crease 60] [--skip <OBJ materials>] [--colours <colours.json>] [--labels <labels.json>]')
+    console.error('Usage: npm run model -- <file.stl or file.obj> content/work/<slug>/<name>.glb [--triangles 200000] [--error 0.001] [--crease 60] [--skip <OBJ materials>] [--colours <colours.json>] [--labels <labels.json>] [--layers <layers.json>] [--names <names.json>]')
     process.exit(1)
   }
   let colours
@@ -400,9 +436,31 @@ async function main(argv) {
     console.error('--labels names an OBJ file\'s parts, so it needs an OBJ file')
     process.exit(1)
   }
+  let layers
+  try {
+    layers = layersFile ? readLayers(readFileSync(layersFile, 'utf8')) : undefined
+  } catch (e) {
+    console.error(`${layersFile} ${e.code === 'ENOENT' ? "can't be found" : e.message}`)
+    process.exit(1)
+  }
+  let names
+  try {
+    names = namesFile ? readLabels(readFileSync(namesFile, 'utf8')) : undefined
+  } catch (e) {
+    console.error(`${namesFile} ${e.code === 'ENOENT' ? "can't be found" : e.message}`)
+    process.exit(1)
+  }
+  if (names && !/\.obj$/i.test(input)) {
+    console.error('--names names an OBJ file\'s parts, so it needs an OBJ file')
+    process.exit(1)
+  }
+  if (layers && !/\.obj$/i.test(input)) {
+    console.error('--layers names an OBJ file\'s parts, so it needs an OBJ file')
+    process.exit(1)
+  }
   let made
   try {
-    const options = { name: basename(output, '.glb'), triangles, error, crease, skip, colours, labels }
+    const options = { name: basename(output, '.glb'), triangles, error, crease, skip, colours, labels, layers, names }
     if (/\.obj$/i.test(input)) {
       const text = readFileSync(input, 'latin1')
       const lib = /^mtllib (.+)$/m.exec(text)?.[1]?.trim()

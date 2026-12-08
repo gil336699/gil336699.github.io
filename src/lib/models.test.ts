@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { MAX_MODEL_BYTES, glbJson, modelColours, readModel } from './models'
+import { MAX_MODEL_BYTES, glbJson, modelColours, modelLayers, readModel } from './models'
 import { glb } from './models.fixture'
 
 const SIZED = { asset: { version: '2.0' }, scene: 0, scenes: [{ extras: { sizeMm: [173.9, 67.9, 29.3] } }] }
@@ -33,6 +33,18 @@ describe('a model beside a sheet', () => {
     expect(readModel('./brain.glb', ctx()).colours).toBe(true)
     expect(modelColours({ scenes: [{ extras: { colours: 'yes' } }] })).toBe(false)
     expect(modelColours({})).toBe(false)
+  })
+
+  it('reads the names of its layers, outside first, for the Layer buttons', () => {
+    writeFileSync(join(dir, 'tray.glb'), glb(SIZED))
+    expect(readModel('./tray.glb', ctx()).layers).toEqual([])
+    const layered = { ...SIZED, scenes: [{ extras: { sizeMm: [10.3, 13.2, 7.4], layers: [{ name: 'Outside', parts: [0] }, { name: ' Deep ', parts: [1] }] } }] }
+    writeFileSync(join(dir, 'brain.glb'), glb(layered))
+    expect(readModel('./brain.glb', ctx()).layers).toEqual(['Outside', 'Deep'])
+    // one layer, or a layer without a name, is no layering
+    expect(modelLayers({ scenes: [{ extras: { layers: [{ name: 'All', parts: [0] }] } }] })).toEqual([])
+    expect(modelLayers({ scenes: [{ extras: { layers: [{ name: 'Outside' }, { name: '' }] } }] })).toEqual([])
+    expect(modelLayers({})).toEqual([])
   })
 
   it('must sit in the sheet’s own folder', () => {

@@ -3,7 +3,7 @@ import { NodeIO } from '@gltf-transform/core'
 import { EXTMeshoptCompression, KHRMeshQuantization } from '@gltf-transform/extensions'
 import { MeshoptDecoder } from 'meshoptimizer'
 import { glbJson, modelColours, modelSize } from '../src/lib/models.ts'
-import { colourScale, makeModel, makeObjModel, readColours, readLabels, readMtl, readObj, readStl, sizeOf, toGltfAxes } from './model.mjs'
+import { colourScale, makeModel, makeObjModel, readColours, readLabels, readLayers, readMtl, readObj, readStl, sizeOf, toGltfAxes } from './model.mjs'
 
 /** A binary STL from a list of triangles, each nine numbers. */
 function binaryStl(triangles) {
@@ -209,5 +209,27 @@ describe('npm run model', () => {
     expect(() => readLabels('{"Red": []}')).toThrow('give each label a list of materials')
     expect(() => readLabels('[1]')).toThrow('should list "label": ["material", ...] pairs')
     expect(() => readLabels('{')).toThrow('is not a JSON file')
+  })
+
+  it('puts every part in one layer, outside first, so a visitor can peel the model a layer at a time (Gil, 8 Dec 2026)', async () => {
+    const layers = readLayers('{"Outside": ["red"], "Deep": ["green"]}')
+    const json = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { layers })).glb)
+    expect(json.scenes[0].extras.layers).toEqual([{ name: 'Outside', parts: [0] }, { name: 'Deep', parts: [1] }])
+    // no layers file, no layers
+    expect(glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL)).glb).scenes[0].extras.layers).toBeUndefined()
+    // a part in no layer, or in two, or a layer with a part the model lacks, is named
+    await expect(makeObjModel(CUBE_OBJ, CUBE_MTL, { layers: readLayers('{"Outside": ["red"], "Deep": ["red"]}') })).rejects.toThrow('has parts in no layer: green')
+    await expect(makeObjModel(CUBE_OBJ, CUBE_MTL, { layers: readLayers('{"Outside": ["red", "green"], "Deep": ["green"]}') })).rejects.toThrow('has parts in more than one layer: green')
+    await expect(makeObjModel(CUBE_OBJ, CUBE_MTL, { skip: ['red'], layers: readLayers('{"Outside": ["red"], "Deep": ["green"]}') })).rejects.toThrow('has no parts called red for the layer "Outside"')
+    // one layer is no peeling at all
+    expect(() => readLayers('{"All": ["red", "green"]}')).toThrow('should name two layers or more, outside first')
+  })
+
+  it('names parts for the cursor alone, apart from the standing labels', async () => {
+    const json = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { labels: readLabels('{"Red": ["red"]}'), names: readLabels('{"Green side": ["green"]}') })).glb)
+    expect(json.scenes[0].extras.labels).toEqual([{ text: 'Red', parts: [0] }])
+    expect(json.scenes[0].extras.names).toEqual([{ text: 'Green side', parts: [1] }])
+    expect(glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL)).glb).scenes[0].extras.names).toBeUndefined()
+    await expect(makeObjModel(CUBE_OBJ, CUBE_MTL, { skip: ['green'], names: readLabels('{"Green": ["green"]}') })).rejects.toThrow('has no parts called green for the name "Green"')
   })
 })

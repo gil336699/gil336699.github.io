@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { LEADER, crosses, findAnchors, modelLabels, placeLabels, showLabels, type Anchor } from './labels'
+import { crosses, findAnchors, LEADER, modelLabels, partNames, placeLabels, showLabels, type Anchor } from './labels'
 
 /** A picture of part numbers from rows of digits, row 0 at the top. */
 function picture(rows: string[]): [Uint8Array, number, number] {
@@ -86,5 +86,27 @@ describe('labels with leader lines', () => {
     expect(crosses(0, 0, 10, 10, 0, 10, 10, 0)).toBe(true)
     expect(crosses(0, 0, 10, 0, 0, 5, 10, 5)).toBe(false)
     expect(crosses(0, 0, 10, 10, 10, 10, 20, 0)).toBe(false)
+  })
+})
+
+describe('names for the hover and the tap', () => {
+  it('names each part by the first standing label that holds it, then by the names kept for the cursor', () => {
+    const names = partNames(
+      [
+        { text: 'Visual areas', parts: [1, 2] },
+        { text: 'Primary visual', parts: [2] },
+      ],
+      [
+        { text: 'Frontal pole', parts: [3] },
+        { text: 'Also visual', parts: [1] },
+      ],
+    )
+    expect(names[1]).toBe('Visual areas')
+    expect(names[2]).toBe('Visual areas')
+    expect(names[3]).toBe('Frontal pole')
+    // a part no label holds has no name, and the paper (0) never has one
+    expect(names[4]).toBeUndefined()
+    expect(names[0]).toBeUndefined()
+    expect(partNames([])).toEqual([])
   })
 })

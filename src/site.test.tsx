@@ -394,6 +394,19 @@ describe('the 3D model', () => {
     expect(withModel).toContain('/work/sea-slug-tray/')
     expect(live.filter((p) => p.html.includes('data-model=')).map((p) => p.path).sort()).toEqual(withModel.sort())
   })
+
+  it('peel the Allen brain a layer at a time, outside first, and nothing else (board V-11, A)', () => {
+    const layered = live.filter((p) => p.html.includes('class="seg model-layers"')).map((p) => p.path)
+    expect(layered).toEqual(['/work/mouse-brain-atlas-model/'])
+    const row = /<span class="seg model-layers" role="group" aria-label="Layer">([\s\S]*?)<\/span>/.exec(live.find((p) => p.path === layered[0])?.html ?? '')?.[1] ?? ''
+    expect([...row.matchAll(/data-layer="(\d)" aria-pressed="(true|false)">([^<]+)</g)].map((m) => m.slice(1))).toEqual([
+      ['0', 'true', 'Outside'],
+      ['1', 'false', 'Under the neocortex'],
+      ['2', 'false', 'Deep'],
+    ])
+    // the Layer row takes the place of the first try, an Explode button
+    expect(live.some((p) => p.html.includes('model-explode'))).toBe(false)
+  })
 })
 
 describe('the videos', () => {
@@ -441,7 +454,7 @@ describe('the videos', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     expect(css).toMatch(/\.media-row \.picture \.plate \{ flex: 1 0 auto; aspect-ratio: auto; \}/)
     expect(row.indexOf('class="picture"')).toBeLessThan(row.indexOf('data-model="/content/work/mouse-brain-atlas-model/mouse-brain.glb"'))
-    expect(mouse).toContain('<span class="model-size">10.4 × 13.2 × 7.4 mm</span>')
+    expect(mouse).toContain('<span class="model-size">10.3 × 13.2 × 7.4 mm</span>')
     // the big plate is left for print only
     expect(mouse).not.toMatch(/<figure class="big-plate">/)
   })

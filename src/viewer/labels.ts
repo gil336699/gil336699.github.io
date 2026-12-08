@@ -44,6 +44,16 @@ export function modelLabels(extras: unknown): LabelGroup[] {
 }
 
 /**
+ * Each part's name, by part number, for the hover and the tap: the first standing label that holds it, then the
+ * first of the names kept for the cursor alone.
+ */
+export function partNames(labels: LabelGroup[], hoverOnly: LabelGroup[] = []): string[] {
+  const names: string[] = []
+  for (const l of [...labels, ...hoverOnly]) for (const n of l.parts) names[n] ??= l.text
+  return names
+}
+
+/**
  * Finds each label's anchor in a picture of part numbers (one byte a pixel, row 0 at the top, 0 for paper): the
  * pixel of the label's parts that is farthest from any other pixel (a two-pass 3-4 chamfer distance), so the dot sits
  * well inside the area that shows. A label is left out when its widest place is under `minDepth` pixels from the

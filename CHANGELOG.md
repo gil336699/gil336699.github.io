@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.1 2026-12-10
+
+- Publishes 0.16.0. Its checks timed out on GitHub's slower machines, so 0.16.0 was never put on the site: two new tests that pack every plate pointed at, or draw thousands of cells, now have the time they need. Nothing changes for visitors.
+
 ## 0.16.0 2026-12-10
 
 Voronoi on the work index (board V-18). Gil picked Delaunay links for the main index and fine cells for each series page.

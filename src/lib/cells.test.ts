@@ -130,7 +130,7 @@ describe('the fine cells on a series page (board V-18, 10 Dec 2026)', () => {
         for (const l of p.labels) expect(cy > l.y - 4 && cy < l.y + PACK.head - 8 && Math.abs(cx - l.x) < 110).toBe(false)
       }
     }
-  })
+  }, 30_000)
 
   it('rounds the cells on the edge into bubbles: outside walls bulge out, into open paper only (Gil, 10 Dec 2026)', () => {
     for (const [width, list] of [
@@ -193,7 +193,7 @@ describe('the fine cells on a series page (board V-18, 10 Dec 2026)', () => {
       }
       expect(crossings).toBe(0)
     }
-  })
+  }, 30_000)
 
   it('makes the same cells for the same plates, so a layout never flickers', () => {
     const o = packOptions(1270, studio, groups)

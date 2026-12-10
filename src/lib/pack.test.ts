@@ -74,7 +74,8 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
         expect(packFaults(p, width).closest).toBeGreaterThan(4)
       }
     }
-  })
+    // packs every plate tapped at three widths: about 4 s here, up to 10 s on GitHub's machines
+  }, 60_000)
 
   it('draws one series as a band across the frame', () => {
     const medical = items.filter((i) => i.group === 'M')

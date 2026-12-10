@@ -8,6 +8,9 @@ import { cornerCopy, parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
 import { NOMINAL_PX_PER_MM, barFor, fieldEdges, zoneLetter } from '../lib/zones'
 import { setUpVideos } from './videos'
+import { setUpDetails } from './detail'
+import { setUpZoneCursor } from './zonecursor'
+import { setUpFullView } from './fullview'
 
 document.documentElement.classList.add('js')
 
@@ -192,6 +195,9 @@ function setUpModels() {
 }
 setUpModels()
 setUpVideos()
+setUpDetails()
+setUpFullView()
+setUpZoneCursor()
 
 // ---- the pinned title strip: shown once the header has scrolled up out of the window ----
 function setUpStrip() {

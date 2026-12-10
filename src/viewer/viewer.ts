@@ -42,7 +42,7 @@ import {
   type SizeMm,
   type View,
 } from './drawing'
-import { LEADER, findAnchors, modelLabels, partNames, placeLabels, showLabels, type Anchor, type LabelGroup } from './labels'
+import { BALLOON, LEADER, balloonNumbers, findAnchors, modelLabels, partNames, placeBalloons, placeLabels, showLabels, wantsBalloons, type Anchor, type LabelGroup } from './labels'
 
 const SVG = 'http://www.w3.org/2000/svg'
 let viewers = 0 // numbers each viewer's description, so a page could hold more than one
@@ -214,6 +214,13 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   told.className = 'vh'
   told.id = `model-parts-${String(++viewers)}`
   stage.append(told)
+  // the key to the balloons, under the title block, shown only while the parts are numbered (board V-13, A)
+  const key = document.createElement('ol')
+  key.className = 'model-key'
+  key.setAttribute('aria-label', 'Parts by number')
+  key.hidden = true
+  fig.append(key)
+  let numbers = new Map<string, number>()
 
   const scene = new THREE.Scene()
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.001, 10)
@@ -716,13 +723,18 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
 
   /** The labels' leaders, each over a halo in the paper's colour, with a dot on the surface and the name level. */
   function drawLabels(right: number) {
+    if (!showLabels(look, false)) key.hidden = true
+    // nothing found while the model moves or one part is named: the key stays as it was, so the page doesn't jump
+    if (!anchors.length) return
     const row = 18
     const [x0, x1, y0, y1] = silhouette
     // the largest areas first: when the names don't all fit, the smallest areas' names go, one at a time, and a
     // sheet too small for even one column of names (a phone) shows none rather than cut ones
     let shown = [...anchors].sort((a, b) => b.area - a.area)
+    let kept: SVGElement[] = []
     while (shown.length) {
       const drawn: SVGElement[] = []
+      kept = drawn
       let fits = true
       for (const p of placeLabels(shown, x0, Math.max(x1, right), y0, y1, height, row)) {
         const points = `${String(p.ax)},${String(p.ay)} ${String(p.ex)},${String(p.ey)} ${String(p.tx)},${String(p.ey)}`
@@ -736,10 +748,32 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
         const w = t.getComputedTextLength()
         if ((left ? p.tx - 4 - w < 4 : p.tx + 4 + w > width - 4) || p.ey + 4 > height || p.ey - 12 < 0) fits = false
       }
-      if (fits) return
+      if (fits) break
       for (const e of drawn) e.remove()
+      kept = []
       shown = shown.slice(0, -1)
     }
+    if (!wantsBalloons(anchors.length, shown.length)) {
+      key.hidden = true
+      return
+    }
+    // too few names fit: a numbered balloon on each part instead, and the key below
+    for (const e of kept) e.remove()
+    const placed = placeBalloons(anchors, width, height)
+    for (const a of placed) {
+      mark('circle', { class: 'balloon', cx: a.x, cy: a.y, r: BALLOON.r })
+      mark('text', { class: 'balloon-text', x: a.x, y: a.y + 4, 'text-anchor': 'middle' }, String(numbers.get(a.text) ?? ''))
+    }
+    // the key lists the parts of the layer on show (so it changes with the layer, not as the model turns); a part
+    // turned away, or whose balloon would touch a bigger one, is listed in grey with a dashed ring
+    const on = new Set(placed.map((a) => a.text))
+    const inLayer = new Set(labels.filter((l) => l.parts.some((n) => meshes[n - 1]?.visible)).map((l) => l.text))
+    for (const li of key.children as HTMLCollectionOf<HTMLElement>) {
+      const text = li.dataset.text ?? ''
+      li.hidden = !inLayer.has(text)
+      li.classList.toggle('is-off', !on.has(text))
+    }
+    key.hidden = false
   }
 
   let labelWidth = -1
@@ -1014,6 +1048,18 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       })
       hasColours = (gltf.scene.userData as { colours?: unknown }).colours === true && own.size > 1
       labels = modelLabels(gltf.scene.userData).filter((l) => l.parts.every((p) => p <= Math.min(255, meshes.length)))
+      numbers = balloonNumbers(labels)
+      key.replaceChildren(
+        ...[...numbers].map(([text, n]) => {
+          const li = document.createElement('li')
+          li.dataset.text = text
+          const b = document.createElement('span')
+          b.className = 'key-n'
+          b.textContent = String(n)
+          li.append(b, ` ${text}`)
+          return li
+        }),
+      )
       edges.uniforms.wPart!.value = hasColours ? LINE_WEIGHTS.parts : 0
       scene.add(gltf.scene)
       gltf.scene.updateMatrixWorld(true)

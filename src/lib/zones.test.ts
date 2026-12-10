@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { A3, BAND, FRAME, PRINT_INSET, PRINT_KEYPLAN, PRINT_SCALE, TITLE_BLOCK, barFor, fieldEdges, zoneLetter } from './zones'
+import { A3, BAND, FRAME, PRINT_INSET, PRINT_KEYPLAN, PRINT_SCALE, TITLE_BLOCK, barFor, fieldAt, fieldEdges, zoneLetter, zoneName } from './zones'
 
 const count = (length: number) => fieldEdges(length).length - 1
 
@@ -90,5 +90,20 @@ describe('printed scale bar and key plan', () => {
     expect(PRINT_SCALE.left + PRINT_SCALE.length + 8).toBeLessThan(PRINT_KEYPLAN.left)
     expect(PRINT_KEYPLAN.left + PRINT_KEYPLAN.width).toBeLessThan(centringMark - 1)
     expect(PRINT_KEYPLAN.left + PRINT_KEYPLAN.width).toBeLessThan(A3.width - FRAME.right - TITLE_BLOCK.width)
+  })
+})
+
+describe('the zone under the cursor (board V-13, A3)', () => {
+  it('finds the field that holds a point, and names the zone row first', () => {
+    const edges = fieldEdges(420) // 0, 60, 110 … 420
+    expect(fieldAt(edges, 0)).toBe(0)
+    expect(fieldAt(edges, 59.9)).toBe(0)
+    expect(fieldAt(edges, 60)).toBe(1)
+    expect(fieldAt(edges, 419)).toBe(7)
+    expect(fieldAt(edges, 420)).toBe(-1)
+    expect(fieldAt(edges, -1)).toBe(-1)
+    expect(zoneName(2, 3)).toBe('C4')
+    expect(zoneName(7, 0)).toBe('H1')
+    expect(zoneName(8, 0)).toBe('J1') // no I or O, as ISO 5457 asks
   })
 })

@@ -85,6 +85,27 @@ export function Picture({ img, eager, sizes }: { img: Img; eager?: boolean; size
   )
 }
 
+/**
+ * The title block under a sheet's picture (board V-13, A): what it is, the file's size in pixels, and Full size, a
+ * link to the file that src/client/fullview.ts opens over the page instead. It sits under the plate, so it never
+ * covers the work.
+ */
+export function PlateTb({ img }: { img: Img }) {
+  return (
+    <div className="plate-tb">
+      <span className="plate-k">Picture</span>
+      <span className="plate-size">
+        {img.width} × {img.height} px
+      </span>
+      <span className="plate-go">
+        <a className="full-button" href={img.src} aria-label={`Full size: ${img.alt}`}>
+          Full size
+        </a>
+      </span>
+    </div>
+  )
+}
+
 /** A card: the picture on its mat, then a one-row title block. The title link covers the whole card. */
 export function Card({ img, sheet, title, href, end, mat = 'white', eager, extra }: {
   img: Img

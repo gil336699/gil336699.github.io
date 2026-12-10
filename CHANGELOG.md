@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0 2026-12-09
+
+See better, the first of three playground releases (board V-13, Gil's pick C, in stages). Gil asked for the site to feel like a playful playground, with ways to see the work up close.
+
+- **Detail callout.** Point at a sheet's picture and a round detail shows that spot enlarged, beside a red ring on the picture and a leader, as a detail is called out on a drawing. It is labelled with how much it enlarges the picture as shown, such as "Detail A ×4" (up to ×4, never past the file's own pixels). A click pins it, up to three, lettered A, B and C, and the address keeps them, so a link opens the sheet with the same details. Esc puts the live detail away; a second Esc clears the pins. On a touch screen a tap pins one. Pictures whose files are no bigger than they show get no detail.
+- **Full size.** Under each sheet's picture a title block names it, gives the file's size in pixels and has a Full size link. It opens the picture over the whole window, fitted. "1 : 1" (or a double-click, or +) shows the file's own pixels and keeps the point under the cursor in place; drag, the arrow keys or a finger move round it, and Esc or Close goes back. Without JavaScript, or with a Cmd-click, the link opens the file itself. Beside a 3D model the picture's title block is laid out as the model's, and as tall, so their rules stay level.
+- **Zone readout.** With a mouse, the zone strips round the sheet light up the row and column under the pointer, and a small tag beside it names the zone, such as "C4", as you would read a zone off a drawing. Faint hairlines run to the edges, but not over the pictures and models. Touch screens don't get it.
+- **Numbered parts on narrow screens.** When fewer than half of a 3D model's names fit beside it (a phone, or the Allen brain in a narrow column), each part gets a numbered balloon instead, and a key under the title block lists them by number. Before, a phone showed none or one of the names. The key lists the parts of the layer on show; a part turned away is listed in grey.
+
 ## 0.12.2 2026-12-09
 
 A new journal entry, R-02. Gil asked for a post on how he and Claude made a molecular figure for a grant, showing the parts and the progress but not the finished figure, which is still confidential.

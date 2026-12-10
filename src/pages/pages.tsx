@@ -7,7 +7,7 @@ import type { Model } from '../lib/models'
 import type { Video } from '../lib/videos'
 import { secondsLine, timeBlocks } from '../lib/videobar'
 import { LOOK_NAMES, firstLook, looksFor, VIEWS, VIEW_NAMES, megabytes, sizeLine } from '../viewer/drawing'
-import { Card, PageHead, Picture, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
+import { Card, PageHead, Picture, PlateTb, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
 
 const FIELD_NAME: Record<Field, string> = { medical: 'Medical', design: 'Design', fun: 'Fun' }
 
@@ -333,6 +333,7 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
                   <div className={`plate mat-${w.mat}`}>
                     <Picture img={w.image} eager />
                   </div>
+                  <PlateTb img={w.image} />
                 </figure>
               )
             )}
@@ -363,6 +364,7 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
           <div className={`plate mat-${w.mat}`}>
             <Picture img={w.image} eager />
           </div>
+          <PlateTb img={w.image} />
         </figure>
       )}
       {w.model && !inRow && <ModelPlate model={w.model} title={w.title} />}
@@ -448,6 +450,7 @@ export function PostPage({ c, p }: { c: Content; p: Post }) {
           <div className="plate mat-white">
             <Picture img={p.cover} eager />
           </div>
+          <PlateTb img={p.cover} />
         </figure>
       ) : null}
       <Prose html={p.html} />

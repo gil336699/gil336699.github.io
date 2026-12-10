@@ -33,6 +33,17 @@ export function zoneLetter(index: number): string {
   return (LETTERS[index % n] ?? 'A').repeat(Math.floor(index / n) + 1)
 }
 
+/** Which field of `edges` (from fieldEdges, in any unit) holds `at`: its index, or -1 outside them all. */
+export function fieldAt(edges: readonly number[], at: number): number {
+  for (let i = 0; i + 1 < edges.length; i++) if (at >= edges[i]! && at < edges[i + 1]!) return i
+  return -1
+}
+
+/** A zone's name as a drawing's zones are read aloud: the row's letter, then the column's number, "C4". */
+export function zoneName(row: number, column: number): string {
+  return `${zoneLetter(row)}${String(column + 1)}`
+}
+
 // The printed sheet: A3 landscape laid out as in ISO 5457:1999. A 20 mm filing margin on the left and
 // 10 mm on the other edges to the frame, a 5 mm grid reference band just outside the frame, and the
 // title block in the bottom right corner of the drawing space (at most 180 mm wide, as in ISO 7200).

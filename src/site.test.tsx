@@ -449,8 +449,11 @@ describe('the videos', () => {
     const row = /<div class="media-row n2">([\s\S]*?)<\/div><figure class="big-plate print-only">/.exec(mouse)?.[1] ?? ''
     // the picture first, on its mat in its own shape, with a title block like a video's, then the model
     expect(row).toMatch(/^<figure class="picture" style="--ratio:1200 \/ 1200"><div class="plate mat-white"><img [^>]*src="\/content\/work\/mouse-brain-atlas-model\/mouse-brain-cutaway[^"]*"[^>]*loading="eager"/)
-    // beside the model the picture runs the model's full height, picture and title block, so it needs none of its own
-    expect(row.slice(0, row.indexOf('</figure>'))).not.toContain('<figcaption')
+    // beside the model the picture runs the model's full height; since 0.13.0 (board V-13, A) it has a title block of
+    // its own, laid out as the model's (names, then Full size) and made as tall by fullview.ts, so the rules are level
+    const picture = row.slice(0, row.indexOf('</figure>'))
+    expect(picture).not.toContain('<figcaption')
+    expect(picture).toContain('<span class="plate-size">1200 × 1200 px</span>')
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     expect(css).toMatch(/\.media-row \.picture \.plate \{ flex: 1 0 auto; aspect-ratio: auto; \}/)
     expect(row.indexOf('class="picture"')).toBeLessThan(row.indexOf('data-model="/content/work/mouse-brain-atlas-model/mouse-brain.glb"'))
@@ -566,5 +569,34 @@ describe('the logo and the icons', () => {
     expect(long.length).toBeGreaterThan(TITLE_FITS)
     expect(titleClass(fits)).toBe('t-title')
     expect(titleClass(long)).toBe('t-title long')
+  })
+})
+
+describe('the picture’s title block (board V-13, A, 9 Dec 2026)', () => {
+  const sheets = live.filter((p) => p.path.startsWith('/work/') && p.path !== '/work/')
+  it('sits under every picture shown on screen, with the file’s size and a link to the file, and never on the print copy', () => {
+    let seen = 0
+    for (const { path, html } of sheets) {
+      for (const m of html.matchAll(/<figure class="(big-plate|picture)"[^>]*>([\s\S]*?)<\/figure>/g)) {
+        const [, kind, body] = m as unknown as [string, string, string]
+        const img = /<img [^>]*src="([^"]+)"[^>]*width="(\d+)" height="(\d+)"/.exec(body)
+        if (!img) continue // a video at the top: no picture on screen
+        const strip = /<div class="plate-tb">([\s\S]*?)<\/div>/.exec(body)?.[1]
+        if (/print-only|print-plate/.test(m[0] + body.slice(0, 80))) continue
+        expect(strip, `${path} ${kind}`).toBeDefined()
+        expect(strip).toContain(`<span class="plate-size">${img[2] ?? ''} × ${img[3] ?? ''} px</span>`)
+        expect(strip).toMatch(new RegExp(`<a class="full-button" href="${(img[1] ?? '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}" aria-label="Full size: [^"]+">Full size</a>`))
+        seen++
+      }
+      // the printed copy of the picture has no strip
+      for (const m of html.matchAll(/<figure class="big-plate print-only">([\s\S]*?)<\/figure>/g)) expect(m[1]).not.toContain('plate-tb')
+      expect(html.match(/<div class="plate mat-\w+ print-plate">[\s\S]*?<\/div>/)?.[0] ?? '').not.toContain('plate-tb')
+    }
+    expect(seen).toBeGreaterThan(30)
+  })
+  it('stays off paper', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const print = css.slice(css.indexOf('@media print'))
+    expect(print).toMatch(/\.plate-tb[^{]*\{ display: none; \}/)
   })
 })

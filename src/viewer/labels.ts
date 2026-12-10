@@ -178,3 +178,36 @@ export function crosses(x1: number, y1: number, x2: number, y2: number, x3: numb
   const d4 = d(x1, y1, x2, y2, x4, y4)
   return d1 * d2 < 0 && d3 * d4 < 0
 }
+
+/** A balloon's radius in CSS px: room for two digits in the note size, as ISO 6433's item references are drawn. */
+export const BALLOON = { r: 9, gap: 2 } as const
+
+/**
+ * Names or balloons (board V-13, A, 9 Dec 2026): a sheet too narrow for even half of the names beside the model (a
+ * phone, or a model in a narrow column) numbers each part instead, with a key under the title block, so every part
+ * that shows is still named. While half or more of the names fit, they stay as names, and the smallest go.
+ */
+export function wantsBalloons(anchors: number, fit: number): boolean {
+  return anchors > 0 && fit * 2 < anchors
+}
+
+/** Each label's number in the key: its place in the model's own list of labels, so a part keeps its number as the model turns. */
+export function balloonNumbers(labels: LabelGroup[]): Map<string, number> {
+  const numbers = new Map<string, number>()
+  for (const l of labels) if (!numbers.has(l.text)) numbers.set(l.text, numbers.size + 1)
+  return numbers
+}
+
+/**
+ * The balloons that show: one on each anchor, the largest areas first, leaving out one that would touch a balloon
+ * already placed or cross the sheet's edge. The key still lists it.
+ */
+export function placeBalloons(anchors: Anchor[], width: number, height: number, r: number = BALLOON.r, gap: number = BALLOON.gap): Anchor[] {
+  const placed: Anchor[] = []
+  for (const a of [...anchors].sort((p, q) => q.area - p.area)) {
+    if (a.x - r < 0 || a.y - r < 0 || a.x + r > width || a.y + r > height) continue
+    if (placed.some((p) => Math.hypot(p.x - a.x, p.y - a.y) < 2 * r + gap)) continue
+    placed.push(a)
+  }
+  return placed
+}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { crosses, findAnchors, LEADER, modelLabels, partNames, placeLabels, showLabels, type Anchor } from './labels'
+import { balloonNumbers, BALLOON, crosses, findAnchors, LEADER, modelLabels, partNames, placeBalloons, placeLabels, showLabels, wantsBalloons, type Anchor } from './labels'
 
 /** A picture of part numbers from rows of digits, row 0 at the top. */
 function picture(rows: string[]): [Uint8Array, number, number] {
@@ -108,5 +108,28 @@ describe('names for the hover and the tap', () => {
     expect(names[4]).toBeUndefined()
     expect(names[0]).toBeUndefined()
     expect(partNames([])).toEqual([])
+  })
+})
+
+describe('balloons when the names don’t fit (board V-13, 9 Dec 2026)', () => {
+  it('numbers the parts when fewer than half the names fit, and keeps names while half or more do', () => {
+    expect(wantsBalloons(7, 0)).toBe(true)
+    expect(wantsBalloons(7, 3)).toBe(true)
+    expect(wantsBalloons(7, 4)).toBe(false)
+    expect(wantsBalloons(6, 3)).toBe(false)
+    expect(wantsBalloons(1, 0)).toBe(true)
+    expect(wantsBalloons(0, 0)).toBe(false)
+  })
+  it('gives each label its number from the model’s own order, once, so it stays as the model turns', () => {
+    const n = balloonNumbers([{ text: 'Cortex', parts: [1] }, { text: 'Thalamus', parts: [2] }, { text: 'Cortex', parts: [3] }])
+    expect([...n]).toEqual([['Cortex', 1], ['Thalamus', 2]])
+  })
+  it('leaves out a balloon that would touch a bigger area’s balloon or cross the edge', () => {
+    const a = (text: string, x: number, y: number, area: number): Anchor => ({ text, x, y, area })
+    const r = BALLOON.r
+    const shown = placeBalloons([a('small', 50 + 2 * r, 50, 10), a('big', 50, 50, 100), a('far', 200, 50, 5), a('edge', r - 1, 80, 50)], 300, 300)
+    expect(shown.map((s) => s.text)).toEqual(['big', 'far'])
+    // just clear of each other: both stay
+    expect(placeBalloons([a('one', 50, 50, 2), a('two', 50 + 2 * r + BALLOON.gap, 50, 1)], 300, 300)).toHaveLength(2)
   })
 })

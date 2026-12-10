@@ -133,6 +133,16 @@ img { display: block; max-width: 100%; height: auto; }
 .zone-strip[data-edge="top"] span, .zone-strip[data-edge="bottom"] span { top: 0; height: 100%; border-left: var(--rule) solid var(--hair); }
 .zone-strip[data-edge="left"] span, .zone-strip[data-edge="right"] span { left: 0; width: 100%; border-top: var(--rule) solid var(--hair); }
 .zone-strip span:first-child { border: 0; }
+/* the zone under the cursor (board V-13, A3): its column and row in red on every edge, a tag naming it, two hairlines */
+.zone-strip span.is-here { color: var(--red); background: color-mix(in srgb, var(--red) 9%, transparent); font-weight: 600; }
+.zone-tag { position: fixed; z-index: 60; pointer-events: none; font: var(--step-note)/1 var(--mono); color: var(--red); background: var(--paper); border: var(--rule) solid var(--red); padding: 3px 5px; }
+.zone-tag.flip-x { transform: translateX(-100%); }
+.zone-tag.flip-y { translate: 0 -100%; }
+.zone-hair { position: fixed; z-index: 59; pointer-events: none; opacity: 0.4; }
+.zone-hair-x { left: 0; right: 0; height: 0; border-top: var(--rule) dashed var(--red); }
+.zone-hair-y { top: 0; bottom: 0; width: 0; border-left: var(--rule) dashed var(--red); }
+.zone-tag[hidden], .zone-hair[hidden] { display: none; }
+@media (forced-colors: active) { .zone-tag, .zone-hair { display: none; } }
 /* centring marks: a heavier line at the middle of each edge, running 10 px past the frame */
 .zone-strip .centre { position: absolute; background: var(--line); }
 .zone-strip[data-edge="top"] .centre, .zone-strip[data-edge="bottom"] .centre { width: var(--rule-heavy); height: calc(var(--zone) + 10px); }
@@ -279,6 +289,66 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .plate.mat-black { background: var(--mat-black); }
 .plate img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; }
 
+/* the detail callout on a sheet's picture (board V-13, A): in the mat's own colours, so it reads on the white mat in
+   both modes; the lens's edge is the outline (2.5 times the leader), the ring and leader are redline */
+.plate.has-details { position: relative; overflow: visible; }
+.plate.mat-black .detail-layer { --mat: var(--mat-black); --mat-ink: #ffffff; }
+.detail-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
+.detail-marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.detail-ring { fill: none; stroke: var(--mat-red); stroke-width: 1.5; }
+.detail-leader { stroke: var(--mat-red); stroke-width: 1; }
+.detail-tag { fill: var(--mat); stroke: var(--mat-red); stroke-width: 1; }
+.detail-tag-text { fill: var(--mat-red); font: var(--step-note) var(--mono); }
+.detail-lens { position: absolute; border-radius: 50%; border: 2.5px solid var(--mat-ink); background-color: var(--mat); background-repeat: no-repeat; box-shadow: 0 0 0 4px var(--mat); }
+.detail-label, .detail-hint { position: absolute; font: var(--step--1)/1.2 var(--mono); color: var(--mat-ink); background: var(--mat); padding: 2px 6px; white-space: pre; }
+.detail-label { transform: translateX(-50%); }
+.detail-hint { left: var(--space-2xs); bottom: var(--space-2xs); color: var(--mat-ink-2); white-space: normal; }
+@media (hover: hover) and (pointer: fine) { .plate.has-details > img { cursor: zoom-in; } }
+
+/* the picture's title block (board V-13, A), under the plate so it never covers the work: what it is, the file's size
+   and Full size, as the 3D model's title block names it and gives its size; Full size opens the full-size view */
+.plate-tb { display: flex; flex-wrap: wrap; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
+.plate-tb > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
+.plate-tb > * + * { border-left: var(--rule) solid var(--line); }
+.plate-k { font: var(--step--1) var(--mono); color: var(--red); }
+.plate-size { font: var(--step--1) var(--mono); }
+.plate-go { margin-left: auto; }
+.full-button {
+  display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--space-xs);
+  color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); text-decoration: none;
+}
+.full-button:hover { background: var(--ink); color: var(--paper); }
+/* in a row beside the model, laid out as the model's title block: the names on one row, Full size on the next, which
+   takes the spare height (fullview.ts makes the block as tall as the model's) */
+@media (min-width: 40.0625rem) {
+  .media-row .plate-tb { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto 1fr; }
+  .media-row .plate-go { grid-column: 1 / -1; margin-left: 0; border-top: var(--rule) solid var(--line); align-items: flex-start; }
+  .media-row .plate-tb > .plate-go { border-left: 0; }
+  .media-row .plate-tb > .plate-k, .media-row .plate-tb > .plate-size { min-height: calc(var(--target) + 2 * var(--space-2xs) + 2 * var(--rule)); }
+}
+html.fv-open { overflow: hidden; }
+.full-view {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--paper); color: var(--ink);
+}
+.full-view[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+.full-view::backdrop { background: var(--paper); }
+.fv-bar { display: flex; align-items: stretch; gap: 0; border-bottom: var(--rule) solid var(--line); font-size: var(--step-ui); }
+.fv-title { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 var(--space-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fv-bar button {
+  font-family: inherit; font-size: var(--step-ui); color: var(--ink); background: var(--paper); border: 0; border-left: var(--rule) solid var(--line);
+  border-radius: 0; padding: 0 var(--space-s); min-height: var(--target); cursor: pointer;
+}
+.fv-bar .seg { display: flex; }
+.fv-bar button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.fv-bar button:disabled { color: var(--ink-2); cursor: default; }
+.fv-pan { overflow: hidden; background: var(--mat); display: grid; grid-template: minmax(0, 1fr) / minmax(0, 1fr); place-items: center; outline-offset: -4px; }
+.fv-pan img { max-width: 100%; max-height: 100%; width: auto; height: auto; object-fit: contain; padding: var(--space-s); box-sizing: border-box; }
+.fv-pan.is-full { overflow: auto; display: block; cursor: grab; touch-action: pan-x pan-y pinch-zoom; }
+.fv-pan.is-full img { max-width: none; max-height: none; height: auto; display: block; margin: auto; padding: 0; }
+.fv-pan.is-dragging { cursor: grabbing; user-select: none; }
+@media (forced-colors: active) { .fv-bar button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
+
 .card .tag { flex: 1; }
 .tag { display: grid; grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr) auto; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
 .tag > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
@@ -406,6 +476,24 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .model-marks .label-dot { fill: var(--ink); }
 .model-marks .label-text { font-size: var(--step-note); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
 .model-stage.is-clay .model-marks .label-text { stroke: var(--mat); }
+/* balloons (board V-13, A): a numbered circle on each part when the names don't fit beside it, and their key under
+   the title block; a circle in the paper's colour with a hairline, the number in the note size */
+.model-marks .balloon { fill: var(--paper); stroke: var(--ink); stroke-width: 0.75px; }
+.model-stage.is-clay .model-marks .balloon { fill: var(--mat); stroke: var(--mat-ink); }
+.model-marks .balloon-text { font-size: var(--step-note); font-weight: 600; fill: var(--ink); }
+.model-stage.is-clay .model-marks .balloon-text { fill: var(--mat-ink); }
+.model-key {
+  list-style: none; margin: 0; padding: var(--space-2xs) var(--space-xs); border: var(--rule) solid var(--line); border-top: 0;
+  display: flex; flex-wrap: wrap; gap: 4px var(--space-s); font-size: var(--step-ui);
+}
+.model-key[hidden], .model-key li[hidden] { display: none; }
+.model-key li { display: inline-flex; align-items: center; gap: 6px; min-height: 24px; }
+.model-key .key-n {
+  display: inline-grid; place-items: center; width: 18px; height: 18px; border: 0.75px solid var(--ink); border-radius: 50%;
+  font: 600 var(--step-note)/1 var(--mono);
+}
+.model-key li.is-off { color: var(--ink-2); }
+.model-key li.is-off .key-n { border-style: dashed; border-color: var(--ink-2); }
 .model-note {
   position: absolute; inset: 0; margin: 0; padding: var(--space-s); display: grid; place-items: center;
   font: var(--step--1) var(--mono); color: var(--ink-2); text-align: center;
@@ -743,6 +831,8 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
    repeat on each printed page. The content keeps PRINT_INSET (src/lib/zones.ts) from the edges of every page. */
 .iso { display: none; }
 @media print {
+  .zone-tag, .zone-hair { display: none !important; }
+  .detail-layer, .plate-tb, .full-view, .model-key { display: none; }
   @page { size: A3 landscape; margin: 0; }
   :root {
     --page: #ffffff; --paper: #ffffff; --ink: #111111; --ink-2: #5c5c5c; --line: #111111; --hair: #d6d6d6; --red: #b3261e;

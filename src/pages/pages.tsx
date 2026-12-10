@@ -126,7 +126,8 @@ export function HomePage({ c }: { c: Content }) {
  * The packed work index (board V-15, Q1): every sheet as a round plate above the cards, packed by series by
  * src/client/pack.ts. It is a second way to the same sheets, for the pointer, so screen readers and the keyboard
  * skip it and use the cards. Without a script it stays hidden. Every published sheet is here, those of other
- * series hidden, so a filter link can slide the plates to where the next page draws them.
+ * series hidden, so a filter link can slide the plates to where the next page draws them. Board V-18 (Gil's pick,
+ * 10 Dec 2026) draws Voronoi in the paper between: links on the main index, fine cells on a series page.
  */
 function PackIndex({ c, filter }: { c: Content; filter: Filter }) {
   // the frame's height at every width, so the page can hold its room before the plates are packed (src/lib/pack.ts)
@@ -134,7 +135,7 @@ function PackIndex({ c, filter }: { c: Content; filter: Filter }) {
   const heights = heightTable(items, LEGEND.map((s) => SERIES[s].letter))
   return (
     <>
-      <div className="pack" data-pack hidden aria-hidden="true" data-heights={JSON.stringify(heights)}>
+      <div className="pack" data-pack data-art={filter === 'all' ? 'links' : 'cells'} hidden aria-hidden="true" data-heights={JSON.stringify(heights)}>
         {c.works.map((w) => (
           <a
             key={w.slug}

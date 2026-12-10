@@ -384,6 +384,15 @@ html.fv-open { overflow: hidden; }
 .pack-name { position: absolute; transform: translateX(-50%); padding-top: var(--space-2xs); white-space: nowrap; font: var(--step--1) var(--mono); }
 .pack-name .no { color: var(--red); }
 .pack-count { color: var(--ink-2); }
+/* Voronoi in the paper between (board V-18): links on the main index at the plates' weight, fine cells on a series
+   page at half of it, as inside lines are drawn lighter than an outline. The cells fade while the plates move. */
+.pack-art { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; transition: opacity 0.12s; }
+.pack-art path { fill: none; stroke: var(--ink); stroke-width: var(--rule); stroke-linejoin: round; }
+.pack-art.is-cells path { stroke-width: calc(var(--rule) / 2); }
+.pack-art.is-stale { opacity: 0; }
+.pack-art.is-leaving { opacity: 0; transition-duration: 0.36s; }
+.pack[data-art='cells'] .pack-plate { box-shadow: 0 0 0 1.5px var(--paper); }
+@media (prefers-reduced-motion: reduce) { .pack-art { transition: none; } }
 .pack-leader { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
 .pack-leader polyline { fill: none; stroke: var(--ink); stroke-width: var(--rule); }
 .pack-leader circle { fill: var(--ink); }

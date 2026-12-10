@@ -56,6 +56,26 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
     }
   })
 
+  it('keeps every series clear of the names on a phone when a plate is tapped (board V-18, 10 Dec 2026)', () => {
+    // four series, as on 10 Dec 2026: a tapped plate pushed its series up over its own name, or down into the next
+    const four: PackItem[] = [...items, ...Array.from({ length: 12 }, (_, i) => ({ key: `S-${String(501 + i)}`, group: 'S' }))]
+    for (const width of [278, 388, 600]) {
+      const o = packOptions(width, four, ['M', 'D', 'T', 'F', 'S'])
+      const before = packPlates(four, o)
+      for (const it of four) {
+        const p = packPlates(four, { ...o, focus: it.key }, before)
+        p.labels.forEach((l, i) => {
+          const next = p.labels[i + 1]
+          for (const q of p.plates.filter((x) => x.group === l.group)) {
+            expect(q.y - q.r).toBeGreaterThan(l.y + o.head - 0.5)
+            if (next) expect(q.y + q.r).toBeLessThan(next.y + 0.5)
+          }
+        })
+        expect(packFaults(p, width).closest).toBeGreaterThan(4)
+      }
+    }
+  })
+
   it('draws one series as a band across the frame', () => {
     const medical = items.filter((i) => i.group === 'M')
     const p = packPlates(medical, { ...wide, base: plateRadius(1272, true) })

@@ -4,8 +4,13 @@
 // - On a touch screen a first tap does the same and a second tap opens the sheet.
 // - A series filter link slides the plates to where the next page draws them (the layout is the same for the same
 //   width), then follows the link. With reduced motion everything jumps to its place at once.
+// - Voronoi in the paper between (board V-18, 10 Dec 2026): on the main index, links between neighbouring plates of
+//   a series, redrawn on every frame; on a series page, fine cells round the pictures, drawn off the page's thread
+//   (src/client/cells.worker.ts), which fade while the plates move and come back round their new places. The
+//   lines' code (src/lib/cells.ts, with d3-delaunay) is its own file, fetched only on these pages.
 // The cards stay below for reading, the keyboard and screen readers, so the plates are skipped by both.
 import { PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate } from '../lib/pack'
+import type { CellRequest } from './cells.worker'
 
 const HEAD = PACK.head
 const MOVE_MS = 260
@@ -41,7 +46,14 @@ export function setUpPack() {
   tag.hidden = true
   const labels = document.createElement('div')
   labels.className = 'pack-names'
-  frame.append(labels, leader, ...all)
+  // the Voronoi lines, under the plates: links on the main index, fine cells on a series page
+  const art = root.dataset.art === 'links' || root.dataset.art === 'cells' ? root.dataset.art : null
+  const lines = document.createElementNS(svgNs, 'svg')
+  lines.classList.add('pack-art')
+  if (art) lines.classList.add(`is-${art}`)
+  const path = document.createElementNS(svgNs, 'path')
+  lines.append(path)
+  frame.append(labels, lines, leader, ...all)
   root.replaceChildren(frame, tag)
   root.hidden = false
   // the inline script after the pack (RESERVE_SCRIPT) held the frame's room from the height table; the frame takes over
@@ -53,6 +65,8 @@ export function setUpPack() {
   let focus: string | null = null
   const focused = new Map<string, Packed>()
   let anim = 0
+  // set while the plates move: the fine cells wait for them to stop
+  let moving = false
   // set while a filter link's slide runs: nothing may cancel it, or the link is never followed
   let leaving = false
   // where each plate is drawn now, so a move that starts mid-move starts from there
@@ -62,8 +76,13 @@ export function setUpPack() {
   let held = parseFloat(root.style.height) || 0
 
   const options = (width: number, list: PackItem[]): PackOptions => packOptions(width, list, order)
+  // with links, each picture is drawn smaller than its plate, so the links between show
+  const scaleFor = (kind: string | null) => (kind === 'links' ? PACK.picture : 1)
+  let lib: typeof import('../lib/cells') | null = null
+  let scale = scaleFor(art)
 
-  function draw(at: Map<string, Plate>, fade?: Map<string, number>) {
+  function draw(at: Map<string, Plate>, fade?: Map<string, number>, k = scale) {
+    if (art === 'links' && lib) path.setAttribute('d', lib.linkPath({ plates: [...at.values()].map((p) => ({ ...p, r: p.r * (k / PACK.picture) })) }))
     for (const [key, a] of plateOf) {
       const p = at.get(key)
       if (!p) {
@@ -73,9 +92,10 @@ export function setUpPack() {
       }
       drawn.set(key, p)
       a.hidden = false
-      a.style.left = `${String(p.x - p.r)}px`
-      a.style.top = `${String(p.y - p.r)}px`
-      a.style.width = a.style.height = `${String(2 * p.r)}px`
+      const r = p.r * k
+      a.style.left = `${String(p.x - r)}px`
+      a.style.top = `${String(p.y - r)}px`
+      a.style.width = a.style.height = `${String(2 * r)}px`
       a.style.opacity = fade?.has(key) ? String(fade.get(key)) : ''
       a.classList.toggle('is-focus', key === focus)
     }
@@ -101,14 +121,21 @@ export function setUpPack() {
     )
   }
 
-  /** Moves the plates from where they are to `to`, fading out those `to` leaves out. */
-  function move(to: Packed, ms: number, done?: () => void) {
+  /**
+   * Moves the plates from where they are to `to`, fading out those `to` leaves out. With `toScale`, the pictures
+   * also grow or shrink to that share of their plates on the way (a filter link to a page with the other lines).
+   */
+  function move(to: Packed, ms: number, done?: () => void, toScale = scale) {
     cancelAnimationFrame(anim)
     const from = new Map(drawn)
     const target = new Map(to.plates.map((p) => [p.key, p]))
     const leaving = [...from.keys()].filter((k) => !target.has(k))
+    const k0 = scale
+    moving = true
     const finish = () => {
+      moving = false
       shown = target
+      scale = toScale
       draw(shown)
       done?.()
     }
@@ -133,7 +160,7 @@ export function setUpPack() {
         at.set(k, { ...a, r: a.r * (1 - e) })
         fade.set(k, 1 - e)
       }
-      draw(at, fade)
+      draw(at, fade, k0 + (toScale - k0) * e)
       if (t < 1) anim = requestAnimationFrame(frameAt)
       else finish()
     }
@@ -176,8 +203,8 @@ export function setUpPack() {
     }
     // a leader from the plate's edge, up and out to the side with more room, then the title block
     const right = p.x < o.width * 0.6
-    const ex = p.x + (right ? 1 : -1) * p.r * 0.72
-    const ey = p.y - p.r * 0.72
+    const ex = p.x + (right ? 1 : -1) * p.r * scale * 0.72
+    const ey = p.y - p.r * scale * 0.72
     const kx = ex + (right ? 40 : -40)
     const w = Math.min(420, o.width * 0.45)
     tag.style.width = `${String(w)}px`
@@ -204,7 +231,69 @@ export function setUpPack() {
       focused.set(key, to)
     }
     showTag(key, to)
-    move(to, MOVE_MS)
+    if (art === 'cells') {
+      lines.classList.add('is-stale')
+      wantCells(key ?? '', to)
+    }
+    move(to, MOVE_MS, () => {
+      showCells()
+    })
+  }
+
+  // The fine cells (series pages): one path per layout, the plain one and each pointed at, made by the worker and
+  // kept for this width. Only the newest layout asked for waits, so a pointer sweeping over plates doesn't queue.
+  const cellsMade = new Map<string, string>()
+  let worker: Worker | null | undefined
+  let busy = false
+  let wanted: { key: string; p: Packed } | null = null
+  let generation = 0
+  let requestId = 0
+  const waiting = new Map<number, (d: string) => void>()
+  function makeCells(p: Packed): Promise<string> {
+    const cellOptions = { width: o.width, head: HEAD, stack: o.stack }
+    if (worker === undefined) {
+      try {
+        worker = new Worker(new URL('./cells.worker.ts', import.meta.url), { type: 'module' })
+        worker.onmessage = (e: MessageEvent<{ id: number; d: string }>) => {
+          waiting.get(e.data.id)?.(e.data.d)
+          waiting.delete(e.data.id)
+        }
+      } catch {
+        worker = null
+      }
+    }
+    const made = lib
+    if (!worker) return new Promise((done) => setTimeout(() => done(made ? made.cellPath(p, cellOptions) : ''), 0))
+    const id = ++requestId
+    const request: CellRequest = { id, p: { plates: p.plates, height: p.height, labels: p.labels }, o: cellOptions }
+    worker.postMessage(request)
+    return new Promise((done) => waiting.set(id, done))
+  }
+  function wantCells(key: string, p: Packed) {
+    wanted = cellsMade.has(key) ? null : { key, p }
+    pump()
+  }
+  function pump() {
+    if (busy || !wanted) return
+    const { key, p } = wanted
+    wanted = null
+    busy = true
+    const gen = generation
+    void makeCells(p).then((d) => {
+      busy = false
+      if (gen !== generation) return
+      cellsMade.set(key, d)
+      showCells()
+      pump()
+    })
+  }
+  /** Shows the cells for the plates as they now stand, once the move has ended and the worker has made them. */
+  function showCells() {
+    if (art !== 'cells' || leaving || moving) return
+    const d = cellsMade.get(focus ?? '')
+    if (d === undefined) return
+    path.setAttribute('d', d)
+    lines.classList.remove('is-stale')
   }
 
   function build() {
@@ -221,10 +310,27 @@ export function setUpPack() {
     drawNames(layout)
     showTag(null, layout)
     shown = new Map(layout.plates.map((p) => [p.key, p]))
+    scale = scaleFor(art)
+    lines.classList.remove('is-leaving')
     draw(shown)
+    if (art === 'cells') {
+      // a new width: the cells made for the old one no longer fit
+      generation++
+      busy = false
+      cellsMade.clear()
+      path.removeAttribute('d')
+      lines.classList.add('is-stale')
+      wantCells('', layout)
+    }
   }
 
   build()
+  if (art)
+    void import('../lib/cells').then((m) => {
+      lib = m
+      if (art === 'links' && !moving) draw(shown)
+      if (art === 'cells' && worker === null) build()
+    })
   let lastWidth = frame.clientWidth
   new ResizeObserver(() => {
     if (frame.clientWidth === lastWidth || leaving) return
@@ -273,9 +379,16 @@ export function setUpPack() {
       showTag(null, to)
       frame.style.height = `${String(Math.max(to.height, layout.height))}px`
       labels.replaceChildren()
-      move(to, LEAVE_MS, () => {
-        location.href = link.href
-      })
+      // the lines fade as the plates go; the pictures take the size the next page draws them at
+      lines.classList.add('is-leaving')
+      move(
+        to,
+        LEAVE_MS,
+        () => {
+          location.href = link.href
+        },
+        scaleFor(field ? 'cells' : 'links'),
+      )
     })
   }
   addEventListener('pageshow', (e) => {

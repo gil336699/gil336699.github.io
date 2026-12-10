@@ -42,6 +42,12 @@ describe('the live site', () => {
     for (const f of fields) expect(keys.has(f), f).toBe(true)
   })
 
+  it('draws links on the main work index and fine cells on each series page (board V-18, src/client/pack.ts)', () => {
+    const art = (path: string) => /<div class="pack" data-pack="[^"]*" data-art="([a-z]+)"/.exec(live.find((p) => p.path === path)?.html ?? '')?.[1]
+    expect(art('/work/')).toBe('links')
+    for (const f of ['medical', 'design', 'fun', 'studio']) expect(art(`/work/${f}/`), f).toBe('cells')
+  })
+
   it.each(live.map((p) => [p.path, p] as const))('%s has one h1, a unique title and a description', (_, page) => {
     expect(page.html.match(/<h1[ >]/g)).toHaveLength(1)
     expect(page.description.length).toBeGreaterThan(10)

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0 2026-12-10
+
+Voronoi on the work index (board V-18). Gil picked Delaunay links for the main index and fine cells for each series page.
+
+- **Links on the main work index.** Hairlines join each plate to its neighbours in its series, along the Delaunay triangulation of their centres, so a series reads as one connected drawing. The pictures are drawn a little smaller inside their plates so the links show, and the links follow the plates on every frame as a plate grows and its neighbours make room. Before, the plates sat on empty paper.
+- **Fine cells on each series page.** Voronoi cells pack tight round each picture and grow larger away from it, as in Voronoi Studio's density gradient, and at each series' edge the cells round into bubbles, gathered like a raft of soap bubbles. While the plates move the cells fade, then come back drawn round the new places. They're drawn off the page's thread, in 45 to 120 ms on a laptop and 0.4 s on a phone-speed processor, so pointing stays smooth. With reduced motion they change at once.
+- **A tapped plate no longer covers a series' name on a phone.** Before, its series could be pushed up over its own name or down into the next one.
+- The lines' code is its own file, fetched only on the work pages; the script every page loads grew by 0.7 KB.
+
 ## 0.15.4 2026-12-10
 
 23 new sheets and a tool page from a search of Gil's computer for work not yet shown. Gil asked to include it all: design experiments grouped on shared sheets, strong pieces on their own, and every picture touched up to gallery grade.

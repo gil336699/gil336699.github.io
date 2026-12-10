@@ -39,7 +39,8 @@ export interface Packed {
   labels: { group: string; x: number; y: number; count: number }[]
 }
 
-export const PACK = { gap: 6, grow: 2.4, steps: 700, settle: 220, stackBelow: 700, head: 34 } as const
+// `picture`: with links between them (board V-18), each picture is drawn this share of its plate, so the links show
+export const PACK = { gap: 6, grow: 2.4, steps: 700, settle: 220, stackBelow: 700, head: 34, picture: 0.86 } as const
 
 /** A plate's radius for a frame this wide: about 40 px on a wide screen, less on a narrow one. */
 export function plateRadius(width: number, single: boolean): number {
@@ -104,8 +105,11 @@ export const RESERVE_SCRIPT =
 
 const radius = (p: PackItem, o: PackOptions) => o.base * (p.key === o.focus ? (o.grow ?? PACK.grow) : 1)
 
-/** Pushes overlapping plates apart and pulls each towards its group's centre, `steps` times. */
-function relax(plates: Plate[], centres: Map<string, [number, number]>, o: PackOptions, steps: number, single: boolean, floor?: [number, number], still?: string) {
+/**
+ * Pushes overlapping plates apart and pulls each towards its group's centre, `steps` times. With `bands`, each
+ * group's plates stay between the top and bottom given for that group.
+ */
+function relax(plates: Plate[], centres: Map<string, [number, number]>, o: PackOptions, steps: number, single: boolean, bands?: Map<string, [number, number]>, still?: string) {
   const gap = o.gap ?? PACK.gap
   // A single group is drawn wide, as a band across the frame; stacked groups a little narrower than tall.
   const kx = single ? 0.08 : o.stack ? 1.4 : 0.7
@@ -147,7 +151,8 @@ function relax(plates: Plate[], centres: Map<string, [number, number]>, o: PackO
     for (const p of plates) {
       if (still !== undefined && p.group !== still) continue
       p.x = Math.min(o.width - p.r - 2, Math.max(p.r + 2, p.x))
-      if (floor) p.y = Math.min(floor[1] - p.r - 2, Math.max(floor[0] + p.r, p.y))
+      const band = bands?.get(p.group)
+      if (band) p.y = Math.min(band[1] - p.r - 2, Math.max(band[0] + p.r, p.y))
     }
   }
 }
@@ -196,7 +201,13 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
       if (mine.length) centres.set(g, [mine.reduce((a, p) => a + p.x, 0) / mine.length, mine.reduce((a, p) => a + p.y, 0) / mine.length])
     }
     const focusGroup = items.find((i) => i.key === o.focus)?.group
-    relax(plates, centres, o, PACK.settle, single, [o.head, from.height], focusGroup)
+    // each series keeps below its name; stacked, it also keeps above the next series' name
+    const bands = new Map<string, [number, number]>()
+    from.labels.forEach((l, i) => {
+      const next = o.stack ? from.labels[i + 1] : undefined
+      bands.set(l.group, [l.y + o.head, next ? next.y : from.height])
+    })
+    relax(plates, centres, o, PACK.settle, single, bands, focusGroup)
     return { plates, height: from.height, labels: from.labels }
   }
 

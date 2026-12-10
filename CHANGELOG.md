@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.2 2026-12-09
+
+A new journal entry, R-02. Gil asked for a post on how he and Claude made a molecular figure for a grant, showing the parts and the progress but not the finished figure, which is still confidential.
+
+- R-02 "Making a molecular figure with Claude": who did what, the kit of parts, how the parts become an Illustrator file, the mistakes each side caught, and five versions in one afternoon. The finished figure is not shown, and the post names no one.
+- Its five diagrams are SVGs drawn like the site's sheets, with redline clouds, numbered balloons and a CONFIDENTIAL stamp. Their lettering grows when a picture is shown small, so labels stay about 15 px on a phone and about 28 px on a desktop.
+
 ## 0.12.1 2026-12-09
 
 Fixes from three QA rounds on the 3D viewer (visitor, code review and UI/UX), with a fact-check of the model sheets. Gil asked for the QA, with the audience in mind.

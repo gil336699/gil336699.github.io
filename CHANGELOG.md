@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.15.2 2026-12-10
+
+A new journal entry, R-04. Gil asked for a post on the scaffold penholder, from its design to the print that came out whole.
+
+- R-04 "The penholder that snapped": how a Fusion profile became a scaffold of round struts in Remesh Studio, the 45° rule for what the A1 mini can print, why one strut of the first print curled about 72 mm up and the nozzle snapped it, what changed in the slicer (cooler, full fan, slower overhangs, a higher Z hop and tree supports inside the cup), why a 20 h 54 min preset gave way to one of 14 h 46 min, and the second print. It links to the model and its print profile on MakerWorld.
+- Its four diagrams are drawn in the site's own style: the 45° rule as a fan of angles, a half section of the egg from the model's measured profile, a strut curling over air, and the three print times. Five photos of the two prints, with their location data removed.
+
 ## 0.15.1 2026-12-10
 
 Fixes from three QAs of 0.15.0 (a visitor test, a developer review and a fact-check of every description against its picture).

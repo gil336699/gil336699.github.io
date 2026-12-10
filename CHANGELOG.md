@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.2 2026-12-10
+
+A new journal entry, R-03. Gil asked for a post on the standard he and Claude build web apps to.
+
+- R-03 "How Claude and I build web apps": the six steps of every round, the choices that stay with Gil, the two looks, the engine and the page, testing like a visitor, wedges, the rules with a story behind them, and shipping. A fact-check recounted its numbers, such as nine apps and 185 releases, against GitHub.
+- Its five diagrams are drawn in the site's own style: a loop of the six steps, Molecule Studio and Growth Studio with numbered balloons and a key, the page and the worker taking turns, and a wedge of nine molecule drawings with the share of ink under each.
+
 ## 0.13.1 2026-12-10
 
 R-02's diagrams, redrawn in the site's own drawing style. Gil said they didn't match the way the site draws things.

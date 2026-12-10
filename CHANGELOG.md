@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.15.4 2026-12-10
+
+23 new sheets and a tool page from a search of Gil's computer for work not yet shown. Gil asked to include it all: design experiments grouped on shared sheets, strong pieces on their own, and every picture touched up to gallery grade.
+
+- **Medical, M-125 to M-135:** a hip bone in carbon dust, the editorial cover "Let your heart rest", a baby skull painting, two neuron line studies, a mitochondrion line study, the brain in midline section, organ line drawings, four surgical instruments in 3D, the MS2 virus capsid from Molecule Studio, three mitochondria scenes, and a protein complex turning on a turntable.
+- **Design, D-211 and D-212:** a folding table in plan, elevation and exploded views, and two one-page explainers on reaction-diffusion and Voronoi diagrams.
+- **Fun projects, F-411 to F-420:** reaction-diffusion mitochondria in four colourways, the banknote poster Neuron 01, veins and rings, Turing and particle studies with two videos, brain folding grown in tests of Growth Studio's physics, the overhang test coupon and its grades, a rat sketch, six small studies, Milo, and a halftone self-portrait.
+- **Tools, T-309:** Molecule Studio gets its own page. Remesh Studio's page shows 1.14.0, where it said 1.12.0.
+- **More on live sheets:** the printed red scaffold penholder on F-401, four more pattern variations on F-405, two vector flames from December 2024 on F-408 (now 2023–2024), the two sketches before the MIF cover on M-113, and three material tests on M-111.
+- Every caption and alt text was checked against its picture and sources by a second reader. The credits for PDB 2MS2, the 2022 PNAS sleep study and Tallinen et al. 2016 were checked against the papers.
+- A site test now counts a sheet whose only video plays at the top. Before, it counted only videos under the picture, and failed on the protein turntable.
+
 ## 0.15.3 2026-12-10
 
 - R-04 links to the Scaffold Penholder's own page on MakerWorld, now that MakerWorld has approved it. Before, it linked to Gil's MakerWorld profile.

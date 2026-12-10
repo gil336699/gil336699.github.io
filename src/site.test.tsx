@@ -542,7 +542,10 @@ describe('the videos', () => {
       expect(brain).toContain(`/content/work/my-brain-mri/${f}`)
       expect(existsSync(join(root, 'content/work/my-brain-mri', f))).toBe(true)
     }
-    const withVideos = loadContent(join(root, 'content')).works.filter((w) => w.videos.length).map((w) => `/work/${w.slug}/`)
+    // A sheet whose only video plays at the top (topVideo) has an empty videos list, so count both.
+    const withVideos = loadContent(join(root, 'content'))
+      .works.filter((w) => w.videos.length > 0 || w.topVideo)
+      .map((w) => `/work/${w.slug}/`)
     expect(withVideos).toContain('/work/my-brain-mri/')
     expect(live.filter((p) => p.html.includes('data-video=')).map((p) => p.path).sort()).toEqual(withVideos.sort())
   })

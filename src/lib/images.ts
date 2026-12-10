@@ -69,3 +69,13 @@ export function readImage(path: string, alt: string, ctx: ImageContext): Img {
     height: size.height,
   }
 }
+
+/**
+ * The packed work index's small round picture of a sheet (board V-15): `<picture>.plate.webp`, a 256 px square
+ * cut from the middle of the picture. scripts/prerender.mjs makes it into dist/ as the build runs, so it is never
+ * stored in content/ or in this repository.
+ */
+export const PLATE = { suffix: '.plate.webp', size: 256, quality: 72 } as const
+export const plateOf = (src: string) => `${src}${PLATE.suffix}`
+/** The picture a plate is cut from, or null if `url` isn't a plate's address. */
+export const plateSource = (url: string) => (url.endsWith(PLATE.suffix) ? url.slice(0, -PLATE.suffix.length) : null)

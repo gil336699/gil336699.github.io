@@ -63,9 +63,13 @@ export function checkSheets(items: readonly Numbered[]): void {
   if (problems.length > 0) throw new Error(problems.join('\n'))
 }
 
-/** Gives journal posts revision numbers R-01, R-02 ... with the oldest post as R-01. Returns newest first. */
-export function withRevisions<T extends { date: string }>(posts: readonly T[]): (T & { rev: string })[] {
-  const oldestFirst = [...posts].sort((a, b) => a.date.localeCompare(b.date))
+/**
+ * Gives journal posts revision numbers R-01, R-02 ... with the oldest post as R-01. Returns newest first.
+ * Posts from the same day are numbered in slug order, so the numbers never depend on the order they were read in.
+ */
+export function withRevisions<T extends { date: string; slug: string }>(posts: readonly T[]): (T & { rev: string })[] {
+  const bySlug = (a: T, b: T) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0)
+  const oldestFirst = [...posts].sort((a, b) => a.date.localeCompare(b.date) || bySlug(a, b))
   const width = Math.max(2, String(oldestFirst.length).length)
   return oldestFirst
     .map((p, i) => ({ ...p, rev: `R-${String(i + 1).padStart(width, '0')}` }))

@@ -11,8 +11,8 @@ jobs:
     permissions: { contents: read }
     steps:
       - uses: actions/checkout@v4
-      # The park engines in vendor/ are public submodules.
-      - run: git submodule update --init vendor/voronoi-studio vendor/route-map-studio
+      # The engines in vendor/ (the park's, and Line Growth's for the home page) are public submodules.
+      - run: git submodule update --init vendor/voronoi-studio vendor/route-map-studio vendor/line-growth
       # content/ is private: fetched at the pinned commit with the read-only deploy key (see ci.yml). Only the built
       # site is published, as a Pages artifact; the content's files never go into this public repository.
       - id: content

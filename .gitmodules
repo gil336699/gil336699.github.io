@@ -7,3 +7,6 @@
 [submodule "content"]
 	path = content
 	url = https://github.com/gil336699/portfolio-content.git
+[submodule "vendor/line-growth"]
+	path = vendor/line-growth
+	url = https://github.com/gil336699/line-growth.git

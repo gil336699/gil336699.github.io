@@ -48,13 +48,23 @@ describe('sheet numbers', () => {
 
 describe('journal revisions', () => {
   it('numbers the oldest post R-01 and lists newest first', () => {
-    const posts = withRevisions([{ date: '2026-12-05' }, { date: '2026-11-25' }, { date: '2026-12-01' }])
+    const posts = withRevisions([{ date: '2026-12-05', slug: 'c' }, { date: '2026-11-25', slug: 'a' }, { date: '2026-12-01', slug: 'b' }])
     expect(posts.map((p) => `${p.rev} ${p.date}`)).toEqual(['R-03 2026-12-05', 'R-02 2026-12-01', 'R-01 2026-11-25'])
   })
 
   it('widens the number past 99 posts', () => {
-    const posts = withRevisions(Array.from({ length: 100 }, (_, i) => ({ date: `2026-01-01T${String(i).padStart(3, '0')}` })))
+    const posts = withRevisions(Array.from({ length: 100 }, (_, i) => ({ date: `2026-01-01T${String(i).padStart(3, '0')}`, slug: `p${i}` })))
     expect(posts[0]?.rev).toBe('R-100')
     expect(posts.at(-1)?.rev).toBe('R-001')
+  })
+
+  it('numbers posts from the same day by slug, whatever order they come in', () => {
+    const a = { date: '2026-12-09', slug: 'making-a-molecular-figure' }
+    const b = { date: '2026-12-09', slug: 'how-claude-and-i-build-web-apps' }
+    const older = { date: '2026-12-01', slug: 'zebra' }
+    const numbers = (posts: { slug: string; rev: string }[]) => posts.map((p) => `${p.rev} ${p.slug}`)
+    const expected = ['R-03 making-a-molecular-figure', 'R-02 how-claude-and-i-build-web-apps', 'R-01 zebra']
+    expect(numbers(withRevisions([a, b, older]))).toEqual(expected)
+    expect(numbers(withRevisions([older, b, a]))).toEqual(expected)
   })
 })

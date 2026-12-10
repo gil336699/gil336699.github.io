@@ -6,8 +6,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      # The park engines in vendor/ are public submodules.
-      - run: git submodule update --init vendor/voronoi-studio vendor/route-map-studio
+      # The engines in vendor/ (the park's, and Line Growth's for the home page) are public submodules.
+      - run: git submodule update --init vendor/voronoi-studio vendor/route-map-studio vendor/line-growth
       # content/ (texts, pictures and models) is a private submodule. It is fetched at the commit this one pins, with
       # a read-only deploy key on gil336699/portfolio-content, kept in this repository's CONTENT_DEPLOY_KEY secret.
       - id: content

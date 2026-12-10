@@ -3,12 +3,13 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import sharp from 'sharp'
 
 const root = resolve(import.meta.dirname, '..')
 const dist = join(root, 'dist')
 const ssr = join(root, 'dist-ssr')
 
-const { renderSite, renderParks, fillTemplate, contentFiles, brokenLinks, hasLocation } = await import(pathToFileURL(join(ssr, 'entry-server.js')).href)
+const { renderSite, renderParks, fillTemplate, contentFiles, brokenLinks, hasLocation, plateSource, plateSpec } = await import(pathToFileURL(join(ssr, 'entry-server.js')).href)
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
 const pages = renderSite(join(root, 'content'))
 
@@ -23,8 +24,22 @@ for (const page of pages) {
 
 // Copy only the pictures, videos and models the published pages use, so a draft's files never go live.
 // contentFiles stops the build if a page points at a draft's file or at anything else under content/.
+// A plate of the packed work index (board V-15) is made here from its picture: a square from the middle, as small
+// as the index needs, so the index never fetches the full pictures.
 const used = contentFiles(written)
+let plates = 0
 for (const url of used) {
+  const source = plateSource(url)
+  if (source) {
+    const from = join(root, source)
+    if (!existsSync(from)) throw new Error(`A page uses ${url}, but there is no picture ${source} to cut it from`)
+    if (hasLocation(readFileSync(from))) throw new Error(`${source} has GPS location data, which would show where it was taken`)
+    const to = join(dist, url)
+    mkdirSync(dirname(to), { recursive: true })
+    await sharp(from).resize(plateSpec.size, plateSpec.size, { fit: 'cover' }).webp({ quality: plateSpec.quality }).toFile(to)
+    plates++
+    continue
+  }
   const from = join(root, url)
   if (!existsSync(from)) throw new Error(`A page uses ${url}, but there is no such file`)
   // Pictures in the Markdown are checked as they are read; this also catches one written as raw HTML.
@@ -56,4 +71,4 @@ const isFile = (p) => existsSync(p) && statSync(p).isFile()
 const broken = brokenLinks(written, (path) => isFile(join(dist, path)) || isFile(join(dist, path, 'index.html')))
 if (broken.length) throw new Error(`These addresses lead nowhere on the built site:\n  ${broken.join('\n  ')}`)
 
-console.log(`Prerendered ${pages.length} pages and ${parks.length} parks, copied ${used.size} pictures, videos and models, and checked every link.`)
+console.log(`Prerendered ${pages.length} pages and ${parks.length} parks, copied ${used.size - plates} pictures, videos and models, made ${plates} plates for the work index, and checked every link.`)

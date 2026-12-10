@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 2026-12-10
+
+Packing and growth, the second of three playground releases (board V-15). Gil picked the packed index above the cards, seeds with the rule on phones, and red ink.
+
+- **Packed work index.** Above the cards on the work index, every sheet is a round plate, gathered by series under the series' names. Point at a plate and it grows while its neighbours make room, and a leader names it in a title block with its sheet number and series. On a touch screen a first tap does that and a second opens the sheet. A series filter slides the plates to where the next page draws them, then goes there. The cards stay below for reading, the keyboard and screen readers. The plates are 256 px copies made by the build, 317 KB for all 37, where the full pictures come to 15.7 MB. The page holds the room the plates need before they arrive, so the cards don't jump down, and without JavaScript the plates aren't fetched. Before, the work index was cards only.
+- **Growth line.** On the home page, Line Growth's own engine grows a red coral on the hero's empty paper, keeping off the headline, the words under it and the plate, and stops when the line has its length, in about 3 seconds. A click on empty paper plants another seed, up to six. While a coral grows the pointer is a hole too, drawn as a dashed ring, and the line bends away from it. A phone's hero has no empty paper, so there the rule under it grows instead, starting from both ends. It runs in Line Growth's own worker, so scrolling stays smooth, and it pauses when scrolled out of sight. With reduced motion the line appears finished, without the growing, and without JavaScript the page is as before. A credit under the hero links to Line Growth. Before, the hero was still.
+- **Journal numbers.** Two posts from the same day are now numbered by their folder name, so their R numbers are the same on every computer. Before, the numbering relied on the folders being read in name order. Today's numbers, R-01 to R-03, don't change.
+
 ## 0.13.2 2026-12-10
 
 A new journal entry, R-03. Gil asked for a post on the standard he and Claude build web apps to.

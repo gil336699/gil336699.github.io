@@ -1,0 +1,31 @@
+{
+  // Line Growth's engine and worker (a git submodule in vendor/line-growth), for the growth line on the home page,
+  // checked as their own project with the engine's settings, as tsconfig.park.json does for the park's engines:
+  // Line Growth is strict but doesn't use noUncheckedIndexedAccess. The site uses these files through their
+  // declarations.
+  "compilerOptions": {
+    "composite": true,
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.growth.tsbuildinfo",
+    "outDir": "./node_modules/.tmp/growth",
+    "emitDeclarationOnly": true,
+    "target": "ES2022",
+    "lib": ["ES2022", "DOM"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "isolatedModules": true,
+    "skipLibCheck": true,
+    "types": []
+  },
+  // only the files the home page reaches (tsc lists any it misses)
+  "files": [
+    "vendor/line-growth/src/growth/autotune.ts",
+    "vendor/line-growth/src/growth/boundary.ts",
+    "vendor/line-growth/src/growth/engine.ts",
+    "vendor/line-growth/src/growth/geometry.ts",
+    "vendor/line-growth/src/lib/smooth.ts",
+    "vendor/line-growth/src/worker/client.ts",
+    "vendor/line-growth/src/worker/growth.worker.ts",
+    "vendor/line-growth/src/worker/runner.ts"
+  ]
+}

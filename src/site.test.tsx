@@ -38,7 +38,17 @@ describe('the live site', () => {
   })
 
   it.each(live.map((p) => [p.path, p] as const))('%s gives every image a description and a size', (_, page) => {
-    for (const [tag] of page.html.matchAll(/<img [^>]+>/g)) {
+    // the packed index's plates are a second way to the cards' sheets, hidden from screen readers: no description
+    const html = page.html.replace(/<div class="pack" [^>]*aria-hidden="true"[^>]*>[\s\S]*?<\/div><script>/, (pack) => {
+      for (const [tag] of pack.matchAll(/<img [^>]+>/g)) {
+        expect(tag, tag).toMatch(/ alt="" /)
+        // and no src: with scripts off, browsers load lazy pictures at once, so the address waits in data-src
+        expect(tag, tag).toMatch(/ data-src="\/content\/[^"]+\.plate\.webp"/)
+        expect(tag, tag).not.toMatch(/\ssrc=/)
+      }
+      return ''
+    })
+    for (const [tag] of html.matchAll(/<img [^>]+>/g)) {
       expect(tag, tag).toMatch(/ alt="[^"]+"/)
       expect(tag, tag).toMatch(/ width="\d+" height="\d+"/)
       const src = /src="([^"]+)"/.exec(tag)?.[1] ?? ''

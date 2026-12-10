@@ -41,7 +41,8 @@ export function setUpZoneCursor(): void {
 
   function show() {
     frame = 0
-    if (!at) return hide()
+    // the packed work index has its own callout, so the zone readout steps aside there (board V-15)
+    if (!at || at.over?.closest('.pack')) return hide()
     const top = sheet!.querySelector<HTMLElement>('.zone-strip[data-edge="top"]')
     const left = sheet!.querySelector<HTMLElement>('.zone-strip[data-edge="left"]')
     if (!top || !left || top.offsetParent === null) return hide()

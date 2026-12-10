@@ -19,5 +19,5 @@
   "include": ["src"],
   // the park generator and its engines are their own project, with the engines' settings (tsconfig.park.json)
   "exclude": ["src/park", "src/lib/keyplan.ts"],
-  "references": [{ "path": "./tsconfig.park.json" }]
+  "references": [{ "path": "./tsconfig.park.json" }, { "path": "./tsconfig.growth.json" }]
 }

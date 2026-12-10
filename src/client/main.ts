@@ -3,7 +3,9 @@
 // to the top of the window once the header has scrolled away, with a copy of the key plan in the window's
 // bottom-right corner on wide screens until the foot of the sheet comes into view. On a sheet with a 3D
 // model it also loads the viewer (with three.js) as its own file, only when the model comes into view, and on a
-// sheet with videos it plays them (src/client/videos.ts). Everything else is plain HTML.
+// sheet with videos it plays them (src/client/videos.ts). On the work index it packs the plates (src/client/pack.ts),
+// and on the home page it loads the growth line (src/client/growth.ts) as its own file once the page has drawn.
+// Everything else is plain HTML.
 import { cornerCopy, parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
 import { NOMINAL_PX_PER_MM, barFor, fieldEdges, zoneLetter } from '../lib/zones'
@@ -11,6 +13,7 @@ import { setUpVideos } from './videos'
 import { setUpDetails } from './detail'
 import { setUpZoneCursor } from './zonecursor'
 import { setUpFullView } from './fullview'
+import { setUpPack } from './pack'
 
 document.documentElement.classList.add('js')
 
@@ -198,6 +201,20 @@ setUpVideos()
 setUpDetails()
 setUpFullView()
 setUpZoneCursor()
+setUpPack()
+
+// ---- the growth line on the home page (src/client/growth.ts): its own file, loaded after the page has drawn ----
+function setUpGrowth() {
+  const hero = document.querySelector<HTMLElement>('.hero')
+  if (!hero) return
+  const go = () =>
+    setTimeout(() => {
+      import('./growth').then((m) => m.startGrowth(hero)).catch(() => undefined) // no growth line: the page is as it was
+    }, 150)
+  if (document.readyState === 'complete') go()
+  else addEventListener('load', go, { once: true })
+}
+setUpGrowth()
 
 // ---- the pinned title strip: shown once the header has scrolled up out of the window ----
 function setUpStrip() {

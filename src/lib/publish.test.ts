@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addresses, brokenLinks, contentFiles } from './publish'
+import { plateOf, plateSource } from './images'
 
 const page = (path: string, html: string) => ({ path, html })
 
@@ -25,5 +26,14 @@ describe('what the build publishes', () => {
     const exists = (p: string) => files.has(p) || files.has(`${p}index.html`)
     const html = '<a href="/work/a/">a</a><a href="/work/draft/">d</a><img src="./notes.pdf"><img src="/content/work/a/x.jpg"><a href="https://example.org/">e</a><a href="#main">m</a><a href="mailto:x@example.org">x</a>'
     expect(brokenLinks([page('/work/a/', html)], exists)).toEqual(['/work/a/: /work/draft/', '/work/a/: ./notes.pdf'])
+  })
+
+  it('publishes the packed index’s plates of published pictures only, and knows which picture each is cut from (board V-15)', () => {
+    const plate = plateOf('/content/work/a/seeds.jpg')
+    expect(plate).toBe('/content/work/a/seeds.jpg.plate.webp')
+    expect(plateSource(plate)).toBe('/content/work/a/seeds.jpg')
+    expect(plateSource('/content/work/a/seeds.jpg')).toBeNull()
+    expect([...contentFiles([page('/work/', `<img src="${plate}">`), page('/work/a/', '')])]).toEqual([plate])
+    expect(() => contentFiles([page('/work/', `<img src="${plateOf('/content/work/draft/x.jpg')}">`)])).toThrow(/belongs to a draft/)
   })
 })

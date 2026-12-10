@@ -3,6 +3,8 @@ import type { CSSProperties } from 'react'
 import type { Content, Post, Tool, Work } from '../lib/content'
 import { formatDate } from '../lib/format'
 import { SERIES, type Field } from '../lib/sheets'
+import { PLATE, plateOf } from '../lib/images'
+import { heightTable, RESERVE_SCRIPT } from '../lib/pack'
 import type { Model } from '../lib/models'
 import type { Video } from '../lib/videos'
 import { secondsLine, timeBlocks } from '../lib/videobar'
@@ -10,6 +12,8 @@ import { LOOK_NAMES, firstLook, looksFor, VIEWS, VIEW_NAMES, megabytes, sizeLine
 import { Card, PageHead, Picture, PlateTb, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
 
 const FIELD_NAME: Record<Field, string> = { medical: 'Medical', design: 'Design', fun: 'Fun' }
+/** The series in the legend's order; the packed index lays its groups out in the same order. */
+const LEGEND = ['medical', 'design', 'tools', 'fun'] as const
 
 export type Filter = 'all' | Field
 
@@ -117,6 +121,41 @@ export function HomePage({ c }: { c: Content }) {
   )
 }
 
+/**
+ * The packed work index (board V-15, Q1): every sheet as a round plate above the cards, packed by series by
+ * src/client/pack.ts. It is a second way to the same sheets, for the pointer, so screen readers and the keyboard
+ * skip it and use the cards. Without a script it stays hidden. Every published sheet is here, those of other
+ * series hidden, so a filter link can slide the plates to where the next page draws them.
+ */
+function PackIndex({ c, filter }: { c: Content; filter: Filter }) {
+  // the frame's height at every width, so the page can hold its room before the plates are packed (src/lib/pack.ts)
+  const items = c.works.filter((w) => filter === 'all' || w.field === filter).map((w) => ({ key: w.sheet, group: SERIES[w.field].letter }))
+  const heights = heightTable(items, LEGEND.map((s) => SERIES[s].letter))
+  return (
+    <>
+      <div className="pack" data-pack hidden aria-hidden="true" data-heights={JSON.stringify(heights)}>
+        {c.works.map((w) => (
+          <a
+            key={w.slug}
+            className={`pack-plate mat-${w.mat}`}
+            href={`/work/${w.slug}/`}
+            tabIndex={-1}
+            data-group={SERIES[w.field].letter}
+            data-no={w.sheet}
+            data-title={w.title}
+            data-field={FIELD_NAME[w.field]}
+            hidden={filter !== 'all' && w.field !== filter}
+          >
+            {/* the address waits in data-src for src/client/pack.ts: without scripts, browsers load even lazy pictures */}
+            <img data-src={plateOf(w.image.src)} alt="" width={PLATE.size} height={PLATE.size} loading="lazy" decoding="async" />
+          </a>
+        ))}
+      </div>
+      <script dangerouslySetInnerHTML={{ __html: RESERVE_SCRIPT }} />
+    </>
+  )
+}
+
 export function WorkIndexPage({ c, filter }: { c: Content; filter: Filter }) {
   const shown = filter === 'all' ? c.works : c.works.filter((w) => w.field === filter)
   return (
@@ -128,7 +167,7 @@ export function WorkIndexPage({ c, filter }: { c: Content; filter: Filter }) {
         <Filters on={filter} />
       </SectionHead>
       <dl className="legend" aria-label="Sheet series">
-        {(['medical', 'design', 'tools', 'fun'] as const).map((s) => (
+        {LEGEND.map((s) => (
           <div key={s}>
             <dt className="mono">
               {SERIES[s].letter}-{SERIES[s].base}
@@ -137,6 +176,7 @@ export function WorkIndexPage({ c, filter }: { c: Content; filter: Filter }) {
           </div>
         ))}
       </dl>
+      {shown.length > 1 ? <PackIndex c={c} filter={filter} /> : null}
       {shown.length > 0 ? (
         <div className="cards three">
           {shown.map((w, i) => (

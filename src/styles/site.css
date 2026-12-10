@@ -277,6 +277,15 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 }
 .hero-text { margin-top: var(--space-m); font-size: var(--step-1); color: var(--ink-2); max-width: 34em; text-wrap: pretty; }
 .hero-plate { grid-column: 8 / 13; }
+/* the growth line (board V-15, Q2 and Q3): red coral on the hero's empty paper, drawn by src/client/growth.ts */
+.hero.has-growth { position: relative; }
+.hero.can-plant { cursor: crosshair; }
+.grow-line { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.grow-line path { fill: none; stroke: var(--red); stroke-width: 1; stroke-linejoin: round; }
+.grow-line .grow-hole { fill: none; stroke: var(--ink-2); stroke-width: var(--rule); stroke-dasharray: 4 4; }
+.grow-note { position: absolute; left: 0; bottom: var(--space-s); margin: 0; font: var(--step-note) var(--mono); color: var(--ink-2); }
+.grow-note a { color: inherit; }
+.hero.grow-rule .grow-note { left: 50%; bottom: auto; transform: translateX(-50%); line-height: 1.2; white-space: nowrap; }
 .hero-plate .plate { aspect-ratio: 1 / 1; }
 .plate-link { display: block; }
 
@@ -357,6 +366,31 @@ html.fv-open { overflow: hidden; }
 .tag .end { font: var(--step--1) var(--mono); color: var(--ink-2); }
 .tag .title { text-decoration: none; overflow-wrap: anywhere; }
 
+/* The packed work index (board V-15, Q1): every sheet a round plate, packed by series by src/client/pack.ts. The
+   page brings it hidden, so without a script nothing changes; the outline thickens 2.5 times on the plate pointed
+   at, as an outline does on a drawing. */
+.pack { position: relative; margin: 0 0 var(--space-m); }
+.pack-frame { position: relative; border: var(--rule) solid var(--line); background: var(--paper); }
+/* the empty frame, held at its packed height by the inline script until the plates are drawn */
+.pack.is-held { border: var(--rule) solid var(--line); background: var(--paper); }
+.pack.is-held > * { display: none; }
+.pack-plate { position: absolute; display: block; box-sizing: border-box; border-radius: 50%; overflow: hidden;
+  border: var(--rule) solid var(--ink); background: var(--mat); }
+.pack-plate.mat-black { background: var(--mat-black); }
+.pack-plate[hidden], .pack-tag[hidden] { display: none; }
+.pack-plate img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.pack-plate.is-focus { border-width: calc(2.5 * var(--rule)); z-index: 2; }
+.pack-names { position: absolute; inset: 0; pointer-events: none; }
+.pack-name { position: absolute; transform: translateX(-50%); padding-top: var(--space-2xs); white-space: nowrap; font: var(--step--1) var(--mono); }
+.pack-name .no { color: var(--red); }
+.pack-count { color: var(--ink-2); }
+.pack-leader { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; z-index: 3; }
+.pack-leader polyline { fill: none; stroke: var(--ink); stroke-width: var(--rule); }
+.pack-leader circle { fill: var(--ink); }
+.pack-tag { position: absolute; z-index: 3; transform: translateY(-50%); background: var(--paper); border-top: var(--rule) solid var(--line); pointer-events: none; }
+.pack-tag.is-below { position: static; transform: none; border-top: 0; pointer-events: auto; }
+.pack-tag .end { color: var(--ink-2); font-family: var(--mono); }
+.pack-tag a.end { color: var(--ink); font-family: var(--sans); text-decoration: underline; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--gutter); padding-bottom: var(--space-2xl); }
 .cards.four { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
 .card { position: relative; display: flex; flex-direction: column; }
@@ -832,7 +866,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 .iso { display: none; }
 @media print {
   .zone-tag, .zone-hair { display: none !important; }
-  .detail-layer, .plate-tb, .full-view, .model-key { display: none; }
+  .detail-layer, .plate-tb, .full-view, .model-key, .pack, .grow-line, .grow-note { display: none; }
   @page { size: A3 landscape; margin: 0; }
   :root {
     --page: #ffffff; --paper: #ffffff; --ink: #111111; --ink-2: #5c5c5c; --line: #111111; --hair: #d6d6d6; --red: #b3261e;

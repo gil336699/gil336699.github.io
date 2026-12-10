@@ -428,6 +428,9 @@ html.fv-open { overflow: hidden; }
   .filters a { padding: 0 var(--space-2xs); }
   .filters .has-tip { flex: 1 1 auto; }
   .filters .has-tip a { width: 100%; justify-content: center; }
+  /* every button, the first of each row too, shares its edges, so a second row lines up and its rule isn't doubled */
+  .filters { padding: 0 0 1px 1px; }
+  .filters .has-tip a, .filters .has-tip:first-child a { margin: 0 0 -1px -1px; }
 }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-l); margin: calc(-1 * var(--space-2xs)) 0 var(--space-m); font-size: var(--step-ui); color: var(--ink-2); }
@@ -445,6 +448,11 @@ html.fv-open { overflow: hidden; }
 .big-plate { margin-bottom: var(--space-xl); }
 .big-plate .plate { aspect-ratio: auto; padding: var(--space-l); }
 .big-plate img { max-height: 78vh; }
+/* on screen a big picture's width comes from its file's size (src/components/parts.tsx), so its room is held before
+   the file arrives: never wider than the plate, than its own pixels, or than 78vh tall allows */
+@media screen {
+  .big-plate img[style] { width: min(100%, var(--w), calc(78vh * var(--ar))); }
+}
 /* a sheet whose video plays at the top: the video in the picture's place, the picture kept for print */
 .big-plate .top-video { margin-inline: auto; }
 .big-plate .print-plate { display: none; }

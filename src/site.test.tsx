@@ -23,6 +23,25 @@ describe('the live site', () => {
     }
   })
 
+  it.each(live.filter((p) => /^\/work\/[^/]+\/$/.test(p.path) && p.html.includes('<figure class="big-plate">')).map((p) => [p.path, p] as const))(
+    '%s holds its big picture’s room before the file arrives',
+    (_, page) => {
+      const img = /<figure class="big-plate"><div class="plate[^"]*"><img ([^>]+)>/.exec(page.html)?.[1] ?? ''
+      const w = Number(/ width="(\d+)"/.exec(img)?.[1])
+      const h = Number(/ height="(\d+)"/.exec(img)?.[1])
+      expect(img).toContain(`--w:${String(w)}px;--ar:${String(w / h)}`)
+    },
+  )
+
+  it('gives every series filter on the work index plates to slide to (src/client/pack.ts matches data-key)', () => {
+    const index = live.find((p) => p.path === '/work/')?.html ?? ''
+    const keys = new Set([...index.matchAll(/<a class="pack-plate[^>]* data-key="([a-z]+)"/g)].map((m) => m[1]))
+    const nav = /<nav class="filters"[\s\S]*?<\/nav>/.exec(index)?.[0] ?? ''
+    const fields = [...nav.matchAll(/href="\/work\/([a-z]+)\/"/g)].map((m) => m[1])
+    expect(fields).toEqual(['medical', 'design', 'fun', 'studio'])
+    for (const f of fields) expect(keys.has(f), f).toBe(true)
+  })
+
   it.each(live.map((p) => [p.path, p] as const))('%s has one h1, a unique title and a description', (_, page) => {
     expect(page.html.match(/<h1[ >]/g)).toHaveLength(1)
     expect(page.description.length).toBeGreaterThan(10)

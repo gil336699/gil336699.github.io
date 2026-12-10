@@ -1,5 +1,5 @@
 // Small drawing-set parts used on every page: tooltips, section marks, plates, title blocks and the revision log.
-import { useId, type ReactNode } from 'react'
+import { useId, type CSSProperties, type ReactNode } from 'react'
 import type { Img } from '../lib/images'
 import type { Post } from '../lib/content'
 import { formatDate } from '../lib/format'
@@ -70,9 +70,14 @@ export function PageHead({ sheet, title, stamp, children }: { sheet: string; tit
   )
 }
 
+/**
+ * A picture. An eager one is a sheet's big picture: its file's size goes in --w and --ar, so the CSS can give it its
+ * width before the file arrives (width: auto would wait for the file, and the page would jump when it came).
+ */
 export function Picture({ img, eager, sizes }: { img: Img; eager?: boolean; sizes?: string }) {
   return (
     <img
+      style={eager ? ({ '--w': `${String(img.width)}px`, '--ar': String(img.width / img.height) } as CSSProperties) : undefined}
       src={img.src}
       alt={img.alt}
       width={img.width}

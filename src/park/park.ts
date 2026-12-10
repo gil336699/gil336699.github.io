@@ -1,4 +1,4 @@
-// The park key plan as a generator: one seed in, one park out. The seven gardens keep their places and letters
+// The park key plan as a generator: one seed in, one park out. The eight gardens keep their places and letters
 // (so the map still works for finding your way), and the seed changes everything else: the cells, the paths,
 // the lake and the walks. Plain TypeScript with no DOM; it runs at build time.
 //
@@ -249,7 +249,7 @@ function buildPark(seed: number, { wallCost = WALL_WALK_COST, wallEnd = WALL_END
 
   // ---- each garden's link: its cells, plus a square round its letter a little over 24 px (WCAG 2.2, SC 2.5.8), so
   // every link holds one in the full-size footer. A square gives up any other garden's lawn it reaches over, as long
-  // as it still holds 24 px; the closest two letters, D and T, are 7.5 units apart, so no two squares overlap ----
+  // as it still holds 24 px; the closest two letters, home and M, are 8.35 units apart, so no two squares overlap ----
   const side = TARGET + 0.3
   const mine = ROOMS.map((r, i): Polygon[] => {
     const [x, y] = [r.at[0] - side / 2, r.at[1] - side / 2]

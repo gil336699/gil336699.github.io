@@ -263,7 +263,7 @@ export function setUpPack() {
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey || link.getAttribute('aria-current')) return
       const path = new URL(link.href).pathname
       const field = /^\/work\/([a-z]+)\/$/.exec(path)?.[1]
-      const next = itemsFor((a) => !field || a.dataset.field?.toLowerCase() === field)
+      const next = itemsFor((a) => !field || a.dataset.key === field)
       if (!next.length || reduced.matches) return
       e.preventDefault()
       if (leaving) return

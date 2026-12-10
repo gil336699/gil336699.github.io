@@ -7,7 +7,7 @@ import { parseFrontmatter } from './frontmatter'
 import { MAX_IMAGE_BYTES } from './images'
 import { glb } from './models.fixture'
 import { mp4 } from './videos.fixture'
-import { renderMarkdown } from './markdown'
+import { linkSheetNumbers, renderMarkdown } from './markdown'
 
 // A 1 x 1 PNG.
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==', 'base64')
@@ -190,6 +190,8 @@ describe('loading content', () => {
     work('c', head('M-103', '\ndraft: true'))
     const html = loadContent(root).works[0]?.html ?? ''
     expect(html).toContain('See sheet <a href="/work/b/">M-102</a>, sheet M-103 and <a href="/x/">M-102</a>. This is M-101.')
+    // every series' numbers link, not only the first three
+    expect(linkSheetNumbers('After S-501 and T-301.', new Map([['S-501', '/work/d/']]))).toBe('After <a href="/work/d/">S-501</a> and T-301.')
   })
 })
 

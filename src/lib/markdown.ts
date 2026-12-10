@@ -59,7 +59,7 @@ export function linkSheetNumbers(html: string, hrefs: ReadonlyMap<string, string
         return part
       }
       if (inLink) return part
-      return part.replace(/\b([MDF]-\d{3})\b/g, (no: string) => {
+      return part.replace(/\b([A-Z]-\d{3})\b/g, (no: string) => {
         const href = hrefs.get(no)
         return href && no !== self ? `<a href="${href}">${no}</a>` : no
       })

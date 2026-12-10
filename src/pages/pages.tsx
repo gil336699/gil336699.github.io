@@ -145,6 +145,7 @@ function PackIndex({ c, filter }: { c: Content; filter: Filter }) {
             data-no={w.sheet}
             data-title={w.title}
             data-field={FIELD_NAME[w.field]}
+            data-key={w.field}
             hidden={filter !== 'all' && w.field !== filter}
           >
             {/* the address waits in data-src for src/client/pack.ts: without scripts, browsers load even lazy pictures */}

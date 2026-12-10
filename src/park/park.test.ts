@@ -106,7 +106,7 @@ describe('the pool of parks', () => {
       // every path reads cleanly in a browser
       for (const p of pool) expect(badPaths(p.svg), String(p.seed)).toEqual([])
       // the walks keep to the paths through the park: almost none of their length runs along the wall, and almost
-      // none ends there (at the shortest way, 56 % and 72 of the 144 walks)
+      // none ends there (at the shortest way, when the park had six gardens: 56 % and 72 of its 144 walks)
       const along = (p: Pt) => [p[0] - HALF, p[0] - (PLAN.width - HALF), p[1] - HALF, p[1] - (PLAN.height - HALF)].map((d) => Math.abs(d) < 1e-6)
       let walked = 0
       let byWall = 0
@@ -148,7 +148,7 @@ describe('the SVG', () => {
     expect(svg.match(/<a /g)).toHaveLength(ROOMS.length)
   })
 
-  it('holds all seven walks, so one file serves every page', () => {
+  it('holds all eight walks, so one file serves every page', () => {
     expect(svg.match(/class="pk-walk"/g)).toHaveLength(ROOMS.length)
   })
 

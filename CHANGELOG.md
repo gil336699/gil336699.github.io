@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.15.1 2026-12-10
+
+Fixes from three QAs of 0.15.0 (a visitor test, a developer review and a fact-check of every description against its picture).
+
+- **Sheets no longer jump as they load.** On a first visit, a sheet's big picture took no room until its file arrived, so the title block and text dropped by the picture's height (a layout shift of 0.13 to 0.19 on a desktop). Now its room is held from the first paint; the pictures show at the same size as before.
+- **The Studio filter slides the plates** to the next page's layout, as the other filters do. Before, it jumped straight to the page.
+- **Studio art described as the pictures show it.** Poses, objects and colours corrected on nine sheets (two feet in the foot study, the woman in red charcoal seen from behind, the spoon at the grandmother's lips, and others). The logo sheet quotes the Chinese name exactly and no longer reads as client work. Hand and foot studies are called drawings.
+- **Light on a man** loses a grey scanner ring at its top-right corner and sits on the black mat.
+- Sheet numbers of every series, S included, become links in a sheet's text. About lists the S-500 series. On a narrow phone, wrapped filter buttons line up.
+
 ## 0.15.0 2026-12-10
 
 Studio art, a new series. Gil asked for the drawings and paintings he made for his graduate school application portfolio to go on the site.

@@ -1,5 +1,5 @@
 // Writes one park as a single small SVG that every page shares: the lawns (each a link), the lake, the fountain,
-// all seven walks and the wall. No trees, boat or ripples: at 152 px they were noise (board K-1, Gil's pick C).
+// all eight walks and the wall. No trees, boat or ripples: at 152 px they were noise (board K-1, Gil's pick C).
 // The page marks its own garden (parkForPage in src/lib/keyplan.ts) and site.css draws the rest, so the same file
 // serves light mode, the blueprint, print and high contrast. Line weights are set in site.css in plan units.
 import { DOOR, PARK_ID, PLAN, ROOMS } from '../lib/keyplan'

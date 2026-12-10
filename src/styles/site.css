@@ -423,6 +423,12 @@ html.fv-open { overflow: hidden; }
 .filters .has-tip:first-child a { margin-left: 0; }
 .filters a:hover { background: var(--hair); }
 .filters a[aria-current="page"] { background: var(--ink); color: var(--paper); }
+/* five series: on a phone the buttons tighten so they fit one row, and where they still wrap they share each row */
+@media (max-width: 40rem) {
+  .filters a { padding: 0 var(--space-2xs); }
+  .filters .has-tip { flex: 1 1 auto; }
+  .filters .has-tip a { width: 100%; justify-content: center; }
+}
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-l); margin: calc(-1 * var(--space-2xs)) 0 var(--space-m); font-size: var(--step-ui); color: var(--ink-2); }
 .legend div { display: flex; gap: var(--space-2xs); align-items: baseline; }
@@ -739,6 +745,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 .kp-nav:has(a[data-g="M"]:hover) .tip[data-g="M"],
 .kp-nav:has(a[data-g="D"]:hover) .tip[data-g="D"],
 .kp-nav:has(a[data-g="F"]:hover) .tip[data-g="F"],
+.kp-nav:has(a[data-g="S"]:hover) .tip[data-g="S"],
 .kp-nav:has(a[data-g="T"]:hover) .tip[data-g="T"],
 .kp-nav:has(a[data-g="R"]:hover) .tip[data-g="R"],
 .kp-nav:has(a[data-g="office"]:hover) .tip[data-g="office"] {
@@ -749,6 +756,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 .kp-nav:has(a[data-g="M"]:focus-visible) .tip[data-g="M"],
 .kp-nav:has(a[data-g="D"]:focus-visible) .tip[data-g="D"],
 .kp-nav:has(a[data-g="F"]:focus-visible) .tip[data-g="F"],
+.kp-nav:has(a[data-g="S"]:focus-visible) .tip[data-g="S"],
 .kp-nav:has(a[data-g="T"]:focus-visible) .tip[data-g="T"],
 .kp-nav:has(a[data-g="R"]:focus-visible) .tip[data-g="R"],
 .kp-nav:has(a[data-g="office"]:focus-visible) .tip[data-g="office"] {

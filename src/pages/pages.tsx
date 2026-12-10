@@ -11,9 +11,9 @@ import { secondsLine, timeBlocks } from '../lib/videobar'
 import { LOOK_NAMES, firstLook, looksFor, VIEWS, VIEW_NAMES, megabytes, sizeLine } from '../viewer/drawing'
 import { Card, PageHead, Picture, PlateTb, Prose, RevTable, SectionHead, Tip, TipLink } from '../components/parts'
 
-const FIELD_NAME: Record<Field, string> = { medical: 'Medical', design: 'Design', fun: 'Fun' }
+const FIELD_NAME: Record<Field, string> = { medical: 'Medical', design: 'Design', fun: 'Fun', studio: 'Studio art' }
 /** The series in the legend's order; the packed index lays its groups out in the same order. */
-const LEGEND = ['medical', 'design', 'tools', 'fun'] as const
+const LEGEND = ['medical', 'design', 'tools', 'fun', 'studio'] as const
 
 export type Filter = 'all' | Field
 
@@ -22,6 +22,7 @@ const FILTERS: { key: Filter; label: string; href: string; tip: string }[] = [
   { key: 'medical', label: 'Medical', href: '/work/medical/', tip: 'Medical and scientific illustration, M-100' },
   { key: 'design', label: 'Design', href: '/work/design/', tip: 'Design work and systems, D-200' },
   { key: 'fun', label: 'Fun', href: '/work/fun/', tip: 'Prints and making, F-400' },
+  { key: 'studio', label: 'Studio', href: '/work/studio/', tip: 'Drawings and paintings, S-500' },
 ]
 
 function Filters({ on }: { on: Filter }) {

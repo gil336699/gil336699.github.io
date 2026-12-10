@@ -18,7 +18,7 @@ const paths = new Set(live.map((p) => p.path))
 
 describe('the live site', () => {
   it('has every main page', () => {
-    for (const p of ['/', '/work/', '/work/medical/', '/work/design/', '/work/fun/', '/tools/', '/journal/', '/about/', '/contact/', '/404.html']) {
+    for (const p of ['/', '/work/', '/work/medical/', '/work/design/', '/work/fun/', '/work/studio/', '/tools/', '/journal/', '/about/', '/contact/', '/404.html']) {
       expect(paths.has(p), p).toBe(true)
     }
   })
@@ -130,13 +130,14 @@ describe('the zone marks', () => {
 
 describe('the key plan', () => {
   const site = loadContent(join(root, 'content'))
-  const series: Record<string, string> = { M: 'Medical', D: 'Design', F: 'Fun projects' }
+  const series: Record<string, string> = { M: 'Medical', D: 'Design', F: 'Fun projects', S: 'Studio art' }
   const expected: Record<string, string[]> = {
     '/': ['Home'],
-    '/work/': ['Medical', 'Design', 'Fun projects'],
+    '/work/': ['Medical', 'Design', 'Fun projects', 'Studio art'],
     '/work/medical/': ['Medical'],
     '/work/design/': ['Design'],
     '/work/fun/': ['Fun projects'],
+    '/work/studio/': ['Studio art'],
     '/tools/': ['Tools'],
     '/journal/': ['Journal'],
     '/about/': ['About and contact'],
@@ -165,9 +166,10 @@ describe('the key plan', () => {
 
   it('names every garden for screen readers and gives each a tooltip it points to', () => {
     const home = nav(live.find((p) => p.path === '/')?.html ?? '')
-    expect(home.match(/<a href=/g)).toHaveLength(7)
-    expect(home.match(/<a [^>]*aria-label="[^"]+"/g)).toHaveLength(7)
-    expect(home.match(/role="tooltip"/g)).toHaveLength(7)
+    expect(home.match(/<a href=/g)).toHaveLength(ROOMS.length)
+    expect(home.match(/<a [^>]*aria-label="[^"]+"/g)).toHaveLength(ROOMS.length)
+    expect(home.match(/role="tooltip"/g)).toHaveLength(ROOMS.length)
+    expect(ROOMS).toHaveLength(8)
     for (const [, id] of home.matchAll(/aria-describedby="([^"]+)"/g)) expect(home, id).toContain(`id="${id ?? ''}" class="tip"`)
   })
 

@@ -5,7 +5,7 @@
 //
 // Nothing here imports the park engines, so the browser script can share these helpers.
 
-export type RoomKey = 'home' | 'M' | 'D' | 'F' | 'T' | 'R' | 'office'
+export type RoomKey = 'home' | 'M' | 'D' | 'F' | 'S' | 'T' | 'R' | 'office'
 
 export interface Room {
   key: RoomKey
@@ -26,24 +26,25 @@ export const DOOR = { from: 2, to: 6 }
 
 export const ROOMS: readonly Room[] = [
   { key: 'home', at: [4, 7], href: '/', letter: '', name: 'Home', tip: 'Home, A-000' },
-  { key: 'M', at: [13, 4.6], href: '/work/medical/', letter: 'M', name: 'Medical', tip: 'Medical, M-100' },
-  { key: 'D', at: [23, 4.6], href: '/work/design/', letter: 'D', name: 'Design', tip: 'Design, D-200' },
+  { key: 'M', at: [12, 4.6], href: '/work/medical/', letter: 'M', name: 'Medical', tip: 'Medical, M-100' },
+  { key: 'D', at: [21, 4.6], href: '/work/design/', letter: 'D', name: 'Design', tip: 'Design, D-200' },
   { key: 'F', at: [17, 13.6], href: '/work/fun/', letter: 'F', name: 'Fun projects', tip: 'Fun projects, F-400' },
-  { key: 'T', at: [30.5, 9], href: '/tools/', letter: 'T', name: 'Tools', tip: 'Tools, T-300' },
+  { key: 'S', at: [30, 4.6], href: '/work/studio/', letter: 'S', name: 'Studio art', tip: 'Studio art, S-500' },
+  { key: 'T', at: [30.5, 13.6], href: '/tools/', letter: 'T', name: 'Tools', tip: 'Tools, T-300' },
   { key: 'R', at: [39.6, 4.6], href: '/journal/', letter: 'R', name: 'Journal', tip: 'Journal, R' },
   { key: 'office', at: [39.6, 13.6], href: '/about/', letter: 'A', name: 'About and contact', tip: 'About and contact, A-800 and A-900' },
 ]
 
 /**
- * The gardens to hatch for a sheet number. The work index covers the three gallery gardens, a draft journal
+ * The gardens to hatch for a sheet number. The work index covers the four gallery gardens, a draft journal
  * entry (numbered "Draft" until it is published) still sits in the journal, and the not-found sheet is nowhere.
  */
 export function currentRooms(sheet: string): RoomKey[] {
   if (sheet === 'A-000') return ['home']
-  if (sheet === 'A-100') return ['M', 'D', 'F']
+  if (sheet === 'A-100') return ['M', 'D', 'F', 'S']
   if (sheet === 'A-800' || sheet === 'A-900') return ['office']
   if (sheet === 'Draft') return ['R']
-  const series = /^([MDFTR])(-\d+)?$/.exec(sheet)?.[1]
+  const series = /^([MDFSTR])(-\d+)?$/.exec(sheet)?.[1]
   return series ? [series as RoomKey] : []
 }
 

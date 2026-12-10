@@ -12,7 +12,7 @@ import { IsoSheet, ZoneScale, ZoneStrips } from './zones'
 export type NavKey = 'work' | 'tools' | 'journal' | 'about' | 'contact' | 'none'
 
 const NAV: { key: NavKey; href: string; label: string; tip: string }[] = [
-  { key: 'work', href: '/work/', label: 'Work', tip: 'Medical illustration, design and fun projects' },
+  { key: 'work', href: '/work/', label: 'Work', tip: 'Medical illustration, design, fun projects and studio art' },
   { key: 'tools', href: '/tools/', label: 'Tools', tip: 'Free browser apps I built' },
   { key: 'journal', href: '/journal/', label: 'Journal', tip: 'Notes on what I am making' },
   { key: 'about', href: '/about/', label: 'About', tip: 'Who I am and how I work' },

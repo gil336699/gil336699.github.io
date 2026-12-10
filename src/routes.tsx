@@ -37,9 +37,9 @@ export function buildRoutes(c: Content): Route[] {
 
   const routes: Route[] = [
     page('/', 'A-000', 'Index', 'none', c.site.name, c.site.heroText, <HomePage c={c} />, lead?.image.src),
-    page('/work/', 'A-100', 'Work', 'work', 'Work', 'Medical illustration, design and fun projects, one sheet each.',
+    page('/work/', 'A-100', 'Work', 'work', 'Work', 'Medical illustration, design, fun projects and studio art, one sheet each.',
       <WorkIndexPage c={c} filter="all" />),
-    ...(['medical', 'design', 'fun'] as const).map((f) =>
+    ...(['medical', 'design', 'fun', 'studio'] as const).map((f) =>
       page(`/work/${f}/`, `${SERIES[f].letter}-${String(SERIES[f].base)}`, SERIES[f].name, 'work', SERIES[f].name,
         `${SERIES[f].name} sheets by ${c.site.name}.`, <WorkIndexPage c={c} filter={f} />)),
     ...c.works.map((w) =>

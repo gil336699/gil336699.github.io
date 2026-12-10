@@ -62,15 +62,15 @@ npm run preview
 | Sheet | Page | Address |
 |---|---|---|
 | A-000 | Home: the growth line, the lead plate, selected work, four tools, the last three journal entries | `/` |
-| A-100 | Work index: the packed plates, then the cards, with filters for each series | `/work/`, `/work/medical/`, `/work/design/`, `/work/fun/` |
-| M-, D-, F- | One work: big plate, title block, notes, previous and next sheet | `/work/<folder>/` |
+| A-100 | Work index: the packed plates, then the cards, with filters for each series | `/work/`, `/work/medical/`, `/work/design/`, `/work/fun/`, `/work/studio/` |
+| M-, D-, F-, S- | One work: big plate, title block, notes, previous and next sheet | `/work/<folder>/` |
 | T-300 | Tools: every app with its version and a link to its code | `/tools/` |
 | R | Journal: every entry, newest first | `/journal/`, `/journal/<folder>/` |
 | A-800 | About | `/about/` |
 | A-900 | Contact | `/contact/` |
 | X-404 | Page not found | any other address |
 
-Sheet series: **M-100** medical, **D-200** design, **T-300** tools, **F-400** fun projects. Journal entries are numbered R-01, R-02 and so on, oldest first.
+Sheet series: **M-100** medical, **D-200** design, **T-300** tools, **F-400** fun projects, **S-500** studio art (drawings and paintings). Journal entries are numbered R-01, R-02 and so on, oldest first.
 
 ## Help on the site
 
@@ -94,7 +94,7 @@ The zone marks round each sheet follow ISO 5457: 50 mm fields counted out from a
 - **On screen** the zones use the browser's millimetre (96 px to the inch), which is only roughly right: about 1.00 real mm on a 23 inch 1080p monitor, 1.18 on a 27 inch 4K one at 2× and 0.63 on an iPhone. The footer says so ("50 mm, nominal"). For true size, print the sheet.
 - **On paper** every page prints as a true-size A3 landscape sheet: a 20 mm filing margin on the left and 10 mm elsewhere, the 5 mm zone band, centring marks, and a title block (180 mm wide, as in ISO 7200) with the title, sheet, date and address. A work prints as one drawing, plate on the left and notes on the right; the plate gives up height when a long title takes two lines, so the drawing still fits one sheet. The lettering uses the ISO 3098 sizes, measured as the height of the capitals: 1.8 mm for labels, 2.5 mm for the zones and the title block, 3.5 mm for the title (2.5 mm for titles over 40 characters) and 5 mm for the sheet number. Printing from a browser in dark mode still gives black ink on white paper. In the print dialog choose A3 and "Actual size" (100%), not "Fit to page".
 - **Scale bar.** Under Zones in the footer, a block bar shows one zone, 50 mm in 10 mm blocks, or 20 mm in 5 mm blocks where the cell is narrower. It uses the same millimetre as the zones, so on screen it is nominal too. Each printed sheet has a 100 mm reference bar in 10 mm blocks at the bottom left, to check that the print came out at actual size.
-- **Key plan.** Under Sheet in the footer is a small plan of the whole site drawn as a park: a gate and a fountain for Home, and a garden for each part of the site, lettered M, D, F, T, R and A, with a lake in the middle and paths between, all in flat tones. The garden you are in is hatched in red, with a red walk to it from the gate. Every garden is a link with a tooltip. The work index hatches all three work gardens, and the missing-page sheet none. The gardens keep their places and letters, but the park itself changes: a new one on each reload or visit, the same one while you browse. Each printed sheet carries the park you saw, boxed, beside the title block.
+- **Key plan.** Under Sheet in the footer is a small plan of the whole site drawn as a park: a gate and a fountain for Home, and a garden for each part of the site, lettered M, D, S, F, T, R and A, with a lake in the middle and paths between, all in flat tones. The garden you are in is hatched in red, with a red walk to it from the gate. Every garden is a link with a tooltip. The work index hatches all three work gardens, and the missing-page sheet none. The gardens keep their places and letters, but the park itself changes: a new one on each reload or visit, the same one while you browse. Each printed sheet carries the park you saw, boxed, beside the title block.
 - **Pinned title strip.** Once the header scrolls away, a slim strip pins to the top of the window, so every point of a long sheet says where you are: the sheet number, the sheet's own title (when the strip is 60rem wide or more), the nav (from 40rem) and, on phones, a small copy of the key plan with your garden hatched. The sheet number goes back to the top, and the small plan jumps to the full key plan in the footer. It is opaque paper over a heavy rule and appears without motion, as NN/g advises for sticky headers. It stays off in windows under 30rem tall and on paper, and the page keeps room for it above anything it scrolls to, so it never hides keyboard focus (WCAG 2.4.11).
 - **Corner key plan.** On screens wider than 640 px, the strip's small plan gives way to the footer's own key plan, at the footer's size and with its letters, floating in the bottom-right corner of the window inside the frame, like a locator map in the corner of a printed map. It shows with the strip and hides as soon as the foot of the sheet comes into view (Previous and Next on a work sheet, or else the footer), so it never covers those links and there are never two key plans on the screen. Its gardens are links with the footer's tooltips; the Tab key and screen readers skip it and meet the plan in the footer. The page keeps room for it below anything it scrolls to, so it never hides keyboard focus. Phones keep the strip's small plan.
 - **Draft stamp.** In `npm run dev` a draft has a red box stamp, "In preparation" (a document status from ISO 7200), beside its title. Drafts never reach the live site, so neither does the stamp.
@@ -223,7 +223,7 @@ Add `top: true` to one video to play it at the top of the sheet in the picture's
 | File | Required | Optional |
 |---|---|---|
 | `content/site.yaml` | `name`, `tagline`, `heroTitle`, `heroText`, `url`, `links` (each with `label` and `url`) | `email` (the Contact page hides it when empty) |
-| Work | `sheet`, `title`, `field` (medical, design or fun), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `row` (true puts the picture beside the model, in one row), `videos` (a list, each with `file`, `poster`, `title` and `alt`, and `top: true` on at most one, made with `npm run video`), `draft` |
+| Work | `sheet`, `title`, `field` (medical, design, fun or studio), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `row` (true puts the picture beside the model, in one row), `videos` (a list, each with `file`, `poster`, `title` and `alt`, and `top: true` on at most one, made with `npm run video`), `draft` |
 | Tool | `sheet`, `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` | `featured` (first four show on the home page) |
 | Journal entry | `title`, `date` (YYYY-MM-DD), `topic`, `summary` | `cover` with `coverAlt`, `draft` |
 | `content/pages/about.md`, `contact.md` | `sheet`, `title` | |
@@ -258,7 +258,7 @@ Labels (`src/viewer/labels.ts`, board V-6) follow technical drawing rules. ISO 1
 
 ### The park key plan
 
-`src/park/` makes the park from a seed. The seven gardens keep their places, and the seed changes the rest:
+`src/park/` makes the park from a seed. The eight gardens keep their places, and the seed changes the rest:
 
 - **Gardens.** Voronoi cells from [Voronoi Studio](https://github.com/gil336699/voronoi-studio), grouped by the nearest letter, then pulled in from the paths and rounded into lawns.
 - **Paths.** Every path is one width, the walk along the wall too. The wall is drawn wholly outside the park's edge (`WALL` in `src/park/svg.ts`), so its line doesn't narrow that walk.
@@ -295,7 +295,7 @@ The look follows the drawing-set boards: white paper on light grey, black ink, o
 ## Known limits, measured
 
 - Anything the site shows, a visitor can save: the pictures at web size, the 3D models at 200,000 triangles and the videos at web size. Keeping `content/` private keeps the folder, its drafts and its history off GitHub, not the published files. Full-size originals and print files never go into `content/`.
-- 48 pages, 24 parks and 61 pictures, videos and models in 0.12.0; the build takes about 8 seconds, 5 of them making the parks. In 0.14.0 it is 50 pages, 71 files and 37 plates, and about 15 seconds: the pack's height tables take 6.6 of them (4.7 for the 37 plates of `/work/`).
+- 48 pages, 24 parks and 61 pictures, videos and models in 0.12.0; the build takes about 8 seconds, 5 of them making the parks. In 0.14.0 it is 50 pages, 71 files and 37 plates, and about 15 seconds: the pack's height tables take 6.6 of them (4.7 for the 37 plates of `/work/`). In 0.15.0 it is 65 pages, 93 files and 51 plates, 422 KB of plates for the whole index.
 - Home page: 28 KB of HTML, 30 KB of CSS and a 10 KB script (7.7, 6.7 and 4.3 KB compressed, in 0.7.0). The inline park is about a third of the HTML. The icons add 4 KB.
 - The largest picture is 0.85 MB (the scalpel comic, in 0.7.1), and the limit is 0.9 MB.
 - 3D models (0.6.0): the sea slug tray 0.75 MB (0.52 MB compressed), the lily pad tray 1.05 MB (0.83 MB) and the mushroom penholder 0.78 MB (0.57 MB), each 200,000 triangles; the limit is 1.5 MB. The viewer file is 158 KB compressed. Checked in Chrome from 320 to 1280 px, light and dark, touch and mouse, with Save-Data, reduced motion and no JavaScript: no sideways scrolling, buttons 28 px tall (44 px on touch), and the view buttons on their own rows below 44rem. Safari, Firefox and real phones are not checked yet. The model doesn't print: the printed sheet shows the picture only.

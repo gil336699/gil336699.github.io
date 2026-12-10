@@ -1,7 +1,7 @@
 // Sheet numbers, as in an architect's drawing set. Each field has a letter and a series:
-// M-100 medical, D-200 design, T-300 tools, F-400 fun projects. Journal posts get R-01, R-02 ... by date.
+// M-100 medical, D-200 design, T-300 tools, F-400 fun projects, S-500 studio art. Journal posts get R-01, R-02 ... by date.
 
-export type Field = 'medical' | 'design' | 'fun'
+export type Field = 'medical' | 'design' | 'fun' | 'studio'
 export type Series = Field | 'tools'
 
 export const SERIES: Record<Series, { letter: string; base: number; name: string }> = {
@@ -9,6 +9,7 @@ export const SERIES: Record<Series, { letter: string; base: number; name: string
   design: { letter: 'D', base: 200, name: 'Design' },
   tools: { letter: 'T', base: 300, name: 'Tools' },
   fun: { letter: 'F', base: 400, name: 'Fun projects' },
+  studio: { letter: 'S', base: 500, name: 'Studio art' },
 }
 
 const SHEET = /^([A-Z])-(\d{3})$/

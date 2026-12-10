@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0 2026-12-10
+
+Studio art, a new series. Gil asked for the drawings and paintings he made for his graduate school application portfolio to go on the site.
+
+- **S-500 Studio art.** Twelve new sheets, S-501 to S-512: ten pieces on sheets of their own (figure, hand and foot studies, a portrait, and four paintings), six figure studies together on one sheet, and a chicken and a mouse on another. Each says it was made before graduate school, for the application portfolio, with no year.
+- **Two early design pieces.** A menu for a skewer bar (D-209) and four logo designs (D-210) join the design series.
+- **Touched up for the web.** The scans were trimmed of scanner edges; white papers were evened to white with every mark's tone kept, toned papers keep their colour with only loose dust taken off, and the black paper lost its banding, glare and blue cast. The paintings were brightened with their colours unchanged.
+- **A fifth filter and garden.** The work index has a Studio filter and an S-500 group in the packed plates, and the key plan has an S garden on the top row beside Design. On a phone the five filters fit one row from 360 px wide and share two even rows at 320. Before, there were four series.
+
 ## 0.14.0 2026-12-10
 
 Packing and growth, the second of three playground releases (board V-15). Gil picked the packed index above the cards, seeds with the rule on phones, and red ink.

@@ -53,7 +53,8 @@ describe('fitting a park to a page', () => {
 describe('which room a sheet is in', () => {
   it.each([
     ['A-000', ['home']],
-    ['A-100', ['M', 'D', 'F']],
+    ['A-100', ['M', 'D', 'F', 'S']],
+    ['S-501', ['S']],
     ['M-100', ['M']],
     ['M-101', ['M']],
     ['D-201', ['D']],

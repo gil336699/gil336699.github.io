@@ -94,7 +94,7 @@ export interface Content {
   pages: Record<'about' | 'contact', Page>
 }
 
-const FIELDS: readonly Field[] = ['medical', 'design', 'fun']
+const FIELDS: readonly Field[] = ['medical', 'design', 'fun', 'studio']
 const DATE = /^\d{4}-\d{2}-\d{2}$/
 
 /** Reads one field from a header and checks its type, naming the file when it's wrong. */

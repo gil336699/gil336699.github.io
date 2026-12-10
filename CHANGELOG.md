@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.15.3 2026-12-10
+
+- R-04 links to the Scaffold Penholder's own page on MakerWorld, now that MakerWorld has approved it. Before, it linked to Gil's MakerWorld profile.
+
 ## 0.15.2 2026-12-10
 
 A new journal entry, R-04. Gil asked for a post on the scaffold penholder, from its design to the print that came out whole.

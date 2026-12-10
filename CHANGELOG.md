@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.1 2026-12-10
+
+R-02's diagrams, redrawn in the site's own drawing style. Gil said they didn't match the way the site draws things.
+
+- The five diagrams in R-02 now use the site's lines, type and callouts: hairline leaders that end in a dot beside what they point at, thin numbered balloons, mono labels and 1 px rules. Before, they had thick black balloons, big bold labels and red boxes.
+- Filled black now means Gil and outlined means Claude. Red is kept for redlines, revision clouds and the CONFIDENTIAL stamp, as on the rest of the site.
+- The small diagrams show at 420 or 560 px wide on a desktop instead of filling the column, and their lettering still grows on a phone.
+
 ## 0.13.0 2026-12-09
 
 See better, the first of three playground releases (board V-13, Gil's pick C, in stages). Gil asked for the site to feel like a playful playground, with ways to see the work up close.

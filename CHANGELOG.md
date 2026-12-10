@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.12.1 2026-12-09
+
+Fixes from three QA rounds on the 3D viewer (visitor, code review and UI/UX), with a fact-check of the model sheets. Gil asked for the QA, with the audience in mind.
+
+- A click or a tap that doesn't move a model leaves it turning. Before, any press on it stopped the turntable and left the drawing view.
+- After Plan, dragging a model or pressing an arrow key turns it upright, tipped toward the front. Before, the model rolled about sideways and the arrow keys seemed to do nothing.
+- Up and Down tilt a model from the keyboard, as a drag does.
+- A tapped part's name goes away when the model turns again or the sheet changes size. Before, it stayed and pointed at whatever had moved under it.
+- The cursor's ring goes away when a drag lets go off the model, when the pointer leaves the window, or when the window loses focus. Before, it could stay stuck open.
+- After a tab has been hidden, the turntable picks up where it was. Before, it jumped round by the time it had been away.
+- A screen reader hears the layer on show and the names of its parts, again when a layer button or a tap changes them, and the model's label says the arrow keys turn and tilt it.
+- With Save-Data on, pressing "View in 3D" hands the keyboard focus to the model. Before, the focus was lost.
+- With reduced motion the hint says "hover to name", since the ring is off. Before, it said "hover to look inside".
+- If the browser drops the drawing context, the model is drawn again. Before, it stayed blank.
+- Moving the mouse over a model with one part, such as the trays, draws nothing new (before, 9 to 13 frames a second for nothing), and the part under a still cursor is looked up about 10 times a second, not 60.
+- Very large windows draw fewer pixels per CSS pixel rather than run out of GPU memory.
+- `npm run model` refuses a model of more than 255 parts, the most the viewer can tell apart, and marks a model for the Colour look only when it has two or more coloured parts.
+- M-101's text names every part of its Deep layer, and says leader lines show when you press Pause, where the sheet has room. M-117's model is described as its parts, segmented from the scan, not only its surface. The sea slug and lily pad sheets mention their 3D models, and the lily pad's Murray's law is described as the rule for blood vessels, used here as a design rule.
+
 ## 0.12.0 2026-12-08
 
 The 3D brains can be explored and learned from: M-101's model is now the whole Allen mouse brain, peeled a layer at a time, and the part under the cursor or a finger is named. Gil asked for the Allen model, then for a way in, and picked A on board V-11.

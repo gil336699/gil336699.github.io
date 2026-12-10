@@ -157,9 +157,13 @@ function setUpModels() {
   })
   for (const fig of figures) {
     const note = fig.querySelector<HTMLElement>('.model-note')
-    const start = () => {
+    const start = (focus = false) => {
       import('../viewer/viewer')
-        .then((m) => m.startViewer(fig, plan.turn))
+        .then((m) => {
+          m.startViewer(fig, plan.turn)
+          // the button that had the focus is gone: the model takes it, so the keyboard carries on from there
+          if (focus) fig.querySelector<HTMLCanvasElement>('.model-canvas')?.focus()
+        })
         .catch(() => {
           if (note) note.textContent = 'The 3D viewer didn’t load. Reload the page to try again.'
         })
@@ -171,8 +175,9 @@ function setUpModels() {
       button.hidden = false
       if (note) note.hidden = true
       button.addEventListener('click', () => {
+        const had = document.activeElement === button
         button.hidden = true
-        start()
+        start(had)
       }, { once: true })
       continue
     }

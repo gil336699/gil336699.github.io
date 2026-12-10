@@ -136,6 +136,56 @@ export function viewExtents(view: Exclude<View, 'axo'>, [w, d, h]: SizeMm): [num
 export const AXO_ELEVATION = Math.asin(1 / Math.sqrt(3))
 /** How far a visitor can tilt the model by dragging, as elevations above the horizon. */
 export const TILT_RANGE: readonly [number, number] = [(10 * Math.PI) / 180, (60 * Math.PI) / 180]
+/** How far the Up and Down arrow keys tilt the model. */
+export const KEY_TILT_DEGREES = 10
+
+/** An elevation held inside TILT_RANGE. */
+export function clampTilt(elevation: number): number {
+  return Math.min(TILT_RANGE[1], Math.max(TILT_RANGE[0], elevation))
+}
+
+/**
+ * Where the camera looks from once a visitor turns a flat view by hand, as a unit vector (Y up): the same bearing,
+ * tilted into TILT_RANGE. The plan looks straight down and has no bearing, so it tips toward the front.
+ */
+export function freeDirection([x, y, z]: readonly [number, number, number]): [number, number, number] {
+  const flat = Math.hypot(x, z)
+  const bearing = flat > 1e-6 ? Math.atan2(x, z) : 0
+  const e = clampTilt(Math.atan2(y, flat))
+  return [Math.cos(e) * Math.sin(bearing), Math.sin(e), Math.cos(e) * Math.cos(bearing)]
+}
+
+/** The longest gap between two frames the turntable counts, in ms, so a tab shown again doesn't jump the model round. */
+export const MAX_TURN_MS = 100
+
+/** How far the turntable turns in `ms`, in radians (one turn every TURN_SECONDS). */
+export function turnStep(ms: number): number {
+  return ((Math.min(MAX_TURN_MS, Math.max(0, ms)) / 1000) * 2 * Math.PI) / TURN_SECONDS
+}
+
+/** The most drawing-buffer pixels the viewer asks for (two 4K screens' worth), so big windows don't run out of memory. */
+export const PIXEL_BUDGET = 16_000_000
+
+/**
+ * Pixels per CSS px for a stage `width` by `height`: PIXELS_PER_CSS, less only when the buffers would pass the GPU's
+ * largest texture or PIXEL_BUDGET.
+ */
+export function bufferRatio(width: number, height: number, maxTexture: number): number {
+  const w = Math.max(1, width)
+  const h = Math.max(1, height)
+  return Math.min(PIXELS_PER_CSS, maxTexture / w, maxTexture / h, Math.sqrt(PIXEL_BUDGET / (w * h)))
+}
+
+/**
+ * The hint under the model. A touch screen turns with a sideways swipe and names with a tap. A mouse turns with a drag;
+ * on a model with named parts it names the part under the cursor, and the cursor's ring opens the model too unless the
+ * visitor asked for less motion.
+ */
+export function viewerHint(coarse: boolean, named: boolean, moving: boolean): { short: string; long: string } {
+  const short = coarse ? 'Swipe sideways to turn' : 'Drag to turn'
+  if (!named) return { short, long: short }
+  return { short, long: coarse ? 'Swipe sideways to turn, tap to name' : moving ? 'Drag to turn, hover to look inside' : 'Drag to turn, hover to name' }
+}
 
 export interface TurnBounds {
   /** furthest any point is from the vertical axis the model turns on */

@@ -347,16 +347,22 @@ export async function makeObjModel(obj, mtl, { skip = [], colours: own, labels: 
   return { ...made, scale }
 }
 
+/** The most parts a model can have: the viewer numbers them 1 to 255. */
+export const MAX_PARTS = 255
+
 async function buildModel(parts, { name = 'model', triangles = DEFAULT_TRIANGLES, error = DEFAULT_ERROR, crease = CREASE_DEGREES, labels, layers, names } = {}) {
   const trianglesIn = parts.reduce((n, p) => n + p.corners.length / 9, 0)
   if (!trianglesIn) throw new Error('has no triangles')
+  // the viewer tells parts apart by a number from 1 to 255 in one 8-bit channel
+  if (parts.length > MAX_PARTS) throw new Error(`has ${String(parts.length)} parts; the viewer tells at most ${String(MAX_PARTS)} apart (join some, or leave some out with --skip)`)
   const sizeMm = sizeOf(...parts.map((p) => p.corners))
   await Promise.all([MeshoptEncoder.ready, MeshoptSimplifier.ready])
 
   const doc = new Document().setLogger(new Logger(Logger.Verbosity.WARN))
   const buffer = doc.createBuffer()
   const mesh = doc.createMesh(name)
-  const coloured = parts.some((p) => p.colour)
+  // the Colour look shows parts apart, so a model with one coloured part draws in Lines and Clay alone
+  const coloured = parts.filter((p) => p.colour).length > 1
   parts.forEach((part, i) => {
     const position = doc.createAccessor().setType('VEC3').setArray(toGltfAxes(part.corners)).setBuffer(buffer)
     const prim = doc.createPrimitive().setAttribute('POSITION', position)

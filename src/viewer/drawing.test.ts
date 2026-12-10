@@ -28,6 +28,14 @@ import {
   sizeLine,
   turnBounds,
   viewExtents,
+  clampTilt,
+  freeDirection,
+  turnStep,
+  MAX_TURN_MS,
+  TURN_SECONDS,
+  bufferRatio,
+  PIXEL_BUDGET,
+  viewerHint,
 } from './drawing'
 
 const SLUG = [173.9, 67.9, 29.3] as const
@@ -223,5 +231,55 @@ describe('line weights (board V-4)', () => {
     expect(outlineReach(2.5, 2)).toBe(8)
     expect(outlineReach(1, 1)).toBe(0) // one weight: no outline of its own
     expect(PIXELS_PER_CSS).toBe(2)
+  })
+})
+
+describe('the viewer after QA (9 Dec 2026)', () => {
+  const deg = (r: number) => (r * 180) / Math.PI
+  const elevation = ([x, y, z]: readonly number[]) => deg(Math.atan2(y!, Math.hypot(x!, z!)))
+
+  it('tilts a flat view into the dragging range, keeping its bearing; the plan tips toward the front', () => {
+    // plan: straight down has no bearing, so it comes up at the front at the steepest tilt
+    const plan = freeDirection([0, 1, 0])
+    expect(elevation(plan)).toBeCloseTo(60)
+    expect(plan[0]).toBeCloseTo(0)
+    expect(plan[2]).toBeGreaterThan(0)
+    // front and side look level, so they rise to the lowest tilt and keep facing the same way
+    const front = freeDirection([0, 0, 1])
+    expect(elevation(front)).toBeCloseTo(10)
+    expect(front[0]).toBeCloseTo(0)
+    const side = freeDirection([1, 0, 0])
+    expect(elevation(side)).toBeCloseTo(10)
+    expect(side[2]).toBeCloseTo(0)
+    // a view already inside the range is left as it is
+    const axo = [1, 1, 1].map((v) => v / Math.sqrt(3))
+    freeDirection(axo as [number, number, number]).forEach((v, i) => expect(v).toBeCloseTo(axo[i]!))
+    expect(Math.hypot(...plan)).toBeCloseTo(1)
+    expect(deg(clampTilt(Math.PI / 2))).toBeCloseTo(60)
+    expect(deg(clampTilt(-1))).toBeCloseTo(10)
+  })
+
+  it('turns the turntable by the time passed, but never more than one short gap after a hidden tab', () => {
+    expect(turnStep(0)).toBe(0)
+    expect(turnStep(16)).toBeCloseTo((0.016 * 2 * Math.PI) / TURN_SECONDS)
+    expect(turnStep(60_000)).toBe(turnStep(MAX_TURN_MS))
+    expect(turnStep(-5)).toBe(0)
+  })
+
+  it('draws two pixels per CSS px, fewer only past the largest texture or the pixel budget', () => {
+    expect(bufferRatio(1120, 700, 16384)).toBe(2)
+    // a 5K window: four times the pixels would pass the budget
+    const r = bufferRatio(5120, 2880, 16384)
+    expect(r).toBeLessThan(2)
+    expect(5120 * 2880 * r * r).toBeLessThanOrEqual(PIXEL_BUDGET + 1)
+    // a small GPU texture limit
+    expect(1500 * bufferRatio(1500, 800, 2048)).toBeLessThanOrEqual(2048)
+  })
+
+  it('says hover to name, not look inside, when motion is reduced (the ring is off)', () => {
+    expect(viewerHint(false, true, true).long).toBe('Drag to turn, hover to look inside')
+    expect(viewerHint(false, true, false).long).toBe('Drag to turn, hover to name')
+    expect(viewerHint(true, true, false).long).toBe('Swipe sideways to turn, tap to name')
+    expect(viewerHint(false, false, true)).toEqual({ short: 'Drag to turn', long: 'Drag to turn' })
   })
 })

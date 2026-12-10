@@ -10,9 +10,14 @@ import {
   EDGE_THRESHOLDS,
   FOLD_SHADOWS,
   LINE_WEIGHTS,
-  PIXELS_PER_CSS,
   outlineReach,
   KEY_TURN_DEGREES,
+  KEY_TILT_DEGREES,
+  bufferRatio,
+  clampTilt,
+  freeDirection,
+  turnStep,
+  viewerHint,
   LOOKS,
   LOOK_KEY,
   savedLook,
@@ -28,7 +33,6 @@ import {
   turnFrom,
   turnBounds,
   type TurnBounds,
-  TURN_SECONDS,
   VIEWS,
   fitFlatView,
   mm,
@@ -41,6 +45,7 @@ import {
 import { LEADER, findAnchors, modelLabels, partNames, placeLabels, showLabels, type Anchor, type LabelGroup } from './labels'
 
 const SVG = 'http://www.w3.org/2000/svg'
+let viewers = 0 // numbers each viewer's description, so a page could hold more than one
 
 // Where the camera looks from in each view, and which way is up on the sheet. The model is in metres with Y up and
 // its front facing +z (scripts/model.mjs turns STL files this way).
@@ -194,9 +199,21 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   canvas.setAttribute('role', 'img')
   canvas.setAttribute(
     'aria-label',
-    `${fig.dataset.title ?? 'The model'}, ${sizeLine(size)}, drawn in 3D. Drag it or use the arrow keys to turn it.`,
+    `${fig.dataset.title ?? 'The model'}, ${sizeLine(size)}, drawn in 3D. Drag it, or use the arrow keys to turn and tilt it.`,
   )
   stage.prepend(canvas)
+  // A lost drawing context (the GPU reset, or too many tabs drawing) comes back blank unless asked for, then redrawn.
+  canvas.addEventListener('webglcontextlost', (e) => e.preventDefault())
+  canvas.addEventListener('webglcontextrestored', () => {
+    drawn = ''
+    resize()
+    requestDraw()
+  })
+  // What the model shows, for a screen reader: the layer and the names of its parts, and a part named by a tap.
+  const told = document.createElement('p')
+  told.className = 'vh'
+  told.id = `model-parts-${String(++viewers)}`
+  stage.append(told)
 
   const scene = new THREE.Scene()
   const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0.001, 10)
@@ -353,10 +370,17 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     requestDraw()
   }
 
+  let drawn = '' // the stage size and pixel ratio the buffers were last made for
   function resize() {
     width = Math.max(1, stage!.clientWidth)
     height = Math.max(1, stage!.clientHeight)
-    renderer.setPixelRatio(PIXELS_PER_CSS)
+    const ratio = bufferRatio(width, height, renderer.capabilities.maxTextureSize)
+    // the stage moved under a tap, so the name would point at the wrong place
+    tap = null
+    forgetPick()
+    if (drawn === `${String(width)} ${String(height)} ${String(ratio)}`) return
+    drawn = `${String(width)} ${String(height)} ${String(ratio)}`
+    renderer.setPixelRatio(ratio)
     renderer.setSize(width, height, false)
     const px = renderer.getDrawingBufferSize(new THREE.Vector2())
     target.dispose()
@@ -369,7 +393,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     rows.uniforms.tD!.value = target.depthTexture
     ;(rows.uniforms.texel!.value as THREE.Vector2).set(1 / px.x, 1 / px.y)
     edges.uniforms.tH!.value = rowTarget.texture
-    // folds are one pixel apart at PIXELS_PER_CSS, so every weight is a whole number of steps of 1 pixel
+    // folds are one pixel apart, so every weight is a whole number of steps of 1 pixel
     const step = 1
     const outline = outlineReach(LINE_WEIGHTS.outline, step)
     edges.uniforms.wOut!.value = outline
@@ -415,6 +439,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
 
   function setView(v: View) {
     view = v
+    tap = null
+    forgetPick()
     const [dir, up] = DIRECTIONS[v]
     cam.up.copy(up)
     cam.position.copy(centre).addScaledVector(dir, radius * 4)
@@ -433,6 +459,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
 
   function setTurning(on: boolean) {
     turning = on
+    // a turning model slides out from under a tapped name
+    if (on) tap = null
     turnButton!.textContent = on ? 'Pause' : 'Turn'
     // a dragged view turns on from its own angle; a flat view goes back to the axonometric
     if (on && turnFrom(view) !== view) setView('axo')
@@ -448,8 +476,28 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     cam.lookAt(centre)
   }
 
+  /** Tilts the camera up or down round the model, inside TILT_RANGE, keeping its bearing. */
+  function tiltBy(radians: number) {
+    const offset = cam.position.clone().sub(centre)
+    const flat = Math.hypot(offset.x, offset.z)
+    const bearing = Math.atan2(offset.x, offset.z)
+    const e = clampTilt(Math.atan2(offset.y, flat) + radians)
+    const d = offset.length()
+    cam.position.set(Math.cos(e) * Math.sin(bearing), Math.sin(e), Math.cos(e) * Math.cos(bearing)).multiplyScalar(d).add(centre)
+    cam.lookAt(centre)
+  }
+
   function leaveDrawnView() {
     if (view === 'free') return
+    // A flat view turned by hand becomes a free view: up is up again (the plan's is the back of the model), and a
+    // view outside the tilt the visitor can drag to comes into it, so drags and the arrow keys turn it as they should.
+    if (view !== 'axo') {
+      const offset = cam.position.clone().sub(centre)
+      const [x, y, z] = freeDirection([offset.x, offset.y, offset.z].map((v) => v / (offset.length() || 1)) as [number, number, number])
+      cam.up.set(0, 1, 0)
+      cam.position.set(x, y, z).multiplyScalar(offset.length()).add(centre)
+      cam.lookAt(centre)
+    }
     view = 'free'
     for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', 'false')
     frameCamera()
@@ -462,7 +510,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function tick(now: number) {
     frame = 0
     if (turning && visible) {
-      if (last) turnBy((((now - last) / 1000) * 2 * Math.PI) / TURN_SECONDS)
+      if (last) turnBy(turnStep(now - last))
       last = now
       frame = requestAnimationFrame(tick)
     } else {
@@ -532,8 +580,18 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       setTurning(!reduceMotion.matches)
     }
     tap = null
+    forgetPick()
     settling = true
+    told.textContent = layerText()
     requestDraw()
+  }
+
+  /** The layer on show and the names of its parts, for a screen reader. */
+  function layerText(): string {
+    const shown = [...new Set(meshes.flatMap((m, i) => (m.visible && names[i + 1] ? [names[i + 1]!] : [])))]
+    const button = layerButtons[layer]
+    const where = button ? `Layer ${button.textContent ?? ''}. ` : ''
+    return shown.length ? `${where}Parts shown: ${shown.join(', ')}.` : ''
   }
 
   /** The cursor's field: follows the cursor over the stage, and lets the parts go back when it leaves. */
@@ -549,7 +607,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     } else {
       field.on = false
     }
-    if (field.on || was) {
+    // only a model of named or coloured parts answers the cursor; the others needn't redraw for it
+    if ((field.on || was) && ready && hasColours && parts.size > 1) {
       settling = true
       requestDraw()
     }
@@ -573,13 +632,23 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     return pickBuffer[3] ?? 0
   }
 
-  /** Names the part under the cursor (or the last tap), in the axonometric. */
+  /**
+   * Names the part under the cursor (or the last tap), in the axonometric. Reading a pixel back waits for the GPU, so
+   * while the model turns or opens under a still cursor the part is looked up about ten times a second, not every
+   * frame; a one-off change (a layer, a view, a key) looks again at once (forgetPick).
+   */
+  let picked = { x: -1, y: -1, at: 0, part: 0 }
+  const forgetPick = () => {
+    picked.x = -1
+  }
   function findName() {
     named = null
     if (!names.length || (view !== 'axo' && view !== 'free') || dragging) return
     const at = field.on ? field : tap
     if (!at) return
-    const text = names[partAt(at.x, at.y)]
+    const now = performance.now()
+    if (at.x !== picked.x || at.y !== picked.y || now - picked.at > 100) picked = { x: at.x, y: at.y, at: now, part: partAt(at.x, at.y) }
+    const text = names[picked.part]
     if (text) named = { x: at.x, y: at.y, text }
   }
 
@@ -798,26 +867,42 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     drawLabels(dx + 12)
   }
 
-  // The visitor's own turn stops the turntable and leaves the drawn view.
+  // The visitor's own turn stops the turntable and leaves the drawn view, once the model really moves: a press that
+  // doesn't move it (a click, or a tap to name a part) leaves the turntable and the drawn view as they were.
+  let pressed = false
   controls.addEventListener('start', () => {
-    dragging = true
-    settling = parts.size > 0
-    setTurning(false)
-    leaveDrawnView()
+    pressed = true
   })
   // the labels come back once the visitor lets go
   controls.addEventListener('end', () => {
+    pressed = false
+    if (!dragging) return
     dragging = false
     settling = parts.size > 0
+    forgetPick()
     requestDraw()
   })
-  controls.addEventListener('change', requestDraw)
+  controls.addEventListener('change', () => {
+    if (pressed && !dragging) {
+      dragging = true
+      tap = null
+      settling = parts.size > 0
+      setTurning(false)
+      leaveDrawnView()
+    }
+    requestDraw()
+  })
+  // Left and Right turn the model, Up and Down tilt it (as a drag does).
+  const keyMoves: Record<string, [number, number]> = { ArrowLeft: [-KEY_TURN_DEGREES, 0], ArrowRight: [KEY_TURN_DEGREES, 0], ArrowUp: [0, KEY_TILT_DEGREES], ArrowDown: [0, -KEY_TILT_DEGREES] }
   canvas.addEventListener('keydown', (e) => {
-    if (!ready || (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return
+    const move = keyMoves[e.key]
+    if (!ready || !move) return
     e.preventDefault()
     setTurning(false)
     leaveDrawnView()
-    turnBy(((e.key === 'ArrowLeft' ? -1 : 1) * KEY_TURN_DEGREES * Math.PI) / 180)
+    if (move[0]) turnBy((move[0] * Math.PI) / 180)
+    if (move[1]) tiltBy((move[1] * Math.PI) / 180)
+    forgetPick()
     requestDraw()
   })
   for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-view]')) {
@@ -851,6 +936,22 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     pointer = null
     moveField()
   })
+  // A drag holds the pointer, so the stage hears no leave while it lasts: when the drag lets go, the field goes where
+  // the pointer is (off, past the stage); and leaving the window or the page losing focus puts it away.
+  canvas.addEventListener('lostpointercapture', (e) => {
+    if (e.pointerType === 'touch') return
+    pointer = { x: e.clientX, y: e.clientY }
+    moveField()
+  })
+  const fieldAway = () => {
+    if (!pointer) return
+    pointer = null
+    moveField()
+  }
+  document.addEventListener('pointerout', (e) => {
+    if (!e.relatedTarget) fieldAway()
+  })
+  addEventListener('blur', fieldAway)
   // scrolling under a still cursor moves the stage beneath it
   addEventListener('scroll', () => pointer && moveField(), { passive: true })
   let down: { x: number; y: number } | null = null
@@ -867,6 +968,9 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     const y = e.clientY - r.top
     tap = partAt(x, y) ? { x, y } : null
     if (tap) setTurning(false)
+    forgetPick()
+    const text = tap ? names[partAt(x, y)] : undefined
+    told.textContent = text ?? layerText()
     requestDraw()
   })
   reduceMotion.addEventListener('change', () => {
@@ -950,8 +1054,8 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       hint.className = 'model-hint'
       // on a touch screen an up or down swipe scrolls the page, so only a sideways one turns the model
       const coarse = matchMedia('(pointer: coarse)').matches
-      const short = coarse ? 'Swipe sideways to turn' : 'Drag to turn'
-      const long = coarse ? 'Swipe sideways to turn, tap to name' : 'Drag to turn, hover to look inside'
+      // the cursor's ring opens a model of parts only when motion isn't reduced
+      const { short, long } = viewerHint(coarse, names.length > 0, parts.size > 1 && !reduceMotion.matches)
       hint.textContent = short
       stage.append(hint)
       // the longer hint, for a model whose parts have names, only where it fits on one line (on the narrowest
@@ -964,6 +1068,16 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
       setLook(look, false)
       setView('axo')
       setTurning(turnAtStart && !reduceMotion.matches)
+      // a screen reader hears the parts' names after the canvas's own label
+      told.textContent = layerText()
+      if (told.textContent) canvas.setAttribute('aria-describedby', told.id)
+      // live only from now, so the list isn't read out as the model loads, only when a layer or a tap changes it
+      told.setAttribute('aria-live', 'polite')
+      // the labels' column is measured in the sheet's font, which may arrive after the model
+      void document.fonts.ready.then(() => {
+        labelWidth = -1
+        frameCamera()
+      })
       fig.dataset.ready = 'true'
     },
     undefined,

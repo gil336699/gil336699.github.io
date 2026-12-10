@@ -145,6 +145,13 @@ describe('npm run model', () => {
   ].join('\n')
   const CUBE_MTL = 'newmtl red\nKd 0.3 0 0\nnewmtl green\nKd 0 0.2 0\nKd broken\n'
 
+  it('refuses a model of more parts than the viewer can tell apart (255)', async () => {
+    const lines = ['v 0 0 0', 'v 1 0 0', 'v 0 1 0']
+    for (let i = 0; i < 256; i++) lines.push(`usemtl m${String(i)}`, 'f 1 2 3')
+    await expect(makeObjModel(lines.join('\n'), '')).rejects.toThrow('has 256 parts; the viewer tells at most 255 apart')
+    await expect(makeObjModel(lines.slice(0, 3 + 255 * 2).join('\n'), '')).resolves.toBeTruthy()
+  })
+
   it('reads an OBJ by material, splitting each polygon into triangles', () => {
     const { parts, mtllib } = readObj(CUBE_OBJ)
     expect(mtllib).toBe('cube.mtl')
@@ -176,6 +183,8 @@ describe('npm run model', () => {
     const one = glbJson((await makeObjModel(CUBE_OBJ, CUBE_MTL, { skip: ['green'] })).glb)
     expect(one.meshes[0].primitives).toHaveLength(1)
     expect(modelSize(one)).toEqual([10, 10, 10])
+    // one coloured part has nothing to tell apart, so it doesn't offer the Colour look
+    expect(modelColours(one)).toBe(false)
     // an STL has no parts or colours, so it doesn't offer the Colour look
     expect(modelColours(glbJson((await makeModel(binaryStl(box(10, 10, 10)))).glb))).toBe(false)
   })

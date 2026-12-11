@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.16.3 2026-12-11
+
+The open questions from the fact-check, answered by Gil.
+
+- **Names that fit.** The folding table is now the "Take-apart trestle table": nothing on it folds, its rail and wedges come apart. The woven penholders are now "Scaffold penholders", as R-04 and MakerWorld call them. Both keep their page addresses, so old links still work.
+- **The penholder sheet says what was printed.** The green holder is only in the render. The red photo is the first print, in PLA Marble, that snapped a strut, and the sheet now links to R-04 for the story.
+- **Corrections to the art, on the page.** The skewer bar menu should read "Tequila" and $150, the candle's "Paraffin" chain is nonane, and the water monitor's eggs take 182 to 316 days. Each page says so in a line, and the pictures stay as they were made.
+- **Two medical sheets are more exact.** The GLP-1 receptor map notes that the review's printed legend ranks the sites differently from the figure. The NudI sheet says its 5 Å loop shift comes from unpublished structures shared in the course.
+- **R-04's overhang rule matches the coupon sheet:** a bridge of 15° or less, no longer than 7.5 mm and held up at both ends.
+- **The protein complex turntable (M-135) is off the site.**
+
 ## 0.16.2 2026-12-11
 
 Pointing at a plate on the work index, fixed, and the fixes from a user, developer and UI/UX review of every page, with a fact-check of the text.

@@ -6,7 +6,7 @@ import { buildRoutes } from './routes'
 
 export { brokenLinks, contentFiles } from './lib/publish'
 export { hasLocation } from './lib/metadata'
-export { plateSource, PLATE as plateSpec } from './lib/images' // lower case: react-refresh reads a capital as a component
+export { plateSource, PLATE as plateSpec, cardSource, CARD as cardSpec } from './lib/images' // lower case: react-refresh reads a capital as a component
 
 export interface RenderedPage {
   path: string

@@ -40,7 +40,10 @@ export interface Packed {
 }
 
 // `picture`: with links between them (board V-18), each picture is drawn this share of its plate, so the links show
-export const PACK = { gap: 6, grow: 2.4, steps: 700, settle: 220, stackBelow: 700, head: 34, picture: 0.86 } as const
+// `settle` and `tidy`: when a plate grows, the steps that pull and then the steps that only push apart (board V-18
+// hover fix, 10 Dec 2026: 220 and 60 left plates touching; 120 and 160 cost the same and leave none)
+// `give` and `hold`: when a plate grows, how readily the other series' plates give way, and how hard they are held at home
+export const PACK = { gap: 6, grow: 2.4, steps: 700, settle: 120, tidy: 160, stackBelow: 700, head: 34, picture: 0.86, give: 0.35, hold: 0.08 } as const
 
 /** A plate's radius for a frame this wide: about 40 px on a wide screen, less on a narrow one. */
 export function plateRadius(width: number, single: boolean): number {
@@ -107,20 +110,41 @@ const radius = (p: PackItem, o: PackOptions) => o.base * (p.key === o.focus ? (o
 
 /**
  * Pushes overlapping plates apart and pulls each towards its group's centre, `steps` times. With `bands`, each
- * group's plates stay between the top and bottom given for that group.
+ * group's plates stay between the top and bottom given for that group. With `still`, that group makes room and
+ * the others are held at `home`, giving way only where they are pushed.
  */
-function relax(plates: Plate[], centres: Map<string, [number, number]>, o: PackOptions, steps: number, single: boolean, bands?: Map<string, [number, number]>, still?: string) {
+function relax(
+  plates: Plate[],
+  centres: Map<string, [number, number]>,
+  o: PackOptions,
+  steps: number,
+  single: boolean,
+  bands?: Map<string, [number, number]>,
+  still?: string,
+  home?: Map<string, [number, number]>,
+  tidy = 60,
+  pin = false,
+) {
   const gap = o.gap ?? PACK.gap
   // A single group is drawn wide, as a band across the frame; stacked groups a little narrower than tall.
   const kx = single ? 0.08 : o.stack ? 1.4 : 0.7
   const ky = single ? 2 : o.stack ? 0.6 : 1.3
-  // the last steps only push apart, so the pull can't leave two plates closer than the gap
-  const tidy = 60
+  // the last `tidy` steps only push apart, so the pull can't leave two plates closer than the gap
   for (let step = 0; step < steps + tidy; step++) {
     const pull = step >= steps ? 0 : step < steps * 0.7 ? 0.03 : 0.01
     for (const p of plates) {
+      // with `still`, the other series' plates are held at home on a spring: they give way where they are pushed, and
+      // go back as far as the room allows
+      const h = still !== undefined && p.group !== still ? home?.get(p.key) : undefined
+      if (h) {
+        if (step < steps) {
+          p.x += (h[0] - p.x) * PACK.hold
+          p.y += (h[1] - p.y) * PACK.hold
+        }
+        continue
+      }
       const c = centres.get(p.group)
-      if (!c || (still !== undefined && p.group !== still)) continue
+      if (!c || p.key === o.focus) continue
       p.x += (c[0] - p.x) * pull * kx
       p.y += (c[1] - p.y) * pull * ky
     }
@@ -135,12 +159,15 @@ function relax(plates: Plate[], centres: Map<string, [number, number]>, o: PackO
           const d = Math.hypot(dx, dy) || 1e-6
           const m = a.r + b.r + (a.group === b.group ? gap : gap * 6) - d
           if (m <= 0) continue
-          // with `still`, plates of the other series hold their places and only that series makes room
-          const fa = still !== undefined && a.group !== still
-          const fb = still !== undefined && b.group !== still
-          if (fa && fb) continue
-          const wa = fa ? 0 : fb ? 1 : b.r / (a.r + b.r)
-          const wb = fb ? 0 : fa ? 1 : a.r / (a.r + b.r)
+          // with `still`, that series makes most of the room and the other series' plates give a little. The plate
+          // pointed at grows where it is while the others are pulled in, so it stays under the pointer; with `pin`
+          // it holds there to the end, without it it may give way in the last steps.
+          const held = pin || step < steps ? 0 : 1
+          const ma = a.key === o.focus ? held : still !== undefined && a.group !== still ? PACK.give : 1
+          const mb = b.key === o.focus ? held : still !== undefined && b.group !== still ? PACK.give : 1
+          if (ma === 0 && mb === 0) continue // two plates with the key pointed at: neither may move
+          const wa = (ma * b.r) / (ma * b.r + mb * a.r)
+          const wb = (mb * a.r) / (ma * b.r + mb * a.r)
           a.x -= (dx / d) * m * wa
           a.y -= (dy / d) * m * wa
           b.x += (dx / d) * m * wb
@@ -149,7 +176,6 @@ function relax(plates: Plate[], centres: Map<string, [number, number]>, o: PackO
       }
     }
     for (const p of plates) {
-      if (still !== undefined && p.group !== still) continue
       p.x = Math.min(o.width - p.r - 2, Math.max(p.r + 2, p.x))
       const band = bands?.get(p.group)
       if (band) p.y = Math.min(band[1] - p.r - 2, Math.max(band[0] + p.r, p.y))
@@ -191,10 +217,6 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
   if (from) {
     // the same plates, started where they are, in a frame that keeps its height
     const at = new Map(from.plates.map((p) => [p.key, p]))
-    const plates = items.map((it) => {
-      const was = at.get(it.key)
-      return { ...it, x: was?.x ?? o.width / 2, y: was?.y ?? from.height / 2, r: radius(it, o) }
-    })
     // the centres move to where the groups are now, so a group doesn't drift as a plate grows
     for (const g of groups) {
       const mine = from.plates.filter((p) => p.group === g)
@@ -207,8 +229,25 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
       const next = o.stack ? from.labels[i + 1] : undefined
       bands.set(l.group, [l.y + o.head, next ? next.y : from.height])
     })
-    relax(plates, centres, o, PACK.settle, single, bands, focusGroup)
-    return { plates, height: from.height, labels: from.labels }
+    const home = new Map(from.plates.map((p) => [p.key, [p.x, p.y] as [number, number]]))
+    // The plate grows `grow` times where it is, so it stays under the pointer: if it moved off, the plate the pointer
+    // is now over would grow instead (about half the plates did, 10 Dec 2026). If that leaves plates touching, it
+    // may give way, and if they still touch, it grows a quarter less. It is never taller than its series' band: a
+    // series page is about as tall as a grown plate, and with the frame's height held its neighbours can't go far.
+    const band = focusGroup === undefined ? undefined : bands.get(focusGroup)
+    let grow = o.grow ?? PACK.grow
+    if (band) grow = Math.min(grow, Math.max(1, (band[1] - band[0] - 2) / 2 / o.base))
+    for (let tries = 0; ; tries++) {
+      const pin = tries % 2 === 0
+      const g = { ...o, grow }
+      const plates = items.map((it) => {
+        const was = at.get(it.key)
+        return { ...it, x: was?.x ?? o.width / 2, y: was?.y ?? from.height / 2, r: radius(it, g) }
+      })
+      relax(plates, centres, o, PACK.settle, single, bands, focusGroup, home, PACK.tidy, pin)
+      if (tries >= 7 || (!pin && grow <= 1) || clear(plates, o.gap ?? PACK.gap)) return { plates, height: from.height, labels: from.labels }
+      if (!pin) grow = 1 + (grow - 1) * 0.75
+    }
   }
 
   // Start on a sunflower spiral round each centre, in the order the sheets are listed.
@@ -250,6 +289,28 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
     }
   }
   return { plates, height: Math.ceil(height), labels }
+}
+
+/**
+ * How far a move of `ms` milliseconds begun at `start` has eased by `now`: 0 to 1, quick then slow. Never below 0:
+ * a frame's time can be earlier than the start, when packing the layout delayed the move, and a negative share ran
+ * the move backwards, so the plate pointed at shrank away from the pointer and the next one grew (10 Dec 2026).
+ */
+export function eased(now: number, start: number, ms: number): number {
+  const t = Math.max(0, Math.min(1, (now - start) / ms))
+  return 1 - (1 - t) ** 3
+}
+
+/** Whether no two plates touch (with a gap under 2 px, keep half of it), and series keep three gaps apart. */
+function clear(plates: readonly Plate[], gap: number): boolean {
+  for (let i = 0; i < plates.length; i++) {
+    for (let j = i + 1; j < plates.length; j++) {
+      const a = plates[i]
+      const b = plates[j]
+      if (a && b && Math.hypot(b.x - a.x, b.y - a.y) - a.r - b.r < (a.group === b.group ? Math.min(1, gap / 2) - 0.01 : gap * 3)) return false
+    }
+  }
+  return true
 }
 
 /** The smallest gap between two plates (negative if they overlap), and how far any plate pokes out of the frame. */

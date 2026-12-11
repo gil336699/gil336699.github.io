@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addresses, brokenLinks, contentFiles } from './publish'
-import { plateOf, plateSource } from './images'
+import { cardImage, cardSource, plateOf, plateSource } from './images'
 
 const page = (path: string, html: string) => ({ path, html })
 
@@ -35,5 +35,17 @@ describe('what the build publishes', () => {
     expect(plateSource('/content/work/a/seeds.jpg')).toBeNull()
     expect([...contentFiles([page('/work/', `<img src="${plate}">`), page('/work/a/', '')])]).toEqual([plate])
     expect(() => contentFiles([page('/work/', `<img src="${plateOf('/content/work/draft/x.jpg')}">`)])).toThrow(/belongs to a draft/)
+  })
+
+  it('gives a card a copy of its picture at most 800 px wide, and knows which picture it comes from (QA, 11 Dec 2026)', () => {
+    const big = { src: '/content/work/a/seeds.jpg', alt: 'Seeds', width: 2400, height: 1800 }
+    const card = cardImage(big)
+    expect(card).toEqual({ src: '/content/work/a/seeds.jpg.card.webp', alt: 'Seeds', width: 800, height: 600 })
+    expect(cardSource(card.src)).toBe(big.src)
+    expect(cardSource(big.src)).toBeNull()
+    // a picture no wider than a card copy is used as it is
+    const small = { ...big, width: 640, height: 480 }
+    expect(cardImage(small)).toBe(small)
+    expect(() => contentFiles([page('/work/', `<img src="${cardImage({ ...big, src: '/content/work/draft/x.jpg' }).src}">`)])).toThrow(/belongs to a draft/)
   })
 })

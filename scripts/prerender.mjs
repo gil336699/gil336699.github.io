@@ -9,7 +9,7 @@ const root = resolve(import.meta.dirname, '..')
 const dist = join(root, 'dist')
 const ssr = join(root, 'dist-ssr')
 
-const { renderSite, renderParks, fillTemplate, contentFiles, brokenLinks, hasLocation, plateSource, plateSpec } = await import(pathToFileURL(join(ssr, 'entry-server.js')).href)
+const { renderSite, renderParks, fillTemplate, contentFiles, brokenLinks, hasLocation, plateSource, plateSpec, cardSource, cardSpec } = await import(pathToFileURL(join(ssr, 'entry-server.js')).href)
 const template = readFileSync(join(dist, 'index.html'), 'utf8')
 const pages = renderSite(join(root, 'content'))
 
@@ -28,6 +28,7 @@ for (const page of pages) {
 // as the index needs, so the index never fetches the full pictures.
 const used = contentFiles(written)
 let plates = 0
+let cards = 0
 for (const url of used) {
   const source = plateSource(url)
   if (source) {
@@ -38,6 +39,18 @@ for (const url of used) {
     mkdirSync(dirname(to), { recursive: true })
     await sharp(from).resize(plateSpec.size, plateSpec.size, { fit: 'cover' }).webp({ quality: plateSpec.quality }).toFile(to)
     plates++
+    continue
+  }
+  // a card's picture: the whole picture, made smaller, so the work index never fetches the full pictures (QA, 11 Dec)
+  const original = cardSource(url)
+  if (original) {
+    const from = join(root, original)
+    if (!existsSync(from)) throw new Error(`A page uses ${url}, but there is no picture ${original} to make it from`)
+    if (hasLocation(readFileSync(from))) throw new Error(`${original} has GPS location data, which would show where it was taken`)
+    const to = join(dist, url)
+    mkdirSync(dirname(to), { recursive: true })
+    await sharp(from).resize({ width: cardSpec.width, withoutEnlargement: true }).webp({ quality: cardSpec.quality }).toFile(to)
+    cards++
     continue
   }
   const from = join(root, url)
@@ -71,4 +84,4 @@ const isFile = (p) => existsSync(p) && statSync(p).isFile()
 const broken = brokenLinks(written, (path) => isFile(join(dist, path)) || isFile(join(dist, path, 'index.html')))
 if (broken.length) throw new Error(`These addresses lead nowhere on the built site:\n  ${broken.join('\n  ')}`)
 
-console.log(`Prerendered ${pages.length} pages and ${parks.length} parks, copied ${used.size - plates} pictures, videos and models, made ${plates} plates for the work index, and checked every link.`)
+console.log(`Prerendered ${pages.length} pages and ${parks.length} parks, copied ${used.size - plates - cards} pictures, videos and models, made ${plates} plates and ${cards} card pictures for the work index, and checked every link.`)

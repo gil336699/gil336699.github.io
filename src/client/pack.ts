@@ -9,7 +9,7 @@
 //   (src/client/cells.worker.ts), which fade while the plates move and come back round their new places. The
 //   lines' code (src/lib/cells.ts, with d3-delaunay) is its own file, fetched only on these pages.
 // The cards stay below for reading, the keyboard and screen readers, so the plates are skipped by both.
-import { PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate } from '../lib/pack'
+import { eased, PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate } from '../lib/pack'
 import type { CellRequest } from './cells.worker'
 
 const HEAD = PACK.head
@@ -142,8 +142,7 @@ export function setUpPack() {
     if (ms <= 0 || reduced.matches) return finish()
     const t0 = performance.now()
     const frameAt = (now: number) => {
-      const t = Math.min(1, (now - t0) / ms)
-      const e = 1 - (1 - t) ** 3
+      const e = eased(now, t0, ms)
       const at = new Map<string, Plate>()
       const fade = new Map<string, number>()
       for (const [k, p] of target) {
@@ -161,7 +160,7 @@ export function setUpPack() {
         fade.set(k, 1 - e)
       }
       draw(at, fade, k0 + (toScale - k0) * e)
-      if (t < 1) anim = requestAnimationFrame(frameAt)
+      if (e < 1) anim = requestAnimationFrame(frameAt)
       else finish()
     }
     anim = requestAnimationFrame(frameAt)
@@ -304,6 +303,8 @@ export function setUpPack() {
     focused.clear()
     focus = null
     leaving = false
+    // a resize can cancel a move before it finishes; the fine cells wait for moves, so say it has stopped (QA, 11 Dec)
+    moving = false
     frame.style.height = `${String(Math.max(layout.height, held))}px`
     holder.style.height = ''
     held = 0 // only for the first drawing, at the width it was measured at

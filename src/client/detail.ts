@@ -53,6 +53,8 @@ export function setUpDetails(): void {
   function draw(p: Picture) {
     p.layer.replaceChildren()
     const m = measure(p)
+    // the zoom cursor only where there is a detail to show: a file too small for ×1.5 gets none (QA, 11 Dec)
+    p.plate.classList.toggle('can-zoom', Boolean(m.k))
     if (!m.k) return
     const k = m.k
     const R = radius(m)

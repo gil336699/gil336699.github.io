@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { heightAt, heightTable, PACK, packFaults, packOptions, packPlates, plateRadius, RESERVE_SCRIPT, tableWidths, type PackItem, type PackOptions } from './pack'
+import { eased, heightAt, heightTable, PACK, packFaults, packOptions, packPlates, plateRadius, RESERVE_SCRIPT, tableWidths, type PackItem, type PackOptions } from './pack'
 
 // the site's sheets on 10 Dec 2026: 20 medical, 8 design and 9 fun projects
 const items: PackItem[] = [
@@ -76,6 +76,112 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
     }
     // packs every plate tapped at three widths: about 4 s here, up to 10 s on GitHub's machines
   }, 60_000)
+
+  it('lets the neighbours give way when a plate grows on a wide screen, so no two plates overlap (10 Dec 2026)', () => {
+    // the site's four series on 10 Dec 2026: with the other series held still, a grown plate overlapped them by up to
+    // 37 px at 760 px wide, and by 10 px at 1024
+    const mk = (g: string, n: number, s: number) => Array.from({ length: n }, (_, i) => ({ key: `${g}-${String(s + i)}`, group: g }))
+    const site: PackItem[] = [...mk('M', 31, 101), ...mk('D', 12, 201), ...mk('F', 19, 401), ...mk('S', 12, 501)]
+    for (const width of [760, 1024]) {
+      const o = packOptions(width, site, ['M', 'D', 'T', 'F', 'S'])
+      const before = packPlates(site, o)
+      let lost = 0
+      let small = 0
+      for (const it of site) {
+        const p = packPlates(site, { ...o, focus: it.key }, before)
+        // the plate grows where it is, so the pointer, anywhere on the small plate, is still on the grown one
+        const was = before.plates.find((q) => q.key === it.key)
+        const now = p.plates.find((q) => q.key === it.key)
+        if (was && now && Math.hypot(now.x - was.x, now.y - was.y) + was.r > now.r + 0.5) lost++
+        for (let i = 0; i < p.plates.length; i++) {
+          for (let j = i + 1; j < p.plates.length; j++) {
+            const a = p.plates[i]
+            const b = p.plates[j]
+            if (!a || !b) continue
+            const gap = Math.hypot(a.x - b.x, a.y - b.y) - a.r - b.r
+            // plates never touch, and the series stay well apart
+            expect(gap).toBeGreaterThan(a.group === b.group ? 1 : 30)
+          }
+        }
+        expect(packFaults(p, width).outside).toBeLessThanOrEqual(0.5)
+        // there is room on the main index: the neighbours make it, and the plate grows in full
+        if ((now?.r ?? 0) < o.base * PACK.grow - 0.01) small++
+        // held at home, the other series give way without being shoved across the frame (110 px if let go)
+        for (const q of p.plates.filter((x) => x.group !== it.group)) {
+          const was = before.plates.find((x) => x.key === q.key)
+          expect(Math.hypot(q.x - (was?.x ?? 0), q.y - (was?.y ?? 0))).toBeLessThan(100)
+        }
+      }
+      // it moved off the pointer for 45 of the 74 plates, and the plate the pointer was then over grew instead
+      expect(lost).toBeLessThanOrEqual(10)
+      expect(small).toBeLessThanOrEqual(2)
+    }
+    // packs every plate pointed at, at two widths: about 9 s here, up to about 25 s on GitHub's machines
+  }, 60_000)
+
+  it('grows a plate less on a series page with no room, so it covers no plate and no name (10 Dec 2026)', () => {
+    // a series page's frame is about as tall as a grown plate: medical at 1150 px overlapped by 22 px, design at 600
+    // by 13 px and over its name by 9 px
+    const mk = (g: string, n: number, s: number) => Array.from({ length: n }, (_, i) => ({ key: `${g}-${String(s + i)}`, group: g }))
+    for (const [series, width] of [[mk('M', 31, 101), 1150], [mk('D', 12, 201), 600]] as const) {
+      const o = packOptions(width, series, ['M', 'D', 'T', 'F', 'S'])
+      const before = packPlates(series, o)
+      const label = before.labels[0]
+      for (const it of series) {
+        const p = packPlates(series, { ...o, focus: it.key }, before)
+        expect(packFaults(p, width).closest).toBeGreaterThan(1)
+        for (const q of p.plates) expect(q.y - q.r).toBeGreaterThan((label?.y ?? 0) + o.head - 0.5)
+        // and it still grows well beyond the others
+        expect(p.plates.find((q) => q.key === it.key)?.r).toBeGreaterThan(o.base * 1.5)
+      }
+    }
+  }, 30_000)
+
+  it('never lets a grown plate reach over a series name, however small the series (code review, 11 Dec 2026)', () => {
+    // a frame holds its height on a hover, so a short series' plate grows only as far as the room under its name:
+    // without the cap, a first tools sheet stacked at 390 px poked 57 px over the names, one plate at 1440 px 116 px
+    const mk = (g: string, n: number, s: number) => Array.from({ length: n }, (_, i) => ({ key: `${g}-${String(s + i)}`, group: g }))
+    const cases: [PackItem[], number][] = [[[...items, ...mk('T', 1, 301)], 390], [mk('T', 1, 301), 1440], [mk('D', 3, 201), 390]]
+    for (const [list, width] of cases) {
+      const o = packOptions(width, list, ['M', 'D', 'T', 'F', 'S'])
+      const before = packPlates(list, o)
+      for (const it of list) {
+        const p = packPlates(list, { ...o, focus: it.key }, before)
+        p.labels.forEach((l, i) => {
+          const next = o.stack ? p.labels[i + 1] : undefined
+          for (const q of p.plates.filter((x) => x.group === l.group)) {
+            expect(q.y - q.r, `${it.key} at ${String(width)}`).toBeGreaterThan(l.y + o.head - 0.5)
+            if (next) expect(q.y + q.r).toBeLessThan(next.y + 0.5)
+          }
+        })
+      }
+    }
+  }, 30_000)
+
+  it('copes with odd settings: no gap, a plate drawn smaller, two plates with one key (code review, 11 Dec 2026)', () => {
+    const medical = items.filter((i) => i.group === 'M')
+    const o = packOptions(1440, medical, ['M', 'D', 'T', 'F', 'S'])
+    // with no gap between plates the hover still finds room at once and grows in full (it gave up at 1.59 times)
+    const tight = { ...o, gap: 0 }
+    const before = packPlates(medical, tight)
+    expect(packPlates(medical, { ...tight, focus: 'M-110' }, before).plates.find((q) => q.key === 'M-110')?.r).toBeCloseTo(o.base * PACK.grow)
+    // a grow under 1 is kept (it was raised to 1)
+    const base = packPlates(medical, o)
+    expect(packPlates(medical, { ...o, focus: 'M-110', grow: 0.5 }, base).plates.find((q) => q.key === 'M-110')?.r).toBeCloseTo(o.base * 0.5)
+    // two plates with the key pointed at: every place stays a number
+    const twice = [...medical, { key: 'M-110', group: 'M' }]
+    const p = packPlates(twice, { ...o, focus: 'M-110' }, packPlates(twice, o))
+    for (const q of p.plates) expect(Number.isFinite(q.x) && Number.isFinite(q.y)).toBe(true)
+  })
+
+  it('never runs a move backwards when its first frame is timed before the move began (10 Dec 2026)', () => {
+    // packing a pointed-at layout takes about 50 ms on the main index, and the first frame's time came from before it
+    expect(eased(950, 1000, 260)).toBe(0)
+    expect(eased(1000, 1000, 260)).toBe(0)
+    expect(eased(1130, 1000, 260)).toBeCloseTo(0.875)
+    expect(eased(1260, 1000, 260)).toBe(1)
+    expect(eased(5000, 1000, 260)).toBe(1)
+  })
 
   it('draws one series as a band across the frame', () => {
     const medical = items.filter((i) => i.group === 'M')

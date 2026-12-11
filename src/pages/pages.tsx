@@ -247,7 +247,7 @@ function ModelPlate({ model, title }: { model: Model; title: string }) {
           </span>
           <span className="seg" role="group" aria-label="Drawing view">
             {VIEWS.map((v) => (
-              <button key={v} type="button" data-view={v} aria-pressed={v === 'axo'} aria-label={v === 'axo' ? VIEW_NAMES[v] : undefined}>
+              <button key={v} type="button" data-view={v} aria-pressed={v === 'axo'} aria-label={v === 'axo' ? `Axo, ${VIEW_NAMES[v].toLowerCase()}` : undefined}>
                 {v === 'axo' ? (
                   <>
                     Axo<span className="model-long">nometric</span>

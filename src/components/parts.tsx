@@ -1,6 +1,6 @@
 // Small drawing-set parts used on every page: tooltips, section marks, plates, title blocks and the revision log.
 import { useId, type CSSProperties, type ReactNode } from 'react'
-import type { Img } from '../lib/images'
+import { cardImage, type Img } from '../lib/images'
 import type { Post } from '../lib/content'
 import { formatDate } from '../lib/format'
 
@@ -125,7 +125,7 @@ export function Card({ img, sheet, title, href, end, mat = 'white', eager, extra
   return (
     <article className="card">
       <div className={`plate mat-${mat}`}>
-        <Picture img={img} eager={eager} />
+        <Picture img={cardImage(img)} eager={eager} />
       </div>
       <div className="tag">
         <span className="no">{sheet}</span>

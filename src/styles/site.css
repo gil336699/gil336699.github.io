@@ -159,7 +159,7 @@ img { display: block; max-width: 100%; height: auto; }
 }
 .tb-head > * { padding: var(--space-s) 0; }
 .tb-head > * + * { border-left: var(--rule) solid var(--line); padding-left: var(--gutter); }
-.brand { text-decoration: none; display: flex; align-items: center; gap: var(--space-s); }
+.brand { text-decoration: none; display: flex; align-items: center; gap: var(--space-s); padding-right: var(--gutter); } /* clear of the divider (QA, 11 Dec) */
 /* logo 3 at 44 px: its walls come out about 2.2 px, close to the heavy rule */
 .logo { flex: none; width: 2.75rem; height: 2.75rem; fill: var(--logo); }
 .brand-text { min-width: 0; }
@@ -258,6 +258,7 @@ img { display: block; max-width: 100%; height: auto; }
   font: var(--step--1)/1.35 var(--mono); padding: 6px 8px; text-align: left;
   opacity: 0; visibility: hidden; pointer-events: none;
   transition: opacity var(--ease), visibility 0s linear 140ms;
+  translate: var(--tip-x, 0px) 0; /* src/client/tips.ts slides a tip back inside the window */
 }
 .tb-head nav .tip, .ts-nav .tip, .ts-plan + .tip, .sec-end .tip, .filters .tip, .tb-zones .tip, table.rev.contact .tip { left: auto; right: 0; }
 .has-tip:hover .tip, .has-tip:has(:focus-visible) .tip {
@@ -301,7 +302,8 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 /* the detail callout on a sheet's picture (board V-13, A): in the mat's own colours, so it reads on the white mat in
    both modes; the lens's edge is the outline (2.5 times the leader), the ring and leader are redline */
 .plate.has-details { position: relative; overflow: visible; }
-.plate.mat-black .detail-layer { --mat: var(--mat-black); --mat-ink: #ffffff; }
+/* on the black mat the callout's grey and red are lightened to read: 8.7:1 and 10:1 on #111 (they were 2.8:1 and 2.9:1, QA, 11 Dec) */
+.plate.mat-black .detail-layer { --mat: var(--mat-black); --mat-ink: #ffffff; --mat-ink-2: #b0b0b0; --mat-red: #ffa597; }
 .detail-layer { position: absolute; inset: 0; pointer-events: none; z-index: 2; }
 .detail-marks { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
 .detail-ring { fill: none; stroke: var(--mat-red); stroke-width: 1.5; }
@@ -312,7 +314,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .detail-label, .detail-hint { position: absolute; font: var(--step--1)/1.2 var(--mono); color: var(--mat-ink); background: var(--mat); padding: 2px 6px; white-space: pre; }
 .detail-label { transform: translateX(-50%); }
 .detail-hint { left: var(--space-2xs); bottom: var(--space-2xs); color: var(--mat-ink-2); white-space: normal; }
-@media (hover: hover) and (pointer: fine) { .plate.has-details > img { cursor: zoom-in; } }
+@media (hover: hover) and (pointer: fine) { .plate.has-details.can-zoom > img { cursor: zoom-in; } }
 
 /* the picture's title block (board V-13, A), under the plate so it never covers the work: what it is, the file's size
    and Full size, as the 3D model's title block names it and gives its size; Full size opens the full-size view */
@@ -340,10 +342,12 @@ html.fv-open { overflow: hidden; }
   width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
   background: var(--paper); color: var(--ink);
 }
-.full-view[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); }
+/* one column the window's width: without it the column sizes to the title, which runs a phone's Close off the screen (QA, 11 Dec) */
+.full-view[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); grid-template-columns: minmax(0, 1fr); }
 .full-view::backdrop { background: var(--paper); }
 .fv-bar { display: flex; align-items: stretch; gap: 0; border-bottom: var(--rule) solid var(--line); font-size: var(--step-ui); }
-.fv-title { flex: 1; min-width: 0; display: flex; align-items: center; padding: 0 var(--space-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* a block, not a flex box, so a long title ends in an ellipsis (text-overflow does nothing on a flex box's text) */
+.fv-title { flex: 1; min-width: 0; display: block; align-self: center; padding: 0 var(--space-xs); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .fv-bar button {
   font-family: inherit; font-size: var(--step-ui); color: var(--ink); background: var(--paper); border: 0; border-left: var(--rule) solid var(--line);
   border-radius: 0; padding: 0 var(--space-s); min-height: var(--target); cursor: pointer;
@@ -397,7 +401,9 @@ html.fv-open { overflow: hidden; }
 .pack-leader polyline { fill: none; stroke: var(--ink); stroke-width: var(--rule); }
 .pack-leader circle { fill: var(--ink); }
 .pack-tag { position: absolute; z-index: 3; transform: translateY(-50%); background: var(--paper); border-top: var(--rule) solid var(--line); pointer-events: none; }
-.pack-tag.is-below { position: static; transform: none; border-top: 0; pointer-events: auto; }
+/* on a phone the title block sits under the pack, but sticks to the bottom of the screen while the pack is in view,
+   so a tapped plate's name shows without scrolling (QA, 11 Dec); it overlaps the frame's edge by a rule at rest */
+.pack-tag.is-below { position: sticky; bottom: 0; transform: none; margin-top: calc(-1 * var(--rule)); pointer-events: auto; }
 .pack-tag .end { color: var(--ink-2); font-family: var(--mono); }
 .pack-tag a.end { color: var(--ink); font-family: var(--sans); text-decoration: underline; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--gutter); padding-bottom: var(--space-2xl); }
@@ -443,7 +449,7 @@ html.fv-open { overflow: hidden; }
 }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-l); margin: calc(-1 * var(--space-2xs)) 0 var(--space-m); font-size: var(--step-ui); color: var(--ink-2); }
-.legend div { display: flex; gap: var(--space-2xs); align-items: baseline; }
+.legend div { display: flex; gap: var(--space-2xs); align-items: center; min-height: var(--target); } /* all as tall as the Tools link, so it sits in line (QA, 11 Dec) */
 .legend dt { color: var(--red); }
 .legend a { display: inline-flex; align-items: center; min-height: var(--target); }
 
@@ -455,7 +461,7 @@ html.fv-open { overflow: hidden; }
 
 /* ---------- one sheet ---------- */
 .big-plate { margin-bottom: var(--space-xl); }
-.big-plate .plate { aspect-ratio: auto; padding: var(--space-l); }
+.big-plate .plate { aspect-ratio: auto; padding: clamp(var(--space-s), 5vw, var(--space-l)); } /* 32 px of mat, less on a phone (QA, 11 Dec) */
 .big-plate img { max-height: 78vh; }
 /* on screen a big picture's width comes from its file's size (src/components/parts.tsx), so its room is held before
    the file arrives: never wider than the plate, than its own pixels, or than 78vh tall allows */
@@ -810,19 +816,27 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet-body .prose { grid-column: 1 / -1; }
 }
 
+/* under 360 px a card's field goes to its own row of the title block, so the title has the width (QA, 11 Dec) */
+@media (max-width: 22.5rem) {
+  .card .tag { grid-template-columns: max-content minmax(0, 1fr); }
+  .card .tag .end { grid-column: 1 / -1; border-left: 0; border-top: var(--rule) solid var(--line); }
+}
+
 @media (max-width: 40rem) {
   /* phones follow ISO 5457's rule for small A4 sheets: zone marks on the top and right edges only */
   .sheet { --zone: 20px; padding: var(--zone) var(--zone) 0 0; border-left: 0; border-bottom: 0; }
   .zone-strip[data-edge="left"], .zone-strip[data-edge="bottom"] { display: none; }
   .tb-head { grid-template-columns: minmax(0, 1fr); }
   .tb-head > * + * { border-left: 0; padding-left: 0; border-top: var(--rule) solid var(--line); }
-  .tb-head nav { justify-content: space-between; padding-top: 0; padding-bottom: 0; }
+  .tb-head nav { justify-content: space-between; padding-top: 0; padding-bottom: 0; gap: 0 var(--space-2xs); } /* five links on one line at 320 */
   .tb-head nav a { align-items: center; }
   .sec-end { margin-left: 0; width: 100%; }
   table.rev thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* overflow: hidden does nothing on a table-header-group, so its row clips too: its cells pushed big text sideways */
   table.rev thead tr { width: 1px; height: 1px; overflow: hidden; padding: 0; border: 0; }
-  table.rev tr { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; column-gap: var(--space-s); border-bottom: var(--rule) solid var(--hair); padding: var(--space-xs) 0; }
+  /* the date keeps its width and the topic wraps at the right, so a long topic never runs into the date (QA, 11 Dec) */
+  table.rev tr { display: grid; grid-template-columns: auto auto minmax(0, 1fr); column-gap: var(--space-s); border-bottom: var(--rule) solid var(--hair); padding: var(--space-xs) 0; }
+  table.rev td.k { text-align: right; }
   table.rev td { border: 0; padding: 2px 0; width: auto !important; }
   table.rev td:nth-child(3) { grid-column: 1 / -1; grid-row: 2; }
   table.rev.contact tr { grid-template-columns: minmax(0, 1fr); }

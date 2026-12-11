@@ -5,6 +5,7 @@
 // model it also loads the viewer (with three.js) as its own file, only when the model comes into view, and on a
 // sheet with videos it plays them (src/client/videos.ts). On the work index it packs the plates (src/client/pack.ts),
 // and on the home page it loads the growth line (src/client/growth.ts) as its own file once the page has drawn.
+// It also slides any tooltip that would run off the window back in (src/client/tips.ts).
 // Everything else is plain HTML.
 import { cornerCopy, parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
@@ -14,6 +15,7 @@ import { setUpDetails } from './detail'
 import { setUpZoneCursor } from './zonecursor'
 import { setUpFullView } from './fullview'
 import { setUpPack } from './pack'
+import { setUpTips } from './tips'
 
 document.documentElement.classList.add('js')
 
@@ -202,6 +204,7 @@ setUpDetails()
 setUpFullView()
 setUpZoneCursor()
 setUpPack()
+setUpTips()
 
 // ---- the growth line on the home page (src/client/growth.ts): its own file, loaded after the page has drawn ----
 function setUpGrowth() {

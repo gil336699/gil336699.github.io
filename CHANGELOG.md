@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.16.2 2026-12-11
+
+Pointing at a plate on the work index, fixed, and the fixes from a user, developer and UI/UX review of every page, with a fact-check of the text.
+
+- **A plate pointed at no longer covers its neighbours.** The other series used to hold still, so a plate growing at the edge of its series, Design's especially, covered the plates next to it, by up to 37 px on a wide screen. Now they give way where they are pushed, and stay near their places.
+- **It grows under the pointer.** Before, on the main index, the growing plate often slid away from the pointer, and the plate that slid under it grew instead, then the next: the move began running backwards when working out the new layout delayed its first frame. Now the move always runs forwards, and the plate grows where it is.
+- **On a series page it fits.** A series page's frame is about as tall as a grown plate, so plates could overlap there too, by up to 22 px on Medical at 1150 px, and on a phone a grown plate could reach over the series' name. Now a plate grows less where there isn't room, and never over a name: with the sheets as they are, at least twice its size on a wide screen and about 1.6 times on a phone.
+- **The work index loads about six times less.** Its cards showed the full pictures, up to 2,400 px wide: 34.7 MB for the page. Now each card shows a copy at most 800 px wide that the build makes, 5.8 MB for the page, and Full size on a sheet still opens the original.
+- **The full-size view fits a phone.** On 16 sheets with long titles the bar ran wider than the screen and Close was off its edge. Now the bar is the screen's width and a long title ends in "…".
+- **Tooltips stay on the screen.** On a phone, the tips under the header's links, the Every sheet links and the filters ran up to 176 px off the left edge. Now each slides back inside the window as it shows.
+- **A tapped plate's name shows on a phone.** Its title block sat under the pack, often below the screen. Now it stays at the bottom of the screen while the pack is in view.
+- **Easier to read on the black mat.** The detail callout's grey and red were 2.8:1 on black, and are now 8.7:1 and 10:1. The zoom cursor shows only on pictures large enough to have a detail.
+- **Small screens tidied.** The picture's mat is narrower on a phone. At 320 px the header's five links fit on one line, a card's title has twice the width (its field goes to a row of its own), and a long journal topic wraps instead of running into the date. The header's tagline no longer touches its divider at 641 to 1,024 px, and Tools sits in line with the rest of the legend.
+- **Link previews.** 14 pages shared with no picture: the series pages, the indexes, About and Contact. Every page now has one, and the axonometric button's spoken name now matches the word it shows.
+- **The text, fact-checked.** The first journal entry's design boards now show placeholders where three figures were that aren't published yet. The skewer bar menu says its drinks drawing is my fan drawing of Rick Sanchez. The mouse in a hand is a hamster, the woman from behind is in red chalk (sanguine), the flames are in Ben-Day dots, and the sea slug tray shares a sea slug's geometry, not its growth. R-03 counts nine apps on the Tools sheets and says the jewelry tree only tried to enter the contest (the sea slug tray got in). About lists the Work index among the A sheets, and three sentences on R-02, the cochlear implant and the skull base thesis read more exactly.
+
 ## 0.16.1 2026-12-10
 
 - Publishes 0.16.0. Its checks timed out on GitHub's slower machines, so 0.16.0 was never put on the site: two new tests that pack every plate pointed at, or draw thousands of cells, now have the time they need. Nothing changes for visitors.

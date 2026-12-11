@@ -79,3 +79,18 @@ export const PLATE = { suffix: '.plate.webp', size: 256, quality: 72 } as const
 export const plateOf = (src: string) => `${src}${PLATE.suffix}`
 /** The picture a plate is cut from, or null if `url` isn't a plate's address. */
 export const plateSource = (url: string) => (url.endsWith(PLATE.suffix) ? url.slice(0, -PLATE.suffix.length) : null)
+
+/**
+ * A card's picture: `<picture>.card.webp`, the whole picture at most 800 px wide (a card is at most about 400 px wide,
+ * so this is sharp at twice that). scripts/prerender.mjs makes it as it makes the plates. The work index's cards
+ * fetched the full pictures, up to 2,400 px wide and about 32 MB for the page (QA, 11 Dec 2026).
+ */
+export const CARD = { suffix: '.card.webp', width: 800, quality: 80 } as const
+export const cardOf = (src: string) => `${src}${CARD.suffix}`
+/** The picture a card's copy is made from, or null if `url` isn't a card copy's address. */
+export const cardSource = (url: string) => (url.endsWith(CARD.suffix) ? url.slice(0, -CARD.suffix.length) : null)
+/** A card's copy of a picture, with its size: the picture itself if it is no wider than a card copy. */
+export function cardImage(img: Img): Img {
+  if (img.width <= CARD.width) return img
+  return { ...img, src: cardOf(img.src), width: CARD.width, height: Math.round((img.height * CARD.width) / img.width) }
+}

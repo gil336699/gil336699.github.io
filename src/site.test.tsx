@@ -9,6 +9,7 @@ import { fillTemplate, renderSite } from './entry-server'
 import { loadContent } from './lib/content'
 import { ROOMS, cornerCopy } from './lib/keyplan'
 import { PRINT_INSET } from './lib/zones'
+import { cardSource } from './lib/images'
 import { VIEW } from './park/svg'
 
 const root = resolve(import.meta.dirname, '..')
@@ -77,7 +78,13 @@ describe('the live site', () => {
       expect(tag, tag).toMatch(/ alt="[^"]+"/)
       expect(tag, tag).toMatch(/ width="\d+" height="\d+"/)
       const src = /src="([^"]+)"/.exec(tag)?.[1] ?? ''
-      if (src.startsWith('/content/')) expect(existsSync(join(root, src)), src).toBe(true)
+      // a card's copy is made by the build from its picture, so the picture must be there (QA, 11 Dec 2026)
+      if (src.startsWith('/content/')) expect(existsSync(join(root, decodeURI(cardSource(src) ?? src))), src).toBe(true)
+    }
+    // the cards show copies at most 800 px wide, so an index never fetches the full pictures (QA, 11 Dec 2026)
+    for (const [card] of html.matchAll(/<article class="card">[\s\S]*?<\/article>/g)) {
+      const width = Number(/<img [^>]*width="(\d+)"/.exec(card)?.[1] ?? 0)
+      expect(width, card.slice(0, 200)).toBeLessThanOrEqual(800)
     }
   })
 
@@ -419,7 +426,9 @@ describe('the 3D model', () => {
   it('names every button for screen readers, and keeps the axonometric’s full name when phones show "Axo"', () => {
     expect(slug).toContain('<span class="seg" role="group" aria-label="Look">')
     expect(slug).toContain('<span class="seg" role="group" aria-label="Drawing view">')
-    expect(slug).toMatch(/data-view="axo" aria-pressed="true" aria-label="Axonometric">Axo<span class="model-long">nometric<\/span>/)
+    // the name holds the word on the button at both sizes, so a voice command for what is seen works (WCAG 2.5.3;
+    // axe flagged "Axonometric" alone on a phone, 11 Dec 2026)
+    expect(slug).toMatch(/data-view="axo" aria-pressed="true" aria-label="Axo, axonometric">Axo<span class="model-long">nometric<\/span>/)
   })
 
   it('keeps three.js out of the site script: the viewer is fetched only on a sheet with a model', () => {
@@ -638,5 +647,25 @@ describe('the picture’s title block (board V-13, A, 9 Dec 2026)', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     const print = css.slice(css.indexOf('@media print'))
     expect(print).toMatch(/\.plate-tb[^{]*\{ display: none; \}/)
+  })
+})
+
+describe('link previews (QA, 11 Dec 2026)', () => {
+  it('gives every page but the 404 a picture for shared links, a photo that the site has, never an SVG', () => {
+    // 14 pages had none: the posts, the series pages, the indexes, About and Contact
+    for (const p of live) {
+      const image = /<meta property="og:image" content="([^"]+)">/.exec(p.head)?.[1]
+      if (p.path === '/404.html') {
+        expect(image).toBeUndefined()
+        continue
+      }
+      expect(image, p.path).toBeDefined()
+      expect(image, p.path).not.toMatch(/\.svg$/i)
+      expect(p.head, p.path).toContain('<meta name="twitter:card" content="summary_large_image">')
+      expect(existsSync(join(root, (image ?? '').replace(/^https:\/\/[^/]+\//, ''))), image).toBe(true)
+    }
+    // a post with photos is shown by its first one, not by a diagram
+    const penholder = live.find((p) => p.path === '/journal/2026-12-10-the-penholder-that-snapped/')
+    expect(penholder?.head).toContain('/content/journal/2026-12-10-the-penholder-that-snapped/penholder.jpg')
   })
 })

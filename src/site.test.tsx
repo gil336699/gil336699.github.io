@@ -158,6 +158,20 @@ describe('the zone marks', () => {
     expect(print).toContain('@page { size: A3 landscape; margin: 0; }')
     expect(print).toContain(`padding: ${String(top)}mm ${String(right)}mm ${String(bottom)}mm ${String(left)}mm;`)
   })
+
+  it('prints a short sheet on one page: the picture fits inside its plate, and lines about the screen are left off (QA, 11 Dec 2026)', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const print = css.slice(css.indexOf('@media print'))
+    // the picture adds nothing to the plate's height: under the screen's 78vh it ran off the page or pushed the plate onto a second
+    expect(print).toMatch(/\.sheet-view > \.big-plate \.plate img \{\s*position: absolute;[^}]*object-fit: contain;/)
+    expect(print).toContain('.screen-only { display: none; }')
+    // every line on a sheet that tells the reader how to handle the 3D model is marked as being about the screen
+    for (const page of live.filter((p) => p.path.startsWith('/work/'))) {
+      const prose = /<div class="prose">([\s\S]*?)<\/div>\s*<\/div>/.exec(page.html)?.[1] ?? ''
+      const bare = prose.replace(/<span class="screen-only">[\s\S]*?<\/span>/g, '')
+      expect(bare, page.path).not.toMatch(/drag it to turn it|hover over the model|press pause/i)
+    }
+  })
 })
 
 describe('the key plan', () => {
@@ -315,7 +329,11 @@ describe('the corner key plan', () => {
   it('shows on wide, tall screens with the strip until the foot of the sheet, where the strip drops its small plan', () => {
     const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
     const wide = /@media screen and \(min-height: 30rem\) and \(min-width: 40\.0625rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
-    expect(wide).toContain('html.strip-on:not(.foot-in) .kp-corner:not(:empty) { display: block; }')
+    // it also steps aside while a title block with buttons passes under it: it covered Full size on 68 of 74 sheets (QA, 11 Dec 2026)
+    expect(wide).toContain('html.strip-on:not(.foot-in):not(.tb-in) .kp-corner:not(:empty) { display: block; }')
+    const main = readFileSync(join(root, 'src/client/main.ts'), 'utf8')
+    expect(main).toContain("document.querySelectorAll('main .plate-tb, main .model-tb, main .video-tb')")
+    expect(main).toContain("classList.toggle('tb-in', under.size > 0)")
     expect(wide).toContain('.tb-strip > .has-tip:has(> .ts-plan) { display: none; }')
     // room below jump targets: the plan's height at 3.4 px a unit, rounded up, then its padding, rules and gap
     expect(css).toContain('.keyplan {\n  --u: 3.4px;')
@@ -667,5 +685,24 @@ describe('link previews (QA, 11 Dec 2026)', () => {
     // a post with photos is shown by its first one, not by a diagram
     const penholder = live.find((p) => p.path === '/journal/2026-12-10-the-penholder-that-snapped/')
     expect(penholder?.head).toContain('/content/journal/2026-12-10-the-penholder-that-snapped/penholder.jpg')
+  })
+})
+
+describe('title blocks on a phone (QA, 11 Dec 2026)', () => {
+  it('keeps Pause with the drawing views, so it never sits alone on a row', () => {
+    const models = live.filter((p) => p.html.includes('class="model"'))
+    expect(models.length).toBeGreaterThan(0)
+    for (const page of models) {
+      const pair = /<span class="model-pair">([\s\S]*?)<\/span>\s*(?:<span class="seg model-layers"|<\/span>)/.exec(page.html)?.[1] ?? ''
+      expect(pair, page.path).toContain('aria-label="Drawing view"')
+      expect(pair, page.path).toContain('class="model-turn"')
+    }
+  })
+
+  it('lays a picture\'s title block out in two rows on a phone, Full size across the width under a rule', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const phone = /\/\* on a phone it is the same two rows[\s\S]*?@media \(max-width: 40rem\) \{([\s\S]*?)\n\}/.exec(css)?.[1] ?? ''
+    expect(phone).toContain('.plate-tb { display: grid; grid-template-columns: auto minmax(0, 1fr); }')
+    expect(phone).toContain('.plate-go { grid-column: 1 / -1; margin-left: 0; border-top: var(--rule) solid var(--line); }')
   })
 })

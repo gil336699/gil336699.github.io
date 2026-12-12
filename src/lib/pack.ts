@@ -23,6 +23,8 @@ export interface PackOptions {
   base: number
   /** One group per row, for narrow frames. */
   stack: boolean
+  /** Stacked, how many groups share a row: two on a frame as wide as a tablet's, else one. */
+  cols?: number
   /** Room above each group for its name. */
   head: number
   /** The plate that is pointed at, drawn `grow` times larger. */
@@ -43,26 +45,36 @@ export interface Packed {
 // `settle` and `tidy`: when a plate grows, the steps that pull and then the steps that only push apart (board V-18
 // hover fix, 10 Dec 2026: 220 and 60 left plates touching; 120 and 160 cost the same and leave none)
 // `give` and `hold`: when a plate grows, how readily the other series' plates give way, and how hard they are held at home
-export const PACK = { gap: 6, grow: 2.4, steps: 700, settle: 120, tidy: 160, stackBelow: 700, head: 34, picture: 0.86, give: 0.35, hold: 0.08 } as const
+// `gridFrom`: a stacked frame at least this wide puts its series two to a row (QA, 11 Dec 2026: at 768 px the four
+// series stood in one column, the plates filling 15 % of a 1,605 px frame)
+export const PACK = { gap: 6, grow: 2.4, steps: 700, settle: 120, tidy: 160, stackBelow: 700, gridFrom: 520, head: 34, picture: 0.86, give: 0.35, hold: 0.08 } as const
 
-/** A plate's radius for a frame this wide: about 40 px on a wide screen, less on a narrow one. */
-export function plateRadius(width: number, single: boolean): number {
+/**
+ * A plate's radius for a frame this wide: about 40 px on a wide screen, less on a narrow one, and less again with
+ * two series to a row, each in half the width (a 26th of the frame: 20 to 27 px).
+ */
+export function plateRadius(width: number, single: boolean, cols = 1): number {
   const stack = width < PACK.stackBelow
-  const r = stack ? Math.min(30, Math.max(18, width / 15)) : Math.min(40, Math.max(28, width / 32))
+  const r = !stack ? Math.min(40, Math.max(28, width / 32)) : cols > 1 ? Math.min(30, Math.max(18, width / 26)) : Math.min(30, Math.max(18, width / 15))
   return Math.round(single ? r * 1.25 : r)
 }
 
 /** The options the page packs with, for a frame this wide; the build uses the same ones for the height table. */
 export function packOptions(width: number, items: readonly PackItem[], groups: readonly string[]): PackOptions {
-  const single = new Set(items.map((i) => i.group)).size === 1
-  return { width, groups, base: plateRadius(width, single), stack: width < PACK.stackBelow, head: PACK.head }
+  const count = new Set(items.map((i) => i.group)).size
+  const stack = width < PACK.stackBelow
+  const cols = stack && width >= PACK.gridFrom && count > 2 ? 2 : 1
+  // two to a row, a plate grows 1.8 times: at 2.4 its series' neighbours were left 1 px apart, at 2 still 3.4 px
+  // at some widths, and at 1.8 at least 5.1 px at every width from 520 to 699 px (QA, 11 Dec 2026)
+  const grid = cols > 1 ? { grow: 1.8 } : {}
+  return { width, groups, base: plateRadius(width, count === 1, cols), stack, cols, head: PACK.head, ...grid }
 }
 
 /** The frame widths the height table is made at: every 10 px where phones and laptops are, coarser beyond. */
 export function tableWidths(): number[] {
   const ws: number[] = []
   for (let w = 280; w <= 1600; w += 10) ws.push(w)
-  ws.push(PACK.stackBelow - 1)
+  ws.push(PACK.stackBelow - 1, PACK.gridFrom - 1)
   for (let w = 1640; w <= 2400; w += 40) ws.push(w)
   return ws.sort((a, b) => a - b)
 }
@@ -126,6 +138,7 @@ function relax(
   pin = false,
 ) {
   const gap = o.gap ?? PACK.gap
+  const across = columns(o, o.groups.filter((g) => plates.some((p) => p.group === g)))
   // A single group is drawn wide, as a band across the frame; stacked groups a little narrower than tall.
   const kx = single ? 0.08 : o.stack ? 1.4 : 0.7
   const ky = single ? 2 : o.stack ? 0.6 : 1.3
@@ -176,7 +189,8 @@ function relax(
       }
     }
     for (const p of plates) {
-      p.x = Math.min(o.width - p.r - 2, Math.max(p.r + 2, p.x))
+      const col = across?.get(p.group)
+      p.x = col ? Math.min(col[1] - p.r - 2, Math.max(col[0] + p.r + 2, p.x)) : Math.min(o.width - p.r - 2, Math.max(p.r + 2, p.x))
       const band = bands?.get(p.group)
       if (band) p.y = Math.min(band[1] - p.r - 2, Math.max(band[0] + p.r, p.y))
     }
@@ -196,10 +210,15 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
   const need = new Map(groups.map((g) => [g, Math.sqrt(count(g)) * o.base * 2.1 + o.base]))
   const centres = new Map<string, [number, number]>()
   if (o.stack) {
+    // a row at a time: one group, or two side by side, each in its own column
+    const across = columns(o, groups)
     let y = 0
-    for (const g of groups) {
-      const n = need.get(g) ?? 0
-      centres.set(g, [o.width / 2, y + o.head + n / 2])
+    for (const row of rows(o, groups)) {
+      const n = Math.max(...row.map((g) => need.get(g) ?? 0))
+      for (const g of row) {
+        const col = across?.get(g) ?? [0, o.width]
+        centres.set(g, [(col[0] + col[1]) / 2, y + o.head + n / 2])
+      }
       y += o.head + n + 24
     }
   } else {
@@ -225,10 +244,11 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
     const focusGroup = items.find((i) => i.key === o.focus)?.group
     // each series keeps below its name; stacked, it also keeps above the next series' name
     const bands = new Map<string, [number, number]>()
-    from.labels.forEach((l, i) => {
-      const next = o.stack ? from.labels[i + 1] : undefined
-      bands.set(l.group, [l.y + o.head, next ? next.y : from.height])
-    })
+    for (const l of from.labels) {
+      // the next row's names, below this one's
+      const next = o.stack ? Math.min(...from.labels.filter((m) => m.y > l.y + 1).map((m) => m.y)) : Infinity
+      bands.set(l.group, [l.y + o.head, Math.min(next, from.height)])
+    }
     const home = new Map(from.plates.map((p) => [p.key, [p.x, p.y] as [number, number]]))
     // The plate grows `grow` times where it is, so it stays under the pointer: if it moved off, the plate the pointer
     // is now over would grow instead (about half the plates did, 10 Dec 2026). If that leaves plates touching, it
@@ -266,14 +286,20 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
   const labels: Packed['labels'] = []
   let height: number
   if (o.stack) {
+    const across = columns(o, groups)
     let y = o.head + 6
-    for (const g of groups) {
-      const mine = plates.filter((p) => p.group === g)
-      const top = Math.min(...mine.map((p) => p.y - p.r))
-      const bottom = Math.max(...mine.map((p) => p.y + p.r))
-      for (const p of mine) p.y += y - top
-      labels.push({ group: g, x: o.width / 2, y: y - o.head, count: mine.length })
-      y += bottom - top + o.head + 18
+    for (const row of rows(o, groups)) {
+      let tall = 0
+      for (const g of row) {
+        const mine = plates.filter((p) => p.group === g)
+        const top = Math.min(...mine.map((p) => p.y - p.r))
+        const bottom = Math.max(...mine.map((p) => p.y + p.r))
+        for (const p of mine) p.y += y - top
+        const col = across?.get(g) ?? [0, o.width]
+        labels.push({ group: g, x: (col[0] + col[1]) / 2, y: y - o.head, count: mine.length })
+        tall = Math.max(tall, bottom - top)
+      }
+      y += tall + o.head + 18
     }
     height = y - o.head
   } else {
@@ -289,6 +315,32 @@ export function packPlates(items: readonly PackItem[], o: PackOptions, from?: Pa
     }
   }
   return { plates, height: Math.ceil(height), labels }
+}
+
+/** Stacked, the groups row by row: one to a row, or `cols` side by side. */
+function rows(o: PackOptions, groups: readonly string[]): string[][] {
+  const n = o.stack ? Math.max(1, o.cols ?? 1) : groups.length
+  const out: string[][] = []
+  for (let i = 0; i < groups.length; i += n) out.push(groups.slice(i, i + n))
+  return out
+}
+
+/**
+ * Stacked two or more to a row, the strip of the frame each group keeps to, its inner edges three gaps in from the
+ * column's, so series in one row keep six gaps apart; a group alone on its row has the frame's width.
+ */
+function columns(o: PackOptions, groups: readonly string[]): Map<string, [number, number]> | undefined {
+  if (!o.stack || (o.cols ?? 1) < 2) return undefined
+  const inset = (o.gap ?? PACK.gap) * 3
+  const out = new Map<string, [number, number]>()
+  for (const row of rows(o, groups)) {
+    const w = o.width / row.length
+    row.forEach((g, i) => {
+      if (row.length === 1) out.set(g, [0, o.width])
+      else out.set(g, [i * w + (i > 0 ? inset : 0), (i + 1) * w - (i < row.length - 1 ? inset : 0)])
+    })
+  }
+  return out
 }
 
 /**

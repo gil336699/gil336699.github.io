@@ -245,22 +245,25 @@ function ModelPlate({ model, title }: { model: Model; title: string }) {
               </button>
             ))}
           </span>
-          <span className="seg" role="group" aria-label="Drawing view">
-            {VIEWS.map((v) => (
-              <button key={v} type="button" data-view={v} aria-pressed={v === 'axo'} aria-label={v === 'axo' ? `Axo, ${VIEW_NAMES[v].toLowerCase()}` : undefined}>
-                {v === 'axo' ? (
-                  <>
-                    Axo<span className="model-long">nometric</span>
-                  </>
-                ) : (
-                  VIEW_NAMES[v]
-                )}
-              </button>
-            ))}
+          {/* the views and Pause wrap as one, so Pause never sits alone on a row (QA, 11 Dec 2026) */}
+          <span className="model-pair">
+            <span className="seg" role="group" aria-label="Drawing view">
+              {VIEWS.map((v) => (
+                <button key={v} type="button" data-view={v} aria-pressed={v === 'axo'} aria-label={v === 'axo' ? `Axo, ${VIEW_NAMES[v].toLowerCase()}` : undefined}>
+                  {v === 'axo' ? (
+                    <>
+                      Axo<span className="model-long">nometric</span>
+                    </>
+                  ) : (
+                    VIEW_NAMES[v]
+                  )}
+                </button>
+              ))}
+            </span>
+            <button type="button" className="model-turn">
+              Pause
+            </button>
           </span>
-          <button type="button" className="model-turn">
-            Pause
-          </button>
           {/* a layered model is peeled a layer at a time, outside first (board V-11, A) */}
           {model.layers.length > 1 && (
             <span className="seg model-layers" role="group" aria-label="Layer">

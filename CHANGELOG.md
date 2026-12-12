@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.17.0 2026-12-12
+
+The layout proposals from the page reviews, picked by Gil.
+
+- **The work index on a tablet.** At 768 px the four series stood in one column, a 1,605 px field of plates with a 41,906 px page under it. Now two series share a row, the field is 798 px tall and the cards go two across, so the page is 13,257 px. The plates are a little smaller there and grow 1.8 times, so the plates beside a grown one stay apart.
+- **The corner key plan steps aside.** It sat over the Full size button at some point while scrolling on 68 of 74 sheets on a wide screen, and over the 3D and video buttons. Now it hides while a title block with buttons passes under it, as it already did for Previous and Next.
+- **Tidy title blocks on a phone.** Under a picture, Full size wrapped onto a row with no rule above it and a divider ending in mid-air, on 64 of 71 sheets. Now the block is two clean rows: what it is and its size, then Full size under a rule.
+- **3D buttons wrap as groups.** On a phone, "Pause" and "Deep" hung alone, and Deep sat out of line with the layer buttons. Now each group wraps whole, Pause goes with the views (on a wide screen they share a row), and a row that has to wrap fills the width.
+- **Printing a sheet.** Most sheets printed on two to four A3 pages, some with a blank second page: a tall picture ran over the lead and off the page, because the screen's limit on its height was taller than the printed plate. Now the picture fits inside its plate, the notes are lettered at the sheet's 2.5 mm, pictures in the text are kept short, and lines about using the 3D model are left off the print. 54 of 73 sheets print on one page (21 before), 95 pages in all (143).
+- **An email on Contact.** The Contact sheet and the footer now give an email address, as well as GitHub and MakerWorld.
+
 ## 0.16.3 2026-12-11
 
 The open questions from the fact-check, answered by Gil.

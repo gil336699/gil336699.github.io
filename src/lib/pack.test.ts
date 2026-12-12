@@ -64,8 +64,9 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
       const before = packPlates(four, o)
       for (const it of four) {
         const p = packPlates(four, { ...o, focus: it.key }, before)
-        p.labels.forEach((l, i) => {
-          const next = p.labels[i + 1]
+        p.labels.forEach((l) => {
+          // the next row's names (at 600 px the series stand two to a row, so the next name may be beside this one)
+          const next = p.labels.find((m) => m.y > l.y + 1)
           for (const q of p.plates.filter((x) => x.group === l.group)) {
             expect(q.y - q.r).toBeGreaterThan(l.y + o.head - 0.5)
             if (next) expect(q.y + q.r).toBeLessThan(next.y + 0.5)
@@ -182,6 +183,37 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
     expect(eased(1260, 1000, 260)).toBe(1)
     expect(eased(5000, 1000, 260)).toBe(1)
   })
+
+  it('stands the series two to a row on a frame as wide as a tablet, each in its own half (QA, 11 Dec 2026)', () => {
+    // the site's four series on 11 Dec 2026; at 768 px the frame is 643 px wide, and stood them in one column, 1,605 px tall
+    const site: PackItem[] = [
+      ...Array.from({ length: 30 }, (_, i) => ({ key: `M-${String(101 + i)}`, group: 'M' })),
+      ...Array.from({ length: 12 }, (_, i) => ({ key: `D-${String(201 + i)}`, group: 'D' })),
+      ...Array.from({ length: 20 }, (_, i) => ({ key: `F-${String(401 + i)}`, group: 'F' })),
+      ...Array.from({ length: 12 }, (_, i) => ({ key: `S-${String(501 + i)}`, group: 'S' })),
+    ]
+    const groups = ['M', 'D', 'T', 'F', 'S']
+    for (const width of [PACK.gridFrom, 643, PACK.stackBelow - 1]) {
+      const o = packOptions(width, site, groups)
+      const p = packPlates(site, o)
+      // two rows of names, two names to a row, one over each half
+      expect(new Set(p.labels.map((l) => Math.round(l.y))).size).toBe(2)
+      for (const l of p.labels) expect(Math.abs(l.x - (['M', 'F'].includes(l.group) ? width / 4 : (3 * width) / 4))).toBeLessThan(width / 8)
+      // each series keeps to its half, and the frame is far shorter than one series under another
+      for (const q of p.plates) {
+        const left = ['M', 'F'].includes(q.group)
+        expect(left ? q.x + q.r : width - (q.x - q.r)).toBeLessThan(width / 2)
+      }
+      expect(p.height).toBeLessThan(packPlates(site, { ...o, cols: 1 }).height * 0.7)
+      expect(packFaults(p, width).closest).toBeGreaterThan(PACK.gap - 0.5)
+      // a plate pointed at leaves its neighbours apart (at 2.4 times they were left 1 px apart)
+      for (const it of site) {
+        expect(packFaults(packPlates(site, { ...o, focus: it.key }, p), width).closest).toBeGreaterThan(5)
+      }
+    }
+    // a phone keeps one series to a row
+    expect(packOptions(PACK.gridFrom - 1, site, groups).cols).toBe(1)
+  }, 60_000)
 
   it('draws one series as a band across the frame', () => {
     const medical = items.filter((i) => i.group === 'M')

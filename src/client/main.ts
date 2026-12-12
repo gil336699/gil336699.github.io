@@ -247,5 +247,20 @@ function setUpCorner() {
     const last = entries[entries.length - 1]
     if (last) document.documentElement.classList.toggle('foot-in', last.isIntersecting || last.boundingClientRect.top < 0)
   }).observe(foot)
+  // It also steps aside while a title block with buttons (Full size, the 3D and video controls) passes through the
+  // bottom of the window, where it sits; before, it covered Full size on 68 of 74 sheets (QA, 11 Dec 2026).
+  const blocks = document.querySelectorAll('main .plate-tb, main .model-tb, main .video-tb')
+  const under = new Set<Element>()
+  const watch = new IntersectionObserver(
+    (entries) => {
+      for (const e of entries) {
+        if (e.isIntersecting) under.add(e.target)
+        else under.delete(e.target)
+      }
+      document.documentElement.classList.toggle('tb-in', under.size > 0)
+    },
+    { rootMargin: '-70% 0px 0px 0px' },
+  )
+  for (const b of blocks) watch.observe(b)
 }
 setUpCorner()

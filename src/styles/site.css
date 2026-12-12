@@ -231,8 +231,8 @@ img { display: block; max-width: 100%; height: auto; }
 /* On wide screens the strip's small plan gives way to the footer's own plan, at the footer's size and with its
    letters, in the window's bottom-right corner inside the frame. Its holder sits after the page with no height and
    sticks to the bottom of the window. src/client/main.ts fills it with a copy of the footer's plan and shows it with
-   the strip (html.strip-on) until the foot of the sheet comes into view (html.foot-in). Phones keep the strip's
-   small plan. */
+   the strip (html.strip-on) until the foot of the sheet comes into view (html.foot-in), and hides it while a title
+   block with buttons passes under it (html.tb-in). Phones keep the strip's small plan. */
 .tb-dock { position: sticky; bottom: 0; height: 0; z-index: 30; flex: none; }
 .kp-corner {
   display: none; position: absolute; right: var(--margin); bottom: var(--margin);
@@ -244,7 +244,7 @@ img { display: block; max-width: 100%; height: auto; }
    room for it below anything it scrolls to (WCAG 2.4.11): the plan, 19.2 units at 3.4 px (65.3 px), with its
    padding and rules, the gap below it and a little more */
 @media screen and (min-height: 30rem) and (min-width: 40.0625rem) {
-  html.strip-on:not(.foot-in) .kp-corner:not(:empty) { display: block; }
+  html.strip-on:not(.foot-in):not(.tb-in) .kp-corner:not(:empty) { display: block; }
   .tb-strip > .has-tip:has(> .ts-plan) { display: none; }
   html.js { scroll-padding-bottom: calc(66px + 2 * var(--space-xs) + 2 * var(--rule) + var(--margin) + var(--space-2xs)); }
 }
@@ -337,6 +337,13 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
   .media-row .plate-tb > .plate-go { border-left: 0; }
   .media-row .plate-tb > .plate-k, .media-row .plate-tb > .plate-size { min-height: calc(var(--target) + 2 * var(--space-2xs) + 2 * var(--rule)); }
 }
+/* on a phone it is the same two rows: the names, then Full size across the width under a rule. Before, Full size
+   wrapped onto a row of its own with no rule above it and a divider ending in mid-air (QA, 11 Dec 2026) */
+@media (max-width: 40rem) {
+  .plate-tb { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  .plate-go { grid-column: 1 / -1; margin-left: 0; border-top: var(--rule) solid var(--line); }
+  .plate-tb > .plate-go { border-left: 0; }
+}
 html.fv-open { overflow: hidden; }
 .full-view {
   width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
@@ -408,6 +415,8 @@ html.fv-open { overflow: hidden; }
 .pack-tag a.end { color: var(--ink); font-family: var(--sans); text-decoration: underline; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--gutter); padding-bottom: var(--space-2xl); }
 .cards.four { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
+/* two across on a tablet: at 20 rem a card took the whole width at 768 px, and /work/ ran to 41,906 px (QA, 11 Dec 2026) */
+@media screen and (min-width: 40.0625rem) and (max-width: 56rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .card { position: relative; display: flex; flex-direction: column; }
 .stretch::after { content: ""; position: absolute; inset: 0; }
 .card:hover .title { text-decoration: underline; }
@@ -568,12 +577,19 @@ html.fv-open { overflow: hidden; }
 .model-k { font: var(--step--1) var(--mono); color: var(--red); }
 .model-size { font: var(--step--1) var(--mono); }
 .model-controls { margin-left: auto; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs); }
-.model .seg { display: inline-flex; flex-wrap: wrap; }
+/* the views and Pause, a little closer than the groups; where they can't share a row, Pause fills the next one, as a
+   wrapped row of a group does, instead of hanging alone (QA, 11 Dec 2026) */
+.model-pair { display: inline-flex; flex-wrap: wrap; gap: var(--space-2xs); }
+.model-pair > .model-turn { flex: 1 0 auto; }
+/* A group wraps whole; one wider than the row wraps inside itself with its rules still joined (each button steps a
+   rule up and left, the group a rule down and right), and a wrapped row fills the width. Before, "Deep" hung alone
+   under the layers, out of line with them (QA, 11 Dec 2026). */
+.model .seg { display: inline-flex; flex-wrap: wrap; padding: var(--rule) 0 0 var(--rule); }
+.model .seg button { flex: 1 0 auto; margin: calc(-1 * var(--rule)) 0 0 calc(-1 * var(--rule)); }
 .model button {
   font-family: inherit; font-size: var(--step-ui); color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); border-radius: 0;
   padding: 0 var(--space-xs); min-height: var(--target); cursor: pointer;
 }
-.model .seg button + button { margin-left: calc(-1 * var(--rule)); }
 .model button:hover { background: var(--hair); }
 .model .seg button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 /* On a narrow sheet the view buttons take a row of their own, and the axonometric is called Axo. */
@@ -950,18 +966,36 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet-view > .page-head { grid-column: 1 / -1; }
   .sheet-view > .big-plate { grid-column: 1; margin: 0; align-self: stretch; }
   .sheet-view > .big-plate .plate { aspect-ratio: auto; height: 100%; max-height: 180mm; }
+  /* The picture is fitted inside the plate and adds nothing to its height, so the plate takes only the room the head
+     leaves. Before, the screen's 78vh (78 % of the printed page) let a tall picture run up over the lead and off the
+     page, and under a two-line title the plate's own height pushed it onto a second page (QA, 11 Dec 2026). */
+  .sheet-view > .big-plate .plate { position: relative; }
+  .sheet-view > .big-plate .plate img {
+    position: absolute; inset: 6mm; width: calc(100% - 12mm); height: calc(100% - 12mm); max-height: none; object-fit: contain;
+  }
   .big-plate .top-video { display: none; }
   .big-plate .print-plate { display: block; }
   .big-plate.print-only { display: block; }
   .sheet-view > .sheet-body { grid-column: 2; display: block; }
   .sheet-view > .sheet-body .tblock { max-width: none; margin-bottom: 6mm; }
+  /* The notes are lettered as the sheet is, with ISO 3098's 2.5 mm capitals (about 10 pt) and 1.8 mm for captions,
+     set by the tokens below, instead of the screen's 17 px, and their pictures are kept short, so a short sheet's
+     notes fit beside the plate on one page. Before, 52 of 73 sheets ran onto a second page, many for a line or two
+     (QA, 11 Dec 2026). */
+  .sheet-view > .sheet-body .prose { font-size: var(--h-2-5); line-height: var(--lh-2-5); max-width: none; }
+  .sheet-view > .sheet-body .prose p { margin: 0 0 2.5mm; }
+  .sheet-view > .sheet-body .post-figure { margin: 3mm 0; }
+  .sheet-view > .sheet-body .post-figure img { max-height: 50mm; width: auto; max-width: 100%; }
+  .sheet-view > .sheet-body .post-figure figcaption { font-size: var(--h-1-8); line-height: var(--lh-1-8); }
+  /* lines about the screen, such as how to turn the 3D model, which isn't printed */
+  .screen-only { display: none; }
 
   .iso { display: block; position: fixed; top: 0; left: 0; width: 420mm; height: 297mm; color: #111111; --mm: 1mm; }
   /* Lettering on the sheet uses ISO 3098-0's nominal sizes, where h is the height of the capitals: 1.8 mm for
      labels and small marks, 2.5 mm for the zones and the title block, 3.5 mm for the title and 5 mm for the
      sheet number. font-size-adjust makes the capitals exactly h tall in whichever font the browser prints with;
      without it the size falls back to h / 0.7, close for San Francisco (0.705) and Menlo (0.729). */
-  .iso {
+  .iso, .sheet-view > .sheet-body .prose {
     --cap: 1;
     --h-1-8: calc(1.8mm / var(--cap)); --h-2-5: calc(2.5mm / var(--cap));
     --h-3-5: calc(3.5mm / var(--cap)); --h-5: calc(5mm / var(--cap));
@@ -972,6 +1006,9 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   /* important because every font shorthand, the screen rules' included, resets font-size-adjust to none */
   .iso, .iso * { font-size-adjust: cap-height 1 !important; }
   @supports not (font-size-adjust: cap-height 1) { .iso { --cap: 0.7; } }
+  /* a work's printed notes are lettered the same way */
+  .sheet-view > .sheet-body .prose, .sheet-view > .sheet-body .prose * { font-size-adjust: cap-height 1 !important; }
+  @supports not (font-size-adjust: cap-height 1) { .sheet-view > .sheet-body .prose { --cap: 0.7; } }
   .iso-scale, .iso-keyplan { position: absolute; }
   .iso-scale .label, .iso-keyplan .label { display: block; font: var(--h-1-8)/var(--lh-1-8) var(--mono); color: #5c5c5c; margin: 0 0 1mm; }
   .iso .scale-bar { height: 6mm; margin: 0; }

@@ -81,7 +81,7 @@ function build(): HTMLDialogElement {
 
 export function setUpFullView(): void {
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a.full-button')) {
-    const img = link.closest('figure')?.querySelector<HTMLImageElement>('.plate > img')
+    const img = link.closest('figure')?.querySelector<HTMLImageElement>('.plate > img, .post-pic > img')
     if (!img) continue
     link.addEventListener('click', (e) => {
       // a new tab or window, or a download, opens the file itself, as the link says

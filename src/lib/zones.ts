@@ -27,10 +27,15 @@ export function fieldEdges(length: number, field = FIELD_MM): number[] {
 
 const LETTERS = 'ABCDEFGHJKLMNPQRSTUVWXYZ'
 
-/** The letter for the field at `index` down a side: A to Z without I and O, then AA, BB and so on. */
+/**
+ * The letter for the field at `index` down a side: A to Z without I and O, then two letters as
+ * spreadsheet columns count, AA, AB … AZ, BA, so a long post's zones stay two letters wide.
+ */
 export function zoneLetter(index: number): string {
   const n = LETTERS.length
-  return (LETTERS[index % n] ?? 'A').repeat(Math.floor(index / n) + 1)
+  let name = ''
+  for (let i = Math.max(0, Math.floor(index)) + 1; i > 0; i = Math.floor((i - 1) / n)) name = LETTERS[(i - 1) % n]! + name
+  return name
 }
 
 /** Which field of `edges` (from fieldEdges, in any unit) holds `at`: its index, or -1 outside them all. */

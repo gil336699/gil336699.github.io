@@ -136,7 +136,7 @@ describe('the pool of parks', () => {
   // against 7b36e642), because Math.sin, Math.cos and Math.atan2 differ in the last bit between chips. Both must make
   // this pool. If you change the parks on purpose, put the new id here and check that CI passes with it too.
   it('is the same on every computer', () => {
-    expect(poolId()).toBe('878c3329')
+    expect(poolId()).toBe('46e575f1') // 12 Dec 2026: the hatch got its ground
   })
 })
 
@@ -178,6 +178,8 @@ describe('the SVG', () => {
   it('wraps the whole drawing in one group, which the printed sheet points at', () => {
     expect(svg).toContain(`<g id="${PARK_ID}-all">`)
     expect(parkCopySvg('kpp', 'kpf')).toMatch(/^<svg [^>]*aria-hidden="true"><defs><pattern id="kpp-hatch"[^]*<use href="#kpf-all"\/><\/svg>$/)
+    // the hatch has a ground for the blueprint to fill (QA, 12 Dec 2026)
+    expect(parkCopySvg('kpp', 'kpf')).toContain('patternTransform="rotate(45)"><rect width="1.2" height="1.2"/><path d="M0 0V1.2"/></pattern>')
   })
 
   it('hides the drawing from screen readers, leaving only the links', () => {

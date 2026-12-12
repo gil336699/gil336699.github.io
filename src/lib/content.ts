@@ -83,6 +83,8 @@ export interface Page {
   slug: string
   sheet: string
   title: string
+  /** The grey lead under the title, as on work sheets and journal posts. */
+  summary?: string
   html: string
 }
 
@@ -184,8 +186,8 @@ function entries(root: string, collection: string): Entry[] {
     })
 }
 
-function html(e: Entry): string {
-  return renderMarkdown(e.body, { dir: e.dir, url: e.url, file: e.file })
+function html(e: Entry, titleBlocks = false): string {
+  return renderMarkdown(e.body, { dir: e.dir, url: e.url, file: e.file, titleBlocks })
 }
 
 function image(e: Entry, key: string, altKey: string): Img {
@@ -242,6 +244,7 @@ function loadPage(root: string, slug: 'about' | 'contact'): Page {
     slug,
     sheet: head.text('sheet'),
     title: head.text('title'),
+    summary: head.optionalText('summary'),
     html: renderMarkdown(body, { dir: join(root, 'pages'), url: '/content/pages', file }),
   }
 }
@@ -269,7 +272,7 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     ...videos(e),
     row: row(e),
     draft: e.head.flag('draft'),
-    html: html(e),
+    html: html(e, true),
   }))
 
   const tools: Tool[] = entries(root, 'tools').map((e) => ({

@@ -54,7 +54,7 @@
   --gutter: clamp(1rem, 0.86rem + 0.7vw, 1.5rem);
   --frame: clamp(0.5rem, 0.36rem + 0.7vw, 1.5rem);
   --rule: 1px;
-  --rule-heavy: 1.5px;
+  --rule-heavy: 2px; /* 1.5 px drew as 1 px on most screens, the same as --rule (QA, 12 Dec 2026) */
   --target: 28px;
   --ease: 140ms ease-out;
   /* one millimetre, the unit the scale bars are drawn in: exact on paper, nominal on screen */
@@ -284,7 +284,7 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .grow-line { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .grow-line path { fill: none; stroke: var(--red); stroke-width: 1; stroke-linejoin: round; }
 .grow-line .grow-hole { fill: none; stroke: var(--ink-2); stroke-width: var(--rule); stroke-dasharray: 4 4; }
-.grow-note { position: absolute; left: 0; bottom: var(--space-s); margin: 0; font: var(--step-note) var(--mono); color: var(--ink-2); }
+.grow-note { position: absolute; left: 0; bottom: var(--space-s); margin: 0; font: var(--step--1) var(--mono); color: var(--ink-2); }
 .grow-note a { color: inherit; }
 .hero.grow-rule .grow-note { left: 50%; bottom: auto; transform: translateX(-50%); line-height: 1.2; white-space: nowrap; }
 .hero-plate .plate { aspect-ratio: 1 / 1; }
@@ -415,8 +415,75 @@ html.fv-open { overflow: hidden; }
 .pack-tag a.end { color: var(--ink); font-family: var(--sans); text-decoration: underline; }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: var(--gutter); padding-bottom: var(--space-2xl); }
 .cards.four { grid-template-columns: repeat(auto-fill, minmax(min(100%, 16rem), 1fr)); }
-/* two across on a tablet: at 20 rem a card took the whole width at 768 px, and /work/ ran to 41,906 px (QA, 11 Dec 2026) */
-@media screen and (min-width: 40.0625rem) and (max-width: 56rem) { .cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* rows that fill (QA, 12 Dec 2026): on a screen the cards wrap in a flex row, K across for the frame's width (two across from
+   a tablet up; at 20 rem a card took the whole width at 768 px, and /work/ ran to 41,906 px), never more across than there are
+   cards, and a short last row stretches to fill it. A last card that would stand alone takes the one before it along, so the
+   last two rows read 2 + 2 or 3 + 2 rather than 3 + 1. Every plate keeps the height of a plain card's 4:3 plate, so a wider
+   card shows more mat, not a bigger picture. */
+@media screen {
+  .cards { display: flex; flex-wrap: wrap; container-type: inline-size; }
+  .cards > * { --k: 1; flex: 1 0 calc((100% - (var(--k) - 1) * var(--gutter)) / var(--k) - 0.1px); min-width: 0; }
+  .cards > .card .plate { aspect-ratio: auto; height: calc(((100cqi - (var(--k) - 1) * var(--gutter)) / var(--k)) * 3 / 4); }
+  @container (min-width: 36rem) and (max-width: 53.99rem) {
+    .cards.three > * { --k: 2; }
+    .cards.three:not(:has(> :nth-child(2))) > * { --k: 1; }
+  }
+  @container (min-width: 54rem) and (max-width: 83.99rem) {
+    .cards.three > * { --k: 3; }
+    .cards.three:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.three:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.three:has(> :last-child:nth-child(3n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+  @container (min-width: 84rem) and (max-width: 105.99rem) {
+    .cards.three > * { --k: 4; }
+    .cards.three:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.three:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.three:not(:has(> :nth-child(4))) > * { --k: 3; }
+    .cards.three:has(> :last-child:nth-child(4n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+  @container (min-width: 106rem) {
+    .cards.three > * { --k: 5; }
+    .cards.three:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.three:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.three:not(:has(> :nth-child(4))) > * { --k: 3; }
+    .cards.three:not(:has(> :nth-child(5))) > * { --k: 4; }
+    .cards.three:has(> :last-child:nth-child(5n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+  @container (min-width: 36rem) and (max-width: 49.99rem) {
+    .cards.four > * { --k: 2; }
+    .cards.four:not(:has(> :nth-child(2))) > * { --k: 1; }
+  }
+  @container (min-width: 50rem) and (max-width: 67.99rem) {
+    .cards.four > * { --k: 3; }
+    .cards.four:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.four:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.four:has(> :last-child:nth-child(3n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+  @container (min-width: 68rem) and (max-width: 85.99rem) {
+    .cards.four > * { --k: 4; }
+    .cards.four:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.four:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.four:not(:has(> :nth-child(4))) > * { --k: 3; }
+    .cards.four:has(> :last-child:nth-child(4n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+  @container (min-width: 86rem) and (max-width: 103.99rem) {
+    .cards.four > * { --k: 5; }
+    .cards.four:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.four:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.four:not(:has(> :nth-child(4))) > * { --k: 3; }
+    .cards.four:not(:has(> :nth-child(5))) > * { --k: 4; }
+    .cards.four:has(> :last-child:nth-child(5n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+  @container (min-width: 104rem) {
+    .cards.four > * { --k: 6; }
+    .cards.four:not(:has(> :nth-child(2))) > * { --k: 1; }
+    .cards.four:not(:has(> :nth-child(3))) > * { --k: 2; }
+    .cards.four:not(:has(> :nth-child(4))) > * { --k: 3; }
+    .cards.four:not(:has(> :nth-child(5))) > * { --k: 4; }
+    .cards.four:not(:has(> :nth-child(6))) > * { --k: 5; }
+    .cards.four:has(> :last-child:nth-child(6n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }
+  }
+}
 .card { position: relative; display: flex; flex-direction: column; }
 .stretch::after { content: ""; position: absolute; inset: 0; }
 .card:hover .title { text-decoration: underline; }
@@ -455,7 +522,12 @@ html.fv-open { overflow: hidden; }
   /* every button, the first of each row too, shares its edges, so a second row lines up and its rule isn't doubled */
   .filters { padding: 0 0 1px 1px; }
   .filters .has-tip a, .filters .has-tip:first-child a { margin: 0 0 -1px -1px; }
+  /* the row runs the frame's full width, not just its buttons' (QA, 12 Dec 2026: 51 px short at 390) */
+  .sec-end:has(> .filters) { flex: 1 1 100%; }
+  .sec-end > .filters { flex: 1; }
 }
+/* where five don't fit one row, three and two, never four and "Studio" alone (QA, 12 Dec 2026, 320 px) */
+@media (max-width: 22.5rem) { .filters .has-tip { flex-basis: 30%; } }
 
 .legend { display: flex; flex-wrap: wrap; gap: var(--space-2xs) var(--space-l); margin: calc(-1 * var(--space-2xs)) 0 var(--space-m); font-size: var(--step-ui); color: var(--ink-2); }
 .legend div { display: flex; gap: var(--space-2xs); align-items: center; min-height: var(--target); } /* all as tall as the Tools link, so it sits in line (QA, 11 Dec) */
@@ -546,7 +618,7 @@ html.fv-open { overflow: hidden; }
 .model-marks .field-ring { fill: none; stroke: var(--ink-2); stroke-width: 0.75px; stroke-dasharray: 4 3; }
 .model-marks .label-line { fill: none; stroke: var(--ink); stroke-width: 0.75px; stroke-linejoin: round; }
 .model-marks .label-dot { fill: var(--ink); }
-.model-marks .label-text { font-size: var(--step-note); fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
+.model-marks .label-text { font-size: var(--step--1); /* 13 px: the names are read, not marks (QA, 12 Dec 2026) */ fill: var(--ink); paint-order: stroke; stroke: var(--paper); stroke-width: 3px; stroke-linejoin: round; }
 .model-stage.is-clay .model-marks .label-text { stroke: var(--mat); }
 /* balloons (board V-13, A): a numbered circle on each part when the names don't fit beside it, and their key under
    the title block; a circle in the paper's colour with a hairline, the number in the note size */
@@ -679,6 +751,10 @@ html.fv-open { overflow: hidden; }
 .post-figure { margin: var(--space-l) 0; }
 .post-figure img { border: var(--rule) solid var(--line); background: var(--mat); }
 .post-figure figcaption { font: var(--step--1)/1.5 var(--mono); color: var(--ink-2); margin-top: var(--space-2xs); }
+/* a picture in a sheet's text gets the main picture's title block, and is never taller than 78 % of the window, so a long
+   run of pictures stays short enough to scroll (QA, 12 Dec 2026: 29 were taller than a 1440 × 900 window) */
+.post-figure.has-tb .post-pic { display: flex; justify-content: center; border: var(--rule) solid var(--line); background: var(--mat); }
+.post-figure.has-tb .post-pic img { border: 0; max-height: 78vh; width: auto; height: auto; max-width: 100%; }
 .post > .prose { margin-left: 0; }
 
 /* ---------- journal as a revision log ---------- */
@@ -691,7 +767,7 @@ table.rev td.k, table.rev th.k { color: var(--ink-2); width: 9rem; }
 table.rev td a { text-decoration: none; font-size: var(--step-0); display: inline-flex; align-items: center; min-height: var(--target); }
 table.rev td a:hover { text-decoration: underline; }
 table.rev.contact th { border: 0; border-bottom: var(--rule) solid var(--hair); width: 9rem; font-size: var(--step--1); padding: var(--space-s) var(--space-xs); }
-table.rev.contact td a { text-decoration: underline; overflow-wrap: anywhere; display: inline-flex; align-items: center; min-height: var(--target); }
+table.rev.contact td a { text-decoration: underline; overflow-wrap: break-word; display: inline-flex; align-items: center; min-height: var(--target); }
 table.rev.contact td { min-width: 0; }
 .empty { color: var(--ink-2); padding-bottom: var(--space-2xl); }
 
@@ -700,6 +776,12 @@ table.rev.contact td { min-width: 0; }
 .pager a { text-decoration: none; max-width: 45%; min-width: 0; overflow-wrap: break-word; }
 .pager a:hover { text-decoration: underline; }
 .pager .next { text-align: right; margin-left: auto; }
+/* on a phone the links stack and take the whole width, instead of a 111 px column four lines tall (QA, 12 Dec 2026) */
+@media (max-width: 30rem) {
+  .pager { flex-direction: column; gap: var(--space-s); }
+  .pager > span:empty { display: none; }
+  .pager a { max-width: none; }
+}
 
 /* ---------- footer title block ---------- */
 .tb-foot { display: grid; grid-template-columns: 3fr 2fr 3fr 2fr 3fr 2fr; border-top: var(--rule-heavy) solid var(--line); }
@@ -752,6 +834,10 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 .pk a:focus-visible .pk-lawn { stroke: var(--red); stroke-width: calc(2.5 * var(--pk-px)); }
 [data-on] > .pk-lawn { fill: var(--pk-hatch); stroke: var(--red); stroke-width: calc(1.2 * var(--pk-px)); }
 .pk-hatch path { stroke: var(--red); stroke-width: var(--pk-px); }
+/* the hatch's ground: clear on paper; on the blueprint the paper's blue, since the light red over the lawn's blue was
+   only 2.60:1 and a graphic needs 3:1 (QA, 12 Dec 2026; #ffa597 on #1b4a86 is 4.6:1) */
+.pk-hatch rect { fill: none; stroke: none; }
+@media screen and (prefers-color-scheme: dark) { .pk-hatch rect { fill: var(--paper); } }
 .pk-plaza { fill: var(--paper); stroke: var(--ink); stroke-width: var(--pk-px); }
 .pk-ring { fill: none; stroke: var(--ink); stroke-width: var(--pk-px); }
 .pk-spout { fill: var(--ink); }
@@ -780,6 +866,9 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 /* the tooltips hang above the whole plan, lined up with its right edge, so none runs off the page; each shows
    while its garden is pointed at or focused */
 .keyplan .tip { top: auto; bottom: calc(100% + 6px); left: auto; right: 0; }
+/* in the footer they go higher, over the cell's top, so they never cover the "Sheet" label and number above the plan;
+   main.ts measures --kp-lift, and 3.5 rem is near it before the script runs (QA, 12 Dec 2026) */
+.tb-num .keyplan .tip { bottom: calc(100% + var(--kp-lift, 3.5rem) + 6px); }
 .kp-nav:has(a[data-g="home"]:hover) .tip[data-g="home"],
 .kp-nav:has(a[data-g="M"]:hover) .tip[data-g="M"],
 .kp-nav:has(a[data-g="D"]:hover) .tip[data-g="D"],
@@ -987,6 +1076,9 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet-view > .sheet-body .post-figure { margin: 3mm 0; }
   .sheet-view > .sheet-body .post-figure img { max-height: 50mm; width: auto; max-width: 100%; }
   .sheet-view > .sheet-body .post-figure figcaption { font-size: var(--h-1-8); line-height: var(--lh-1-8); }
+  /* printed, a text picture drops its title block (above) and its mat, and keeps its own frame as before */
+  .sheet-view > .sheet-body .post-figure.has-tb .post-pic { display: block; border: 0; background: none; }
+  .sheet-view > .sheet-body .post-figure.has-tb .post-pic img { border: var(--rule) solid var(--line); }
   /* lines about the screen, such as how to turn the 3D model, which isn't printed */
   .screen-only { display: none; }
 

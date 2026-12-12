@@ -21,7 +21,7 @@ const FILTERS: { key: Filter; label: string; href: string; tip: string }[] = [
   { key: 'all', label: 'All', href: '/work/', tip: 'Every sheet' },
   { key: 'medical', label: 'Medical', href: '/work/medical/', tip: 'Medical and scientific illustration, M-100' },
   { key: 'design', label: 'Design', href: '/work/design/', tip: 'Design work and systems, D-200' },
-  { key: 'fun', label: 'Fun', href: '/work/fun/', tip: 'Prints and making, F-400' },
+  { key: 'fun', label: 'Fun', href: '/work/fun/', tip: 'Prints, drawings, posters and videos, F-400' },
   { key: 'studio', label: 'Studio', href: '/work/studio/', tip: 'Drawings and paintings, S-500' },
 ]
 
@@ -512,10 +512,17 @@ export function AboutPage({ c }: { c: Content }) {
   const page = c.pages.about
   return (
     <>
-      <PageHead sheet={page.sheet} title={page.title} />
+      <PageHead sheet={page.sheet} title={page.title}>
+        {page.summary ? <p>{page.summary}</p> : null}
+      </PageHead>
       <Prose html={page.html} />
     </>
   )
+}
+
+/** An address that may wrap only after a slash or before an @, never in the middle of a name or a number (QA, 12 Dec 2026). */
+function breakable(text: string) {
+  return text.split(/(?<=\/)|(?=@)/).flatMap((part, i) => (i ? [<wbr key={i} />, part] : [part]))
 }
 
 export function ContactPage({ c }: { c: Content }) {
@@ -524,7 +531,9 @@ export function ContactPage({ c }: { c: Content }) {
     ...c.site.links.map((l) => ({ label: l.label, url: l.url, text: l.url.replace(/^https?:\/\//, '').replace(/\/$/, '') }))]
   return (
     <>
-      <PageHead sheet={page.sheet} title={page.title} />
+      <PageHead sheet={page.sheet} title={page.title}>
+        {page.summary ? <p>{page.summary}</p> : null}
+      </PageHead>
       <Prose html={page.html} />
       <table className="rev contact">
         <tbody>
@@ -535,7 +544,7 @@ export function ContactPage({ c }: { c: Content }) {
                 <Tip text={r.label === 'Email' ? 'Opens your email app' : `Opens my ${r.label} page`}>
                   {(id) => (
                     <a href={r.url} aria-describedby={id} rel="me">
-                      {r.text}
+                      {breakable(r.text)}
                     </a>
                   )}
                 </Tip>

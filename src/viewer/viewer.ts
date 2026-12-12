@@ -726,7 +726,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     if (!showLabels(look, false)) key.hidden = true
     // nothing found while the model moves or one part is named: the key stays as it was, so the page doesn't jump
     if (!anchors.length) return
-    const row = 18
+    const row = 20 // the names are 13 px
     const [x0, x1, y0, y1] = silhouette
     // the largest areas first: when the names don't all fit, the smallest areas' names go, one at a time, and a
     // sheet too small for even one column of names (a phone) shows none rather than cut ones

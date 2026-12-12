@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.18.0 2026-12-12
+
+The rest of the page reviews' findings, with Gil's picks, and the newest Parkinson's pathway.
+
+- **Rows of cards that fill.** On the home page at 1,024 px the cards stood 2 + 1 and 3 + 1, /tools/ ended with one card alone, and at 1,920 px the home rows filled only 60 to 66 % of the width. Now every row is full: as many across as fit, never more than there are cards, and a last card that would stand alone takes the one before it along, so the last rows read 2 + 2 or 3 + 2. A wider card shows more mat round its picture, not a bigger picture.
+- **Pictures in a sheet's text get a title block.** The 62 pictures in the notes of 23 sheets now have the main picture's "Picture, size, Full size" block, and none is taller than 78 % of the window (29 were taller than a 1440 × 900 window, and Small studies ran to 9,608 px).
+- **Pinned details keep their letters.** A fourth pin used to drop the oldest and re-letter the rest, so a shared link to Detail B could point somewhere else. Now the new pin takes the oldest's letter, and the others keep theirs, in shared links too.
+- **Details stay clear.** A detail and its label keep inside the picture, off its frame line and below the pinned title strip, and three details pinned close together no longer cover each other or each other's labels: each looks over the whole picture for room, and all three get smaller if they must. A picture under 260 px (beside the 3D model on a tablet) has no details; Full size shows it bigger.
+- **Zone letters after Z** go AA, AB … AZ, BA, as spreadsheet columns do, so a long post's zones stay two letters wide (they ran AAA to LLL).
+- **M-124, the Parkinson's pathway, is the May 2026 version**: it adds the NOD2 and RIPK2 step, reactive astrocytes lowering the pH to switch on ASIC1, and their inhibitors.
+- **About** has a grey lead like the other pages, and a short part on my training and work.
+- **The home page leads with the M-113 cover concept** in place of M-105, and the Fun filter's tooltip says what's there: prints, drawings, posters and videos. R-04 links to the penholder sheet, F-401.
+- **On a phone.** At 320 px the series filters wrap three and two (Studio stood alone), and at 390 px they reach the frame's edge. Previous and Next stack, instead of a 111 px column four lines tall. The MakerWorld address on Contact breaks before the "@", not in the middle of its number. R-04's diagrams no longer touch their frames or bars, and "leans in" stays on one line.
+- **Smaller fixes.** The heavy frame line is 2 px (1.5 px drew as 1 px on most screens). The home page's growth credit and the 3D model's part names are 13 px, up from 11. The footer key plan's tooltips no longer cover the sheet number. In dark mode the key plan's red hatch is 4.6:1 against its ground, up from 2.6:1.
+
 ## 0.17.0 2026-12-12
 
 The layout proposals from the page reviews, picked by Gil.

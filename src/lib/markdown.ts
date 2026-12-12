@@ -10,6 +10,11 @@ export interface MarkdownContext {
   url: string
   /** File name, for error messages. */
   file: string
+  /**
+   * Give each picture a title block as under a sheet's main picture: "Picture", its size in px and a Full size link
+   * that src/client/fullview.ts opens over the page. Work sheets have them; journal posts read like articles.
+   */
+  titleBlocks?: boolean
 }
 
 function escapeAttr(s: string): string {
@@ -28,10 +33,17 @@ export function renderMarkdown(body: string, ctx: MarkdownContext): string {
           return `<img src="${escapeAttr(href)}" alt="${escapeAttr(text)}" loading="lazy">`
         }
         const img = readImage(href, text, ctx)
-        const tag = `<img src="${img.src}" alt="${escapeAttr(img.alt)}" width="${String(img.width)}" height="${String(img.height)}" loading="lazy" decoding="async">`
+        let tag = `<img src="${img.src}" alt="${escapeAttr(img.alt)}" width="${String(img.width)}" height="${String(img.height)}" loading="lazy" decoding="async">`
+        if (ctx.titleBlocks) {
+          tag =
+            `<div class="post-pic">${tag}</div><div class="plate-tb"><span class="plate-k">Picture</span>` +
+            `<span class="plate-size">${String(img.width)} × ${String(img.height)} px</span><span class="plate-go">` +
+            `<a class="full-button" href="${img.src}" aria-label="Full size: ${escapeAttr(img.alt)}">Full size</a></span></div>`
+        }
+        const cls = ctx.titleBlocks ? 'post-figure has-tb' : 'post-figure'
         return title
-          ? `<figure class="post-figure">${tag}<figcaption>${escapeAttr(title)}</figcaption></figure>`
-          : `<figure class="post-figure">${tag}</figure>`
+          ? `<figure class="${cls}">${tag}<figcaption>${escapeAttr(title)}</figcaption></figure>`
+          : `<figure class="${cls}">${tag}</figure>`
       },
       // A paragraph that holds only an image becomes the figure itself, since a figure can't sit inside <p>.
       paragraph(token: Tokens.Paragraph): string {

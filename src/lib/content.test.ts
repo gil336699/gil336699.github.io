@@ -209,6 +209,18 @@ describe('headers and Markdown', () => {
     expect(html).not.toContain('<p><figure')
   })
 
+  it("gives a picture in a work sheet's text the main picture's title block, with its size and a Full size link", () => {
+    file('work/w/pic.png', PNG)
+    const ctx = { dir: join(root, 'work/w'), url: '/content/work/w', file: 'w.md' }
+    const html = renderMarkdown('![A dot](./pic.png "The caption")', { ...ctx, titleBlocks: true })
+    expect(html).toContain('<figure class="post-figure has-tb"><div class="post-pic"><img src="/content/work/w/pic.png"')
+    expect(html).toContain('<span class="plate-k">Picture</span><span class="plate-size">1 × 1 px</span>')
+    expect(html).toContain('<a class="full-button" href="/content/work/w/pic.png" aria-label="Full size: A dot">Full size</a>')
+    expect(html.indexOf('plate-tb')).toBeLessThan(html.indexOf('<figcaption>'))
+    // a journal post's pictures stay plain
+    expect(renderMarkdown('![A dot](./pic.png)', ctx)).not.toContain('plate-tb')
+  })
+
   it('refuses an image without a description', () => {
     expect(() => renderMarkdown('![](./pic.png)', { dir: root, url: '/x', file: 'p.md' })).toThrow(/needs a description/)
   })

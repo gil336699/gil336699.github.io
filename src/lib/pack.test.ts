@@ -175,6 +175,22 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
     for (const q of p.plates) expect(Number.isFinite(q.x) && Number.isFinite(q.y)).toBe(true)
   })
 
+  it("never grows a plate taller than its series' room, on a series page as short as a grown plate (code review, 12 Dec 2026)", () => {
+    // six and three design sheets: the page is 127 to 132 px under the name, and a plate grown 2.4 times is 240 px
+    for (const n of [3, 6, 12]) {
+      const series: PackItem[] = Array.from({ length: n }, (_, i) => ({ key: `D-${String(201 + i)}`, group: 'D' }))
+      const o = packOptions(1440, series, ['D'])
+      const before = packPlates(series, o)
+      const room = before.height - ((before.labels[0]?.y ?? 0) + o.head)
+      for (const it of series) {
+        const q = packPlates(series, { ...o, focus: it.key }, before).plates.find((x) => x.key === it.key)
+        expect(2 * (q?.r ?? Infinity)).toBeLessThanOrEqual(room - 2 + 1e-6)
+        // it still grows as far as the room allows
+        expect(q?.r ?? 0).toBeGreaterThan(o.base)
+      }
+    }
+  })
+
   it('never runs a move backwards when its first frame is timed before the move began (10 Dec 2026)', () => {
     // packing a pointed-at layout takes about 50 ms on the main index, and the first frame's time came from before it
     expect(eased(950, 1000, 260)).toBe(0)

@@ -88,9 +88,9 @@ const rings = (rs: Polygon[]) => rs.map((r) => ring(r as Pt[])).join('')
 /** The link areas are never seen, so 0.1 units (a third of a pixel in the footer) is plenty. */
 const coarse = (rs: Polygon[]) => rs.map((r) => ring(r as Pt[], 0.05, 10)).join('')
 
-/** The hatch for the current garden, drawn in plan units. */
+/** The hatch for the current garden, drawn in plan units, on a ground that site.css fills only on the blueprint. */
 const hatch = (prefix: string) =>
-  `<pattern id="${prefix}-hatch" class="pk-hatch" patternUnits="userSpaceOnUse" width="1.2" height="1.2" patternTransform="rotate(45)"><path d="M0 0V1.2"/></pattern>`
+  `<pattern id="${prefix}-hatch" class="pk-hatch" patternUnits="userSpaceOnUse" width="1.2" height="1.2" patternTransform="rotate(45)"><rect width="1.2" height="1.2"/><path d="M0 0V1.2"/></pattern>`
 
 /**
  * The printed sheet's copy: the footer's park again, by reference, with its own hatch (a pattern inside the footer,

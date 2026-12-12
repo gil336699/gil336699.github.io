@@ -45,14 +45,19 @@ describe('zone fields', () => {
 })
 
 describe('zone letters', () => {
-  it('skips I and O, then doubles the letters', () => {
+  it('skips I and O, then counts on in two letters, AA, AB … AZ, BA', () => {
     const first = Array.from({ length: 26 }, (_, i) => zoneLetter(i))
     expect(first.slice(0, 9).join('')).toBe('ABCDEFGHJ')
     expect(first).not.toContain('I')
     expect(first).not.toContain('O')
     expect(first[23]).toBe('Z')
     expect(first[24]).toBe('AA')
-    expect(first[25]).toBe('BB')
+    expect(first[25]).toBe('AB')
+    expect(zoneLetter(47)).toBe('AZ')
+    expect(zoneLetter(48)).toBe('BA')
+    // a 15 m post still reads in two letters
+    expect(zoneLetter(300)).toHaveLength(2)
+    expect(Array.from({ length: 600 }, (_, i) => zoneLetter(i)).join(' ')).not.toMatch(/[IO]/)
   })
 })
 

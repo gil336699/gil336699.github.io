@@ -706,3 +706,33 @@ describe('title blocks on a phone (QA, 11 Dec 2026)', () => {
     expect(phone).toContain('.plate-go { grid-column: 1 / -1; margin-left: 0; border-top: var(--rule) solid var(--line); }')
   })
 })
+
+describe('the remaining QA items (12 Dec 2026)', () => {
+  const page = (path: string) => live.find((p) => p.path === path)?.html ?? ''
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+
+  it('gives About a grey lead under its title, as the other pages have', () => {
+    expect(page('/about/')).toMatch(/<h1>About<\/h1><div class="lede"><p>I(’|'|&#x27;)m Gil Chen\./)
+  })
+
+  it('lets a Contact address wrap only after a slash or before an @', () => {
+    expect(page('/contact/')).toContain('makerworld.com/<wbr/>en/<wbr/>@user_3823799705')
+    expect(css).toContain('table.rev.contact td a { text-decoration: underline; overflow-wrap: break-word;')
+  })
+
+  it('fills every row of cards: as many across as fit, never more than there are cards, and no last card alone', () => {
+    const block = css.slice(css.indexOf('/* rows that fill'), css.indexOf('.card { position: relative;'))
+    expect(block).toContain('.cards { display: flex; flex-wrap: wrap; container-type: inline-size; }')
+    expect(block).toContain('.cards.three:not(:has(> :nth-child(3))) > * { --k: 2; }')
+    expect(block).toContain('.cards.three:has(> :last-child:nth-child(3n+1)) > :nth-last-child(-n+2) { flex-basis: calc((100% - var(--gutter)) / 2 - 0.1px); }')
+    // each width range is closed, so a narrower range's rule for a lone last card can't reach a wider one
+    expect(block).toContain('@container (min-width: 54rem) and (max-width: 83.99rem)')
+  })
+
+  it('puts the M-113 cover on the home page in place of M-105, and gives the Fun filter its full tooltip', () => {
+    const home = page('/')
+    expect(home).toContain('href="/work/mif-cover-concept/"')
+    expect(home).not.toContain('href="/work/alpha-synuclein-glia/"')
+    expect(page('/work/')).toContain('Prints, drawings, posters and videos, F-400')
+  })
+})

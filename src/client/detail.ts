@@ -1,10 +1,11 @@
 // The detail callout on a sheet's picture (board V-13, A1 and A2, Gil's pick C, 9 Dec 2026). Over a picture the
 // mouse shows a red circle, a leader and the area under it redrawn round beside it at its scale, "Detail A ×4",
-// as a drawing set's details are. A click pins it (up to three, A to C), a click on a pinned circle takes it away,
+// as a drawing set's details are. A click pins it (up to three, A to C; a fourth takes the oldest's place and letter,
+// and the others keep theirs), a click on a pinned circle takes it away,
 // and Esc puts the live one away, then the pins. A tap does on a touch screen what a click does. Pins go into the
 // address, so a detail can be shared. The detail is drawn from the picture's own file, which the page has already
 // downloaded, and never enlarges past the file's pixels. The rules are in src/lib/detail.ts.
-import { DETAIL_LETTERS, DETAIL_PINS, detailScale, type Circle, pinsFromHash, pinsToHash, placeDetail, scaleText, type Pin } from '../lib/detail'
+import { type Box, DETAIL_EDGE, DETAIL_PINS, addPin, labelBox, detailScale, letterPins, type Circle, type LetteredPin, nextLetter, pinsFromHash, pinsToHash, placeDetail, scaleText, type Pin } from '../lib/detail'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -13,7 +14,7 @@ interface Picture {
   plate: HTMLElement
   layer: HTMLElement
   live: { fx: number; fy: number } | null
-  pins: { fx: number; fy: number }[]
+  pins: LetteredPin[]
 }
 
 export function setUpDetails(): void {
@@ -31,10 +32,10 @@ export function setUpDetails(): void {
   })
   let hushed = false // Esc put the live detail away until the pointer comes back
 
-  for (const p of pinsFromHash(location.hash)) {
-    const picture = pictures[p.picture]
-    if (picture) picture.pins.push({ fx: p.fx, fy: p.fy })
-  }
+  const read = pinsFromHash(location.hash)
+  pictures.forEach((picture, i) => {
+    picture.pins = letterPins(read.filter((p) => p.picture === i))
+  })
 
   function share() {
     const pins: Pin[] = pictures.flatMap((p, i) => p.pins.map((q) => ({ picture: i, ...q })))
@@ -46,7 +47,9 @@ export function setUpDetails(): void {
   function measure(p: Picture) {
     const plate = p.plate.getBoundingClientRect()
     const r = p.img.getBoundingClientRect()
-    const k = detailScale(p.img.naturalWidth, r.width)
+    // a plate under 260 px (a picture beside the 3D model on a tablet) has no room for a detail beside its circle, let alone
+    // three; Full size shows it bigger instead (QA, 12 Dec 2026)
+    const k = Math.min(plate.width, plate.height) < 260 ? null : detailScale(p.img.naturalWidth, r.width)
     return { left: r.left - plate.left, top: r.top - plate.top, width: r.width, height: r.height, w: plate.width, h: plate.height, k }
   }
 
@@ -57,22 +60,50 @@ export function setUpDetails(): void {
     p.plate.classList.toggle('can-zoom', Boolean(m.k))
     if (!m.k) return
     const k = m.k
-    const R = radius(m)
-    const rc = R / k
     const svg = document.createElementNS(SVG, 'svg')
     svg.classList.add('detail-marks')
     p.layer.append(svg)
-    const shown = p.live && !hushed ? [...p.pins, p.live] : p.pins
-    // every detail keeps clear of the ones before it, and of every ring on the picture
-    const placed: Circle[] = shown.map((d) => ({ x: m.left + d.fx * m.width, y: m.top + d.fy * m.height, r: rc }))
-    shown.forEach((d, i) => {
-      const letter = DETAIL_LETTERS[i] ?? DETAIL_LETTERS[DETAIL_LETTERS.length - 1]!
-      const x = m.left + d.fx * m.width
-      const y = m.top + d.fy * m.height
-      const at = placeDetail(x, y, rc, R, m.w, m.h, 24, 26, placed.filter((_, j) => j !== i))
-      placed.push({ x: at.x, y: at.y, r: R })
+    const live = p.live && !hushed ? { ...p.live, letter: nextLetter(p.pins) } : null
+    // the live detail carries the letter a click would give it
+    const shown: LetteredPin[] = live ? [...p.pins, live] : p.pins
+    const labels = shown.map((d) => {
+      const label = document.createElement('span')
+      label.className = 'detail-label'
+      label.textContent = `Detail ${d.letter}  ${scaleText(k)}`
+      p.layer.append(label)
+      return label
+    })
+    const lw = Math.max(...labels.map((l) => l.offsetWidth), 0)
+    const lh = labels[0]?.offsetHeight || 20
+    const strip = document.documentElement.classList.contains('strip-on') ? (document.querySelector('[data-strip]')?.getBoundingClientRect().bottom ?? 0) : 0
+    const top = Math.max(0, strip - p.plate.getBoundingClientRect().top)
+    // every detail keeps clear of the ones before it and their labels, of every ring on the picture, and of the
+    // pinned title strip when it covers the top of the plate; where three can't all be clear, they all get smaller
+    // (to no less than 40 px) until they are (QA, 12 Dec 2026: three pins overlapped and hid a label)
+    const layout = (R: number) => {
+      const rc = R / k
+      const placed: Circle[] = shown.map((d) => ({ x: m.left + d.fx * m.width, y: m.top + d.fy * m.height, r: rc }))
+      const boxes: Box[] = []
+      let clear = true
+      const spots = shown.map((d, i) => {
+        const x = m.left + d.fx * m.width
+        const y = m.top + d.fy * m.height
+        const at = placeDetail(x, y, rc, R, m.w, m.h, 24, lh + 6, placed.filter((_, j) => j !== i), { edge: DETAIL_EDGE, labelHalf: lw / 2, top, labels: boxes })
+        if (at.cover > 0) clear = false
+        placed.push({ x: at.x, y: at.y, r: R + 4 })
+        boxes.push(labelBox(at.x, at.y, R, lw / 2, lh + 6))
+        return { x, y, at }
+      })
+      return { R, rc, spots, clear }
+    }
+    let fit = layout(radius(m))
+    while (!fit.clear && fit.R * 0.85 >= 40) fit = layout(Math.round(fit.R * 0.85))
+    const { R, rc } = fit
+    fit.spots.forEach(({ x, y, at }, i) => {
+      const d = shown[i]!
+      const label = labels[i]!
       const lens = document.createElement('div')
-      lens.className = d === p.live ? 'detail-lens is-live' : 'detail-lens'
+      lens.className = d === live ? 'detail-lens is-live' : 'detail-lens'
       Object.assign(lens.style, {
         left: `${String(at.x - R)}px`,
         top: `${String(at.y - R)}px`,
@@ -82,7 +113,8 @@ export function setUpDetails(): void {
         backgroundSize: `${String(m.width * k)}px ${String(m.height * k)}px`,
         backgroundPosition: `${String(R - d.fx * m.width * k)}px ${String(R - d.fy * m.height * k)}px`,
       })
-      p.layer.append(lens)
+      // lenses go under every label, so a later detail never covers an earlier one's label
+      labels[0]!.before(lens)
       // the leader runs between the two circles' edges
       const a = Math.atan2(at.y - y, at.x - x)
       const mark = (tag: string, attrs: Record<string, number | string>) => {
@@ -97,18 +129,14 @@ export function setUpDetails(): void {
       const tx = x + Math.cos(-Math.PI / 4) * rc
       const ty = y + Math.sin(-Math.PI / 4) * rc
       mark('circle', { class: 'detail-tag', cx: tx, cy: ty, r: 9 })
-      mark('text', { class: 'detail-tag-text', x: tx, y: ty + 4, 'text-anchor': 'middle' }).textContent = letter
-      const label = document.createElement('span')
-      label.className = 'detail-label'
-      label.textContent = `Detail ${letter}  ${scaleText(k)}`
+      mark('text', { class: 'detail-tag-text', x: tx, y: ty + 4, 'text-anchor': 'middle' }).textContent = d.letter
       Object.assign(label.style, { left: `${String(at.x)}px`, top: `${String(at.y + R + 6)}px` })
-      p.layer.append(label)
     })
     if (p.live && !hushed) {
       const hint = document.createElement('span')
       hint.className = 'detail-hint'
       const touching = p.pins.findIndex((q) => near(p, q, p.live!))
-      hint.textContent = touching >= 0 ? 'Click takes the detail away' : p.pins.length >= DETAIL_PINS ? 'Click pins it in place of A. Esc puts it away' : 'Click pins the detail. Esc puts it away'
+      hint.textContent = touching >= 0 ? 'Click takes the detail away' : p.pins.length >= DETAIL_PINS ? `Click pins it in place of ${nextLetter(p.pins)}. Esc puts it away` : 'Click pins the detail. Esc puts it away'
       p.layer.append(hint)
     }
   }
@@ -132,15 +160,12 @@ export function setUpDetails(): void {
     return fx >= 0 && fy >= 0 && fx <= 1 && fy <= 1 ? { fx, fy } : null
   }
 
-  /** A click or a tap: takes away the pin under it, or pins a new one (a fourth replaces the oldest). */
+  /** A click or a tap: takes away the pin under it, or pins a new one (a fourth replaces the oldest, letter and all). */
   function press(p: Picture, at: { fx: number; fy: number }) {
     if (!measure(p).k) return
     const hit = p.pins.findIndex((q) => near(p, q, at))
     if (hit >= 0) p.pins.splice(hit, 1)
-    else {
-      if (p.pins.length >= DETAIL_PINS) p.pins.shift()
-      p.pins.push(at)
-    }
+    else p.pins = addPin(p.pins, at)
     p.live = null
     share()
     draw(p)

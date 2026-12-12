@@ -87,6 +87,13 @@ describe('colour contrast', () => {
     expect(forced).toContain('.logo { fill: currentColor; }')
   })
 
+  it("hatches the current garden on the paper's blue in dark mode, where the red over the lawn was only 2.6:1", () => {
+    expect(contrast(dark.red ?? '', dark['park-lawn'] ?? '')).toBeLessThan(3)
+    expect(contrast(dark.red ?? '', dark.paper ?? '')).toBeGreaterThanOrEqual(3)
+    expect(css).toContain('@media screen and (prefers-color-scheme: dark) { .pk-hatch rect { fill: var(--paper); } }')
+    expect(css).toContain('.pk-hatch rect { fill: none; stroke: none; }')
+  })
+
   it('keeps the picture mats white and black in dark mode, so the art keeps its own colours', () => {
     expect(darkBlock).not.toMatch(/--mat\b|--mat-black/)
     expect(light.mat).toBe('#ffffff')

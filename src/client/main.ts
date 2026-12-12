@@ -71,7 +71,19 @@ function redraw() {
   requestAnimationFrame(() => {
     queued = false
     drawZones()
+    liftPlanTips()
   })
+}
+
+// The footer plan's tooltips hang above the "Sheet" label and number, not over them (QA, 12 Dec 2026): site.css lifts
+// them by the distance from the label's top to the plan's top, measured here so it follows the text size.
+function liftPlanTips() {
+  const cell = document.querySelector<HTMLElement>('.tb-num')
+  const plan = cell?.querySelector('.keyplan')
+  const label = cell?.querySelector('.label')
+  if (!cell || !plan || !label) return
+  const lift = plan.getBoundingClientRect().top - label.getBoundingClientRect().top
+  if (lift > 0) cell.style.setProperty('--kp-lift', `${String(Math.round(lift))}px`)
 }
 
 // Redraw when the sheet changes size, and when the window moves to a screen with another pixel density.

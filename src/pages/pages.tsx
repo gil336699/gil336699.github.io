@@ -39,7 +39,7 @@ function Filters({ on }: { on: Filter }) {
 
 function WorkCard({ w, eager }: { w: Work; eager?: boolean }) {
   return (
-    <Card img={w.image} sheet={w.sheet} title={w.title} href={`/work/${w.slug}/`} end={FIELD_NAME[w.field]} mat={w.mat} eager={eager} />
+    <Card img={w.image} sheet={w.sheet} title={w.title} href={`/work/${w.slug}/`} end={FIELD_NAME[w.field]} status={w.status} mat={w.mat} eager={eager} />
   )
 }
 
@@ -65,7 +65,8 @@ function ToolCard({ t }: { t: Tool }) {
 
 export function HomePage({ c }: { c: Content }) {
   const lead = c.works.find((w) => w.lead) ?? c.works[0]
-  const featured = c.works.filter((w) => w.featured && w !== lead).slice(0, 6)
+  // numbered ones first, in their order; sort is stable, so the rest keep sheet order (review, 12 Dec 2026)
+  const featured = c.works.filter((w) => w.featured && w !== lead).sort((a, b) => (a.featuredOrder === b.featuredOrder ? 0 : a.featuredOrder < b.featuredOrder ? -1 : 1)).slice(0, 6)
   const tools = c.tools.filter((t) => t.featured).slice(0, 4)
   return (
     <>
@@ -553,6 +554,22 @@ export function ContactPage({ c }: { c: Content }) {
           ))}
         </tbody>
       </table>
+    </>
+  )
+}
+
+/** An old address of a sheet that was merged into another: it says where the sheet went and sends the visitor there. */
+export function MovedPage({ from, to }: { from: string; to: Work }) {
+  return (
+    <>
+      <PageHead sheet={from} title={`${from} is now part of ${to.sheet}`}>
+        <p>
+          This sheet joined {to.sheet}, {to.title}.
+        </p>
+      </PageHead>
+      <p className="prose">
+        <a href={`/work/${to.slug}/`}>Go to {to.sheet}</a>
+      </p>
     </>
   )
 }

@@ -149,6 +149,8 @@ Notes on the piece.
 
 If a sheet number is wrong or taken, the build stops and tells you the next free one.
 
+To merge sheets, move their pictures into the sheet that keeps them, delete the old folders and list them under `formerly` there (0.19.0).
+
 ### A new tool
 
 Make `content/tools/<folder>/index.md` with `sheet` (T-3xx), `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` and, optionally, `featured: true`. Update `version` when you release the app.
@@ -226,7 +228,7 @@ Add `top: true` to one video to play it at the top of the sheet in the picture's
 | File | Required | Optional |
 |---|---|---|
 | `content/site.yaml` | `name`, `tagline`, `heroTitle`, `heroText`, `url`, `links` (each with `label` and `url`) | `email` (the Contact page hides it when empty) |
-| Work | `sheet`, `title`, `field` (medical, design, fun or studio), `kind`, `image`, `alt`, `summary` | `featured`, `lead` (the home page plate, one only), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `row` (true puts the picture beside the model, in one row), `videos` (a list, each with `file`, `poster`, `title` and `alt`, and `top: true` on at most one, made with `npm run video`), `draft` |
+| Work | `sheet`, `title`, `field` (medical, design, fun or studio), `kind`, `image`, `alt`, `summary` | `featured` (true, or 1, 2, 3 … to set the order in Selected work; numbered ones come first), `lead` (the home page plate, one only), `status` (a line such as "Published, Advanced Science 2024" or "Concept, not used", shown as its own row on the card), `formerly` (a list of `slug` and `sheet` for sheets merged into this one; each old address gets a page that sends readers here, kept out of the sitemap, and its sheet number stays taken), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `row` (true puts the picture beside the model, in one row), `videos` (a list, each with `file`, `poster`, `title` and `alt`, and `top: true` on at most one, made with `npm run video`), `draft` |
 | Tool | `sheet`, `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` | `featured` (first four show on the home page) |
 | Journal entry | `title`, `date` (YYYY-MM-DD), `topic`, `summary` | `cover` with `coverAlt`, `draft` |
 | `content/pages/about.md`, `contact.md` | `sheet`, `title` | |

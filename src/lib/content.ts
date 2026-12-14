@@ -35,9 +35,18 @@ export interface Work {
   image: Img
   mat: 'white' | 'black'
   featured: boolean
+  /**
+   * Where a featured work stands in the home page's "Selected work": "featured: 1" comes first. "featured: true"
+   * puts it after the numbered ones, in sheet order (Infinity).
+   */
+  featuredOrder: number
   lead: boolean
   year?: string
   credit?: string
+  /** A short line under the card's title, such as "Published, Science 2025" or "Concept, not used". */
+  status?: string
+  /** Sheets merged into this one: their old addresses still work and send the visitor here. */
+  formerly: Former[]
   /** A 3D model beside the file, made with npm run model, drawn by the viewer under the picture. */
   model?: Model
   /** Silent looping videos, made with npm run video, shown in a row under the picture. */
@@ -52,6 +61,11 @@ export interface Work {
   /** Shown by npm run dev only, never on the live site. For work that isn't cleared to publish. */
   draft: boolean
   html: string
+}
+
+export interface Former {
+  slug: string
+  sheet: string
 }
 
 export interface Tool {
@@ -118,6 +132,15 @@ class Header {
     if (v === undefined || v === null || v === '') return undefined
     if (typeof v !== 'string' && typeof v !== 'number') throw new Error(`${this.file}: "${key}" should be text`)
     return String(v).trim()
+  }
+
+  /** "true" or a whole number from 1 up, which sets an order: false and Infinity when the key is missing or true. */
+  rank(key: string): { on: boolean; order: number } {
+    const v = this.data[key]
+    if (v === undefined || v === null || v === false) return { on: false, order: Infinity }
+    if (v === true) return { on: true, order: Infinity }
+    if (typeof v === 'number' && Number.isInteger(v) && v >= 1) return { on: true, order: v }
+    throw new Error(`${this.file}: "${key}" should be true, false or a whole number from 1 up`)
   }
 
   flag(key: string): boolean {
@@ -264,10 +287,13 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     summary: e.head.text('summary'),
     image: image(e, 'image', 'alt'),
     mat: e.head.oneOf('mat', ['white', 'black'] as const, 'white'),
-    featured: e.head.flag('featured'),
+    featured: e.head.rank('featured').on,
+    featuredOrder: e.head.rank('featured').order,
     lead: e.head.flag('lead'),
     year: e.head.optionalText('year'),
     credit: e.head.optionalText('credit'),
+    status: e.head.optionalText('status'),
+    formerly: e.head.items('formerly').map((f) => ({ slug: f.text('slug'), sheet: f.text('sheet') })),
     model: model(e),
     ...videos(e),
     row: row(e),
@@ -291,6 +317,8 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
   checkSheets([
     ...works.map((w) => ({ sheet: w.sheet, series: w.field, file: `content/work/${w.slug}/index.md` })),
     ...tools.map((t) => ({ sheet: t.sheet, series: 'tools' as const, file: `content/tools/${t.slug}/index.md` })),
+    // a merged sheet's old number stays taken, so its old address never points at two different works
+    ...works.flatMap((w) => w.formerly.map((f) => ({ sheet: f.sheet, series: w.field, file: `content/work/${w.slug}/index.md` }))),
   ])
   // Drafts keep their sheet numbers in the check above, so a number can't be given out twice.
   const shownWorks = works.filter((w) => options.includeDrafts || !w.draft)

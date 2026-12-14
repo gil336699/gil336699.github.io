@@ -376,6 +376,8 @@ html.fv-open { overflow: hidden; }
 .tag .no, .page-head .no, .rev .no { font: var(--step--1) var(--mono); color: var(--red); }
 .tag .end { font: var(--step--1) var(--mono); color: var(--ink-2); }
 .tag .title { text-decoration: none; overflow-wrap: anywhere; }
+/* a card's status line under its title, such as "Published, Science 2025" (review, 12 Dec 2026) */
+.tag .status { grid-column: 1 / -1; border-left: 0; border-top: var(--rule) solid var(--line); font: var(--step--1) var(--mono); color: var(--ink-2); }
 
 /* The packed work index (board V-15, Q1): every sheet a round plate, packed by series by src/client/pack.ts. The
    page brings it hidden, so without a script nothing changes; the outline thickens 2.5 times on the plate pointed

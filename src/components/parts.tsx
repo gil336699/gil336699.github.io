@@ -112,12 +112,14 @@ export function PlateTb({ img }: { img: Img }) {
 }
 
 /** A card: the picture on its mat, then a one-row title block. The title link covers the whole card. */
-export function Card({ img, sheet, title, href, end, mat = 'white', eager, extra }: {
+export function Card({ img, sheet, title, href, end, status, mat = 'white', eager, extra }: {
   img: Img
   sheet: string
   title: string
   href: string
   end: string
+  /** A short line under the title, such as "Published, Science 2025" (review, 12 Dec 2026). */
+  status?: string
   mat?: 'white' | 'black'
   eager?: boolean
   extra?: ReactNode
@@ -133,6 +135,7 @@ export function Card({ img, sheet, title, href, end, mat = 'white', eager, extra
           {title}
         </a>
         <span className="end">{end}</span>
+        {status ? <span className="status">{status}</span> : null}
       </div>
       {extra ? <div className="card-extra">{extra}</div> : null}
     </article>

@@ -5,7 +5,7 @@ import { Layout, type NavKey } from './components/Layout'
 import type { Content } from './lib/content'
 import { SERIES } from './lib/sheets'
 import {
-  AboutPage, ContactPage, HomePage, JournalPage, NotFoundPage, PostPage, ToolsPage, WorkIndexPage, WorkPage,
+  AboutPage, ContactPage, HomePage, JournalPage, MovedPage, NotFoundPage, PostPage, ToolsPage, WorkIndexPage, WorkPage,
 } from './pages/pages'
 
 export interface Route {
@@ -15,6 +15,8 @@ export interface Route {
   description: string
   /** Picture for link previews in messages and social posts. */
   image?: string
+  /** For an old address: the address the page sends the visitor on to. It stays out of the sitemap and search. */
+  redirect?: string
   element: ReactElement
 }
 
@@ -59,6 +61,12 @@ export function buildRoutes(c: Content): Route[] {
     page('/contact/', c.pages.contact.sheet, c.pages.contact.title, 'contact', c.pages.contact.title,
       `How to reach ${c.site.name}.`, <ContactPage c={c} />, lead?.image.src),
     page('/404.html', 'X-404', 'Not found', 'none', 'Sheet not found', 'This page is not in the set.', <NotFoundPage />),
+    // merged sheets keep their old addresses (review, 12 Dec 2026)
+    ...c.works.flatMap((w) => w.formerly.map((f): Route => ({
+      ...page(`/work/${f.slug}/`, f.sheet, 'Moved', 'work', `${f.sheet} is now part of ${w.sheet}`, `${f.sheet} joined ${w.sheet}, ${w.title}.`,
+        <MovedPage from={f.sheet} to={w} />, w.image.src),
+      redirect: `/work/${w.slug}/`,
+    }))),
   ]
   const seen = new Set<string>()
   for (const r of routes) {

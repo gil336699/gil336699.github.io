@@ -14,6 +14,8 @@ export interface RenderedPage {
   url: string
   title: string
   description: string
+  /** Set on an old address: where it sends the visitor. */
+  redirect?: string
   head: string
   html: string
 }
@@ -28,6 +30,16 @@ export function renderSite(contentRoot: string, options: LoadOptions = {}): Rend
   return buildRoutes(content).map((r) => {
     const url = `${base}${r.path === '/404.html' ? '/' : r.path}`
     const notFound = r.path === '/404.html'
+    if (r.redirect) {
+      // An old address: search engines follow the canonical link, browsers the refresh, and the page body has a link.
+      const to = `${base}${r.redirect}`
+      const head = [
+        '<meta name="robots" content="noindex">',
+        `<link rel="canonical" href="${esc(to)}">`,
+        `<meta http-equiv="refresh" content="0; url=${esc(r.redirect)}">`,
+      ].join('\n')
+      return { path: r.path, url, title: r.title, description: r.description, redirect: r.redirect, head, html: renderToStaticMarkup(r.element) }
+    }
     const head = [
       // The 404 page answers any missing address, so it has no address of its own and stays out of search results.
       notFound ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${esc(url)}">`,

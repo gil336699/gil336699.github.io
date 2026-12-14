@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.19.0 2026-12-14
+
+The first changes from the three-reviewer critique (a gallery curator, an art director and a designer), with Gil's picks.
+
+- **Selected work leads with the strongest pieces.** Under the M-101 plate the home page now shows M-112 (the LAG3 cover), M-114 (air pollution and Lewy body dementia), M-108 (the cochlear implant), F-403 (the sea slug tray) and F-415 (brain folding), in that order. Before, it showed only M-113, F-401 and F-402. A work's `featured` can now be a number that sets its place.
+- **Cards say what became of a piece.** Published work carries a line such as "Published, Advanced Science 2024" or "Published, Nature Neuroscience 2026", and unused ideas say "Concept, not used" or "Concept, mockup cover". The line is its own row under the title, so titles keep their room.
+- **About starts with who I am:** a medical and scientific illustrator in the Dawson lab at Johns Hopkins, and a short paragraph on drawing and growing things by the rules that build them.
+- **The GLP-1 review is one sheet.** M-105, M-115 and M-122 were each one picture from the same review in Neurotherapeutics. They are now part of M-123, which shows Figs. 1 to 3 and the large strip of Fig. 3 under their own headings. The old addresses still work: each shows a short "moved" note and goes on to M-123. The site has 70 sheets, down from 73.
+
 ## 0.18.0 2026-12-12
 
 The rest of the page reviews' findings, with Gil's picks, and the newest Parkinson's pathway.

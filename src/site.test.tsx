@@ -191,6 +191,8 @@ describe('the key plan', () => {
     '/404.html': [],
   }
   for (const w of site.works) expected[`/work/${w.slug}/`] = [series[w.sheet.charAt(0)] ?? '?']
+  // a merged sheet's old address sits in the same garden as the sheet it joined
+  for (const w of site.works) for (const f of w.formerly) expected[`/work/${f.slug}/`] = [series[w.sheet.charAt(0)] ?? '?']
   for (const p of site.posts) expected[`/journal/${p.slug}/`] = ['Journal']
 
   const nav = (html: string) => /<nav class="kp-nav" aria-label="Key plan">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? ''
@@ -673,7 +675,7 @@ describe('link previews (QA, 11 Dec 2026)', () => {
     // 14 pages had none: the posts, the series pages, the indexes, About and Contact
     for (const p of live) {
       const image = /<meta property="og:image" content="([^"]+)">/.exec(p.head)?.[1]
-      if (p.path === '/404.html') {
+      if (p.path === '/404.html' || p.redirect) {
         expect(image).toBeUndefined()
         continue
       }
@@ -712,7 +714,7 @@ describe('the remaining QA items (12 Dec 2026)', () => {
   const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
 
   it('gives About a grey lead under its title, as the other pages have', () => {
-    expect(page('/about/')).toMatch(/<h1>About<\/h1><div class="lede"><p>I(’|'|&#x27;)m Gil Chen\./)
+    expect(page('/about/')).toMatch(/<h1>About<\/h1><div class="lede"><p>I(’|'|&#x27;)m Gil Chen, /)
   })
 
   it('lets a Contact address wrap only after a slash or before an @', () => {
@@ -729,10 +731,66 @@ describe('the remaining QA items (12 Dec 2026)', () => {
     expect(block).toContain('@container (min-width: 54rem) and (max-width: 83.99rem)')
   })
 
-  it('puts the M-113 cover on the home page in place of M-105, and gives the Fun filter its full tooltip', () => {
-    const home = page('/')
-    expect(home).toContain('href="/work/mif-cover-concept/"')
-    expect(home).not.toContain('href="/work/alpha-synuclein-glia/"')
+  it('gives the Fun filter its full tooltip', () => {
     expect(page('/work/')).toContain('Prints, drawings, posters and videos, F-400')
+  })
+})
+
+describe('the three-reviewer round (12 Dec 2026)', () => {
+  const page = (path: string) => live.find((p) => p.path === path)?.html ?? ''
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+  const selected = (html: string) => {
+    const block = html.slice(html.indexOf('<div class="cards three">'), html.indexOf('Tools I built'))
+    return [...block.matchAll(/<span class="no">([A-Z]-\d+)<\/span>/g)].map((m) => m[1])
+  }
+
+  it('shows Gil’s Mix A in "Selected work", in his order, under the M-101 hero', () => {
+    expect(selected(page('/'))).toEqual(['M-112', 'M-114', 'M-108', 'F-403', 'F-415'])
+  })
+
+  it('reads "featured: 3" as an order, and refuses one that isn’t true, false or a whole number', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'featured-'))
+    try {
+      for (const sub of ['work/a', 'pages']) mkdirSync(join(dir, sub), { recursive: true })
+      writeFileSync(join(dir, 'site.yaml'), readFileSync(join(root, 'content', 'site.yaml'), 'utf8'))
+      for (const name of ['about', 'contact']) writeFileSync(join(dir, 'pages', `${name}.md`), readFileSync(join(root, 'content', 'pages', `${name}.md`), 'utf8'))
+      const sheet = (featured: string) => `---\nsheet: M-101\ntitle: A\nfield: medical\nkind: K\nsummary: S\nimage: ./a.png\nalt: "A"\nfeatured: ${featured}\n---\n\nText.\n`
+      writeFileSync(join(dir, 'work/a/a.png'), readFileSync(join(root, 'public', 'apple-touch-icon.png')))
+      writeFileSync(join(dir, 'work/a/index.md'), sheet('3'))
+      const w = loadContent(dir).works[0]
+      expect([w?.featured, w?.featuredOrder]).toEqual([true, 3])
+      writeFileSync(join(dir, 'work/a/index.md'), sheet('0.5'))
+      expect(() => loadContent(dir)).toThrow('"featured" should be true, false or a whole number from 1 up')
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('tags published and concept pieces on their cards, everywhere the card shows', () => {
+    const status = (html: string, slug: string) =>
+      new RegExp(`href="/work/${slug}/">[^<]*</a><span class="end">[^<]*</span><span class="status">([^<]+)</span>`).exec(html)?.[1]
+    expect(status(page('/'), 'lag3-tau-cover')).toBe('Published, Advanced Science 2024')
+    expect(status(page('/'), 'air-pollution-lewy-body')).toBe('Made for Science 2025')
+    expect(status(page('/work/medical/'), 'mif-cover-concept')).toBe('Concept, not used')
+    expect(status(page('/work/'), 'mif-parthanatos-pathway')).toBe('Published, Nature Neuroscience 2026')
+    // a card without a status keeps the plain title link
+    expect(page('/')).toMatch(/href="\/work\/cochlear-implant\/">[^<]*<\/a><span class="end">Medical<\/span><\/div>/)
+    // its own row across the title block, so it never squeezes the title
+    expect(css).toContain('.tag .status { grid-column: 1 / -1; border-left: 0; border-top: var(--rule) solid var(--line);')
+  })
+
+  it('keeps the old addresses of the merged GLP-1 sheets, sending visitors to M-123', () => {
+    for (const [slug, sheet] of [['glp1r-brain-map', 'M-122'], ['glp1-receptor-activation', 'M-115'], ['alpha-synuclein-glia', 'M-105']] as const) {
+      const p = live.find((x) => x.path === `/work/${slug}/`)
+      expect(p?.redirect, slug).toBe('/work/glp1ra-three-diseases/')
+      expect(p?.head).toContain('<meta http-equiv="refresh" content="0; url=/work/glp1ra-three-diseases/">')
+      expect(p?.head).toContain('<meta name="robots" content="noindex">')
+      expect(p?.html).toContain(`${sheet} is now part of M-123`)
+      expect(p?.html).toContain('href="/work/glp1ra-three-diseases/"')
+    }
+    // the merged sheet holds all four pictures, and the old numbers can't be given out again
+    const m123 = page('/work/glp1ra-three-diseases/')
+    for (const f of ['glp1ra-effects', 'glp1r-expression', 'glp1r-activation', 'alpha-synuclein-pathway']) expect(m123, f).toContain(f)
+    expect(live.filter((x) => /<span class="no">M-1(05|15|22)<\/span>/.test(x.html) && !x.redirect).map((x) => x.path)).toEqual([])
   })
 })

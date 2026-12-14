@@ -70,7 +70,7 @@ for (const park of parks) {
   writeFileSync(out, park.body)
 }
 
-const urls = pages.filter((p) => p.path !== '/404.html').map((p) => `  <url><loc>${p.url}</loc></url>`)
+const urls = pages.filter((p) => p.path !== '/404.html' && !p.redirect).map((p) => `  <url><loc>${p.url}</loc></url>`)
 const siteUrl = pages[0].url.replace(/\/$/, '')
 writeFileSync(
   join(dist, 'sitemap.xml'),

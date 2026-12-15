@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.21.1 2026-12-14
+
+- **F-415 Brain folding leads with its Blender video.** The sheet now opens with a silent loop of the jelly brain rendered in Blender with Cycles: a smoothed MRI brain grows 420 steps of folds, then unfolds again. The cards on the home page and the work index show its folded frame, and the text credits the brain model it starts from (Nevit Dilmen, NIH 3D, CC BY 4.0). The four grey renders that led before now sit in the text as "Before and after", with "Four ways" under them. The video is cut square from the Instagram reel, below its captions, so no text shows; the site plays videos silent, so the reel's music isn't on it.
+
 ## 0.21.0 2026-12-14
 
 - **Click a line to clear it.** On the home page, a click or tap on a line makes it fade away, and the lines round it grow into its place, in about 30 seconds at 1440 px. The section rules stay. A click on open paper still plants a seed. After a click the hover ease waits until the pointer moves away, so the gap can fill.

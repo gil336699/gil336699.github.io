@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.23.0 2026-12-15
+
+- **The lines answer the pointer.** On the home page every growth line is now drawn at 0.4 px, and where the mouse passes they swell to 1.8 px and darken, then thin out again over about a second. The field fades out softly at its edge, so the warm patch has no rim you can see. Gil picked the settings on a live board. It needs a mouse, and it is off with reduced motion.
+- **Smoother hovering.** The page redraws a line only once it has moved a quarter of a pixel, writes its path in whole tenths of a pixel (about four times faster to write, and shorter to read), and no longer rewrites every line twice a second or reads the layout on every pointer move. With the CPU slowed four times, hovering went from 21 slow frames in 4 seconds to 1.
+- **A click clears the whole loop again.** A click or tap on a line deletes that whole loop, and the lines round it grow into its place, as in 0.21.0. 0.22.0 cut out only a 40 px piece. The section seams still stay, and the hint says "Click a line to clear it."
+
 ## 0.22.0 2026-12-15
 
 Fixes from a three-reviewer QA of the home page (user, developer and UI/UX tests, and a fact-check), and four choices Gil made from it.

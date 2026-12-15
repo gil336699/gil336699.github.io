@@ -5,7 +5,6 @@
 import { autoTune } from '../../vendor/line-growth/src/growth/autotune'
 import type { GrowthParams, Strand } from '../../vendor/line-growth/src/growth/engine'
 import type { Polygon } from '../../vendor/line-growth/src/growth/geometry'
-import { smoothSegments } from '../../vendor/line-growth/src/lib/smooth'
 
 /** x0, y0, x1, y1 in CSS pixels, from the hero's top-left corner. */
 export type Rect = [number, number, number, number]
@@ -43,17 +42,14 @@ export const FIELD = {
    * before its corals settle into the ground. */
   settleSteps: 150,
   settleFrames: 90,
-  /** Every this many frames every line is redrawn, not only those still growing. */
-  redrawAll: 30,
+  /** A line is redrawn only once a node has moved this far, in px, since it was last drawn (15 Dec 2026: rewriting every
+   *  path of a regrowing section each frame, and every path on the page every 30 frames, made hovering stutter). */
+  redrawShift: 0.25,
   /** How far into the window a section must come to join. */
   reveal: 60,
   /** How near a line a click must be to clear it: just over half a line gap, so on a full canvas every click finds
    * the line it is on, and on open paper a click plants a seed instead. */
   pickReach: 5,
-  /** How much of a line a click cuts out, in px either side of the click, along the line (15 Dec 2026). */
-  cutReach: 40,
-  /** A piece left with fewer nodes than this goes with the cut. */
-  cutMinNodes: 6,
   /** How long a cleared line takes to fade, in ms. */
   fadeMs: 600,
   /** How much a line's two ends move against a middle node: 1, as freely, so a rule's ends slide along the margin
@@ -240,56 +236,6 @@ export function lineAt(x: number, y: number, strands: readonly Strand[], reach: 
   return hit
 }
 
-/**
- * Cuts a piece out of one line round the node nearest (x, y): every node within `reach` px of it, measured along the
- * line, goes. A ring opens into one line, an open line splits into two, and a leftover shorter than `minNodes` goes
- * too. Returns the pieces left and the part cut out (with a node either side, so its fade meets the pieces). (Gil,
- * 15 Dec 2026, after QA: one click cleared a whole coral, half the hero on a phone; now it takes a piece near the
- * click and the free ends grow back into the gap.)
- */
-export function cutAt(s: Strand, x: number, y: number, reach: number, minNodes: number): { pieces: Strand[]; cut: Float64Array } {
-  const p = s.points
-  const n = p.length / 2
-  if (n === 0) return { pieces: [], cut: new Float64Array() }
-  let h = 0
-  let best = Infinity
-  for (let i = 0; i < n; i++) {
-    const d = ((p[2 * i] ?? 0) - x) ** 2 + ((p[2 * i + 1] ?? 0) - y) ** 2
-    if (d < best) { best = d; h = i }
-  }
-  const at = (i: number) => (s.closed ? ((i % n) + n) % n : i)
-  const gap = (i: number, j: number) => Math.hypot((p[2 * j] ?? 0) - (p[2 * i] ?? 0), (p[2 * j + 1] ?? 0) - (p[2 * i + 1] ?? 0))
-  // walk out from the nearest node both ways, along the line, until the reach is used up
-  let lo = h, hi = h, back = 0, ahead = 0
-  while (hi - lo + 1 < n) {
-    const next = at(lo - 1)
-    if (!s.closed && lo === 0) break
-    back += gap(at(lo), next)
-    if (back > reach) break
-    lo--
-  }
-  while (hi - lo + 1 < n) {
-    if (!s.closed && hi === n - 1) break
-    ahead += gap(at(hi), at(hi + 1))
-    if (ahead > reach) break
-    hi++
-  }
-  const take = (from: number, to: number) => { // nodes from..to (inclusive, may wrap on a ring)
-    const out: number[] = []
-    for (let i = from; i <= to; i++) { const k = at(i); out.push(p[2 * k] ?? 0, p[2 * k + 1] ?? 0) }
-    return new Float64Array(out)
-  }
-  const cut = take(s.closed || lo > 0 ? lo - 1 : lo, s.closed || hi < n - 1 ? hi + 1 : hi)
-  const runs: Float64Array[] = []
-  if (hi - lo + 1 >= n) return { pieces: [], cut }
-  if (s.closed) runs.push(take(hi + 1, lo - 1 + n)) // the rest of the ring, opened at the cut
-  else {
-    if (lo > 0) runs.push(take(0, lo - 1))
-    if (hi < n - 1) runs.push(take(hi + 1, n - 1))
-  }
-  return { pieces: runs.filter((r) => r.length / 2 >= minNodes).map((points) => ({ closed: false, points })), cut }
-}
-
 /** Whether a click at (x, y) may plant a seed: on the paper with room for its ring, clear of the holes and every line. */
 export function canPlant(x: number, y: number, paper: Rect, holes: readonly Rect[], strands: readonly Strand[], clear: number = FIELD.plantClear): boolean {
   return clearance(x, y, paper, holes) >= FIELD.seedRadius + 4 && nearestNode(x, y, strands) >= clear
@@ -337,16 +283,35 @@ export function growthParams(paper: Rect, startLength: number, paperLength: numb
   }
 }
 
-const n1 = (v: number) => (Math.round(v * 10) / 10).toString()
 
-/** The lines as one SVG path: smooth curves through every node, as Line Growth's smooth export draws them. */
+/** Coordinates go into paths in tenths of a px, as whole numbers: the section groups scale them back by 0.1. */
+export const PATH_SCALE = 10
+
+/** The lines as one SVG path: smooth curves through every node, as Line Growth's smooth export draws them
+ *  (Catmull–Rom handles, a sixth of the way toward the neighbours), in tenths of a px as whole numbers.
+ *  It runs for every line that changes, every frame: the version that wrote decimals through `smoothSegments` was a
+ *  fifth of the home page's time while hovering (15 Dec 2026); whole numbers and no arrays per piece make it about
+ *  four times faster, and the path 14 % shorter for the browser to read. */
 export function pathOf(strands: readonly Strand[]): string {
+  const r = (v: number) => Math.round(v * PATH_SCALE)
   let d = ''
   for (const s of strands) {
-    if (s.points.length < 4) continue
-    d += `M${n1(s.points[0] ?? 0)},${n1(s.points[1] ?? 0)}`
-    for (const [ax, ay, bx, by, x, y] of smoothSegments(s)) d += `C${n1(ax)},${n1(ay)} ${n1(bx)},${n1(by)} ${n1(x)},${n1(y)}`
-    if (s.closed) d += 'Z'
+    const p = s.points
+    const n = p.length / 2
+    if (n < 2) continue
+    const closed = s.closed
+    d += 'M' + String(r(p[0] ?? 0)) + ' ' + String(r(p[1] ?? 0))
+    const count = closed ? n : n - 1
+    for (let i = 0; i < count; i++) {
+      const i0 = closed ? (i - 1 + n) % n : Math.max(0, i - 1)
+      const i2 = closed ? (i + 1) % n : i + 1
+      const i3 = closed ? (i + 2) % n : Math.min(n - 1, i + 2)
+      const x0 = p[2 * i0] ?? 0, y0 = p[2 * i0 + 1] ?? 0, x1 = p[2 * i] ?? 0, y1 = p[2 * i + 1] ?? 0
+      const x2 = p[2 * i2] ?? 0, y2 = p[2 * i2 + 1] ?? 0, x3 = p[2 * i3] ?? 0, y3 = p[2 * i3 + 1] ?? 0
+      d += 'C' + String(r(x1 + (x2 - x0) / 6)) + ' ' + String(r(y1 + (y2 - y0) / 6)) + ' ' + String(r(x2 - (x3 - x1) / 6)) + ' ' +
+        String(r(y2 - (y3 - y1) / 6)) + ' ' + String(r(x2)) + ' ' + String(r(y2))
+    }
+    if (closed) d += 'Z'
   }
   return d
 }

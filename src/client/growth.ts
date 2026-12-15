@@ -17,7 +17,8 @@ import { unpack, type FromRunner } from '../../vendor/line-growth/src/worker/run
 import type { GrowthParams, Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
 import { easeAround } from '../lib/relax'
-import { FIELD, canPlant, canvasInset, circle, cutAt, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
+import { startLens } from './lens'
+import { FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, PATH_SCALE, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
 
 const svgNs = 'http://www.w3.org/2000/svg'
 const TOOL = 'https://gil336699.github.io/line-growth/'
@@ -56,7 +57,7 @@ export function startGrowth(hero: HTMLElement): void {
   tool.textContent = 'Line Growth'
   const hint = document.createElement('span')
   hint.setAttribute('aria-hidden', 'true')
-  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines. Click a line to cut it.' : fine ? ' Click a line to cut it.' : ' Tap a line to cut it.'
+  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines. Click a line to clear it.' : fine ? ' Click a line to clear it.' : ' Tap a line to clear it.'
   note.append('Grown by ', tool, '.', hint)
   hero.append(note)
 
@@ -71,8 +72,8 @@ export function startGrowth(hero: HTMLElement): void {
   let strands: Strand[] = []
   let paths: (SVGPathElement | undefined)[] = []
   let owner: number[] = [] // the section each line belongs to
-  const drawnNodes = new WeakMap<SVGPathElement, number>()
-  const pending = { adds: [] as { sec: number; strand: Strand }[], cuts: [] as [number, number][], dirty: false }
+  const drawn = new WeakMap<SVGPathElement, Float64Array>() // each line's nodes as last drawn
+  const pending = { adds: [] as { sec: number; strand: Strand }[], removes: new Set<number>(), dirty: false }
   let client: GrowthClient | null = null
   let params: GrowthParams | null = null
   let running = false
@@ -89,6 +90,9 @@ export function startGrowth(hero: HTMLElement): void {
   let rest: { at: [number, number]; since: number } | null = null // where the pointer has rested, and since when
   let progress: { step: number; nodes: number } | null = null // the start of the window the stop is judged over
   const force = new Set<number>() // lines eased since the last draw: drawn even if their section has settled
+  // the cursor's field: lines thicken and change colour where the pointer passes (src/client/lens.ts); not with
+  // reduced motion
+  const lens = reduced ? null : startLens(main, svg, () => strands, () => frames)
 
   const seedRing = (x: number, y: number, r: number = FIELD.seedRadius): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, FIELD.segment)) })
   const isRule = (i: number): boolean => {
@@ -113,7 +117,6 @@ export function startGrowth(hero: HTMLElement): void {
    * now and then. */
   function draw(all = false) {
     frames++
-    const every = all || frames % FIELD.redrawAll === 0
     strands.forEach((s, i) => {
       const sec = sections[owner[i] ?? 0]
       if (!sec) return
@@ -124,11 +127,20 @@ export function startGrowth(hero: HTMLElement): void {
         if (isRule(i)) p.classList.add('grow-rule') // the section's divider: a little stronger
         sec.group.append(p)
         paths[i] = p
-      } else if (!every && !force.has(i) && drawnNodes.get(p) === s.points.length && sec.group.classList.contains('is-ground')) return
+      } else if (!all && !force.has(i) && !moved(drawn.get(p), s.points)) return
       p.setAttribute('d', pathOf([s]))
-      drawnNodes.set(p, s.points.length)
+      drawn.set(p, s.points.slice())
     })
     force.clear()
+  }
+
+  /** Whether a line has changed enough to redraw: a node more or fewer, or one moved past the threshold. Comparing
+   *  numbers is far cheaper than writing the path and having the browser parse and paint it. */
+  function moved(before: Float64Array | undefined, now: Float64Array): boolean {
+    if (!before || before.length !== now.length) return true
+    const t = FIELD.redrawShift
+    for (let k = 0; k < now.length; k++) if (Math.abs((now[k] ?? 0) - (before[k] ?? 0)) > t) return true
+    return false
   }
 
   /** A cleared line fades away; its place is already empty on the canvas. */
@@ -151,23 +163,17 @@ export function startGrowth(hero: HTMLElement): void {
     if (!client || !params) return false
     let changed = pending.dirty
     pending.dirty = false
-    // each cut finds its line again here (it may have moved a little since the click) and splits it into its pieces;
-    // the first piece keeps the line's drawing, the others get new ones
-    for (const [x, y] of pending.cuts) {
-      const i = lineAt(x, y, strands, FIELD.pickReach * 2)
-      const line = strands[i]
-      if (!line || isRule(i)) continue
-      const { pieces } = cutAt(line, x, y, FIELD.cutReach, FIELD.cutMinNodes)
-      const o = owner[i] ?? 0
-      strands.splice(i, 1, ...pieces)
-      owner.splice(i, 1, ...pieces.map(() => o))
-      const old = paths[i]
-      if (pieces.length) paths.splice(i, 1, old, ...pieces.slice(1).map(() => undefined))
-      else fade(paths.splice(i, 1)[0])
-      for (let k = i; k < strands.length; k++) force.add(k) // the lines after it moved up or down the list
-      changed = true
+    if (pending.removes.size) {
+      for (const i of [...pending.removes].sort((a, b) => b - a)) {
+        if (i >= strands.length || isRule(i)) continue
+        strands.splice(i, 1)
+        owner.splice(i, 1)
+        fade(paths.splice(i, 1)[0])
+        for (let k = i; k < strands.length; k++) force.add(k) // the lines after it moved up the list
+        changed = true
+      }
+      pending.removes.clear()
     }
-    pending.cuts = []
     for (const a of pending.adds) {
       owner.push(a.sec)
       strands.push(a.strand)
@@ -284,7 +290,7 @@ export function startGrowth(hero: HTMLElement): void {
       // minute kept it running for minutes after the drawing looked done: stop once a window of steps adds almost none
       if (!progress || fr.step < progress.step) progress = { step: fr.step, nodes: fr.nodes }
       else if (fr.step - progress.step >= FIELD.stopWindow) {
-        if (fr.nodes - progress.nodes < FIELD.stopGain && !stopSent && pending.adds.length === 0 && pending.cuts.length === 0) {
+        if (fr.nodes - progress.nodes < FIELD.stopGain && !stopSent && pending.adds.length === 0 && pending.removes.size === 0) {
           stopSent = true
           client?.stop()
         }
@@ -359,38 +365,35 @@ export function startGrowth(hero: HTMLElement): void {
     add(sec, lines, Math.round(area * FIELD.nodesPerArea))
   }
 
-  /** A click or tap: on a line, it cuts a piece out round the click (the section rules stay) and the free ends grow
-   * back into the gap; on open paper, it plants a seed. */
+  /** A click or tap: on a line, it clears the whole loop (the section rules stay) and the others grow into its place;
+   * on open paper, it plants a seed. */
   function press(x: number, y: number) {
     const sec = sections.find((s) => y >= s.top && y < s.bottom) ?? sections[sections.length - 1]
     if (!sec) return
     if (!sec.joined) return join(sec)
     const hit = lineAt(x, y, strands, FIELD.pickReach)
     if (hit >= 0) {
-      const line = strands[hit]
-      if (!line || isRule(hit)) return
-      // the gap shows at once: the line is drawn as its pieces and the cut piece fades; the canvas cuts it at the next
-      // safe point
-      const { pieces, cut } = cutAt(line, x, y, FIELD.cutReach, FIELD.cutMinNodes)
-      const p = paths[hit]
-      if (p) {
-        p.setAttribute('d', pieces.length ? pathOf(pieces) : '')
-        drawnNodes.delete(p)
-        const ghost = p.cloneNode() as SVGPathElement
-        ghost.setAttribute('d', pathOf([{ closed: false, points: cut }]))
-        ghost.classList.remove('grow-rule')
-        p.after(ghost)
-        requestAnimationFrame(() => fade(ghost))
-      }
-      pending.cuts.push([x, y])
+      // the whole loop goes (Gil, 15 Dec 2026: "when click should delete the whole loop"); the section rules stay
+      if (isRule(hit) || pending.removes.has(hit)) return
+      pending.removes.add(hit)
+      paths[hit]?.classList.add('is-gone') // starts fading at once; the canvas lets it go at the next safe point
       return request()
     }
     if (!canPlant(x, y, canvas, [], [...strands, ...waiting()])) return
     add(sec, [seedRing(x, y)], FIELD.seedNodes)
   }
 
+  // where the paper sits in the page, and the scroll, kept from layout and scroll events, so a pointer move never
+  // reads the layout (it made the browser finish the SVG's pending work mid-frame, 15 Dec 2026)
+  const paperAt = { left: 0, top: 0 }
+  let sx = scrollX, sy = scrollY
+  addEventListener('scroll', () => { sx = scrollX; sy = scrollY }, { passive: true })
   function layout() {
     const m = main.getBoundingClientRect()
+    sx = scrollX
+    sy = scrollY
+    paperAt.left = m.left + sx
+    paperAt.top = m.top + sy
     const e = canvasInset() // the white margin at the frame is one line gap
     canvas = [e, e, m.width - e, m.height - e]
     // the sections: the hero from the canvas's top, then each section from its rule; the last runs to the foot
@@ -399,6 +402,7 @@ export function startGrowth(hero: HTMLElement): void {
     sections = tops.map((t, i): Section => {
       const group = document.createElementNS(svgNs, 'g')
       group.classList.add('grow-section')
+      group.setAttribute('transform', `scale(${String(1 / PATH_SCALE)})`) // paths are in tenths of a px
       svg.append(group)
       return { top: t.y, bottom: tops[i + 1]?.y ?? m.height - e, rule: t.rule, joined: false, group, lines: [], nodes: 0, still: 0 }
     })
@@ -413,6 +417,7 @@ export function startGrowth(hero: HTMLElement): void {
   }
 
   function clear() {
+    lens?.reset()
     client?.dispose()
     client = null
     running = stopSent = again = napping = false
@@ -423,7 +428,7 @@ export function startGrowth(hero: HTMLElement): void {
     paths = []
     owner = []
     pending.adds = []
-    pending.cuts = []
+    pending.removes.clear()
     pending.dirty = false
     step = 0
     brush = null
@@ -464,6 +469,7 @@ export function startGrowth(hero: HTMLElement): void {
     if (String(getSelection() ?? '').length > 0) return
     const m = main.getBoundingClientRect()
     press(e.clientX - m.left, e.clientY - m.top)
+    lens?.ripple(e.clientX, e.clientY)
     // the pointer still rests where it clicked: hold the ease off there, so the gap can fill, until it moves away
     hush = [e.clientX, e.clientY]
     brush = null
@@ -474,16 +480,17 @@ export function startGrowth(hero: HTMLElement): void {
   let hush: [number, number] | null = null // where the last click was, while the pointer stays near it
   function aim() {
     if (!pointer) return
-    const m = main.getBoundingClientRect()
-    brush = [pointer[0] - m.left, pointer[1] - m.top]
+    brush = [pointer[0] - (paperAt.left - sx), pointer[1] - (paperAt.top - sy)]
   }
   if (fine && !reduced) {
     main.addEventListener('pointermove', (e) => {
       if (e.pointerType !== 'mouse' || (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage'))) {
         brush = pointer = null
+        lens?.point(null)
         return
       }
       pointer = [e.clientX, e.clientY]
+      lens?.point(pointer) // the field follows the pointer even while the ease holds off after a click
       if (hush && Math.hypot(e.clientX - hush[0], e.clientY - hush[1]) < FIELD.easeReach) return
       hush = null
       aim()
@@ -492,7 +499,10 @@ export function startGrowth(hero: HTMLElement): void {
         requestAnimationFrame(idle)
       }
     })
-    main.addEventListener('pointerleave', () => { brush = pointer = null })
+    main.addEventListener('pointerleave', () => {
+      brush = pointer = null
+      lens?.point(null)
+    })
     // scrolling moves the paper under a resting pointer
     addEventListener('scroll', () => { if (brush && !hush) aim() }, { passive: true })
   }

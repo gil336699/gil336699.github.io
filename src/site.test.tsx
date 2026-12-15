@@ -846,13 +846,13 @@ describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
     expect(css).toMatch(/\.wrap\.has-growth :is\(\.tag, \.card, \.hero-plate\) \{ background: var\(--paper\); \}/)
   })
 
-  it('cuts the line a click or tap lands on, keeps the section rules, and plants on open paper (14–15 Dec 2026)', () => {
+  it('clears the whole loop a click or tap lands on, keeps the section rules, and plants on open paper (14–15 Dec 2026)', () => {
     expect(growth).toContain('const hit = lineAt(x, y, strands, FIELD.pickReach)')
-    expect(growth).toContain('if (!line || isRule(hit)) return')
-    expect(growth).toMatch(/if \(!line \|\| isRule\(i\)\) continue/)
+    expect(growth).toContain('if (isRule(hit) || pending.removes.has(hit)) return')
+    expect(growth).toMatch(/if \(i >= strands\.length \|\| isRule\(i\)\) continue/)
     expect(css).toMatch(/\.grow-field path\.is-gone \{ stroke-opacity: 0; transition: stroke-opacity 0\.6s/)
-    expect(growth).toContain("' Click a line to cut it.'")
-    expect(growth).toContain("' Tap a line to cut it.'")
+    expect(growth).toContain("' Click a line to clear it.'")
+    expect(growth).toContain("' Tap a line to clear it.'")
   })
 
   it('eases the lines under a resting or moving mouse, never by touch or with reduced motion (Gil’s board pick)', () => {
@@ -880,7 +880,7 @@ describe('home page QA round (14 Dec 2026)', () => {
 
   it('stops the worker once the drawing gains almost nothing, instead of running on for minutes', () => {
     expect(growth).toMatch(/fr\.step - progress\.step >= FIELD\.stopWindow/)
-    expect(growth).toMatch(/fr\.nodes - progress\.nodes < FIELD\.stopGain && !stopSent && pending\.adds\.length === 0 && pending\.cuts\.length === 0/)
+    expect(growth).toMatch(/fr\.nodes - progress\.nodes < FIELD\.stopGain && !stopSent && pending\.adds\.length === 0 && pending\.removes\.size === 0/)
     expect(growth).toContain('progress = null // and a fresh window')
   })
 
@@ -906,13 +906,10 @@ describe('home page QA round (14 Dec 2026)', () => {
     expect(css).toMatch(/\.card \.tag \{ flex: 1; grid-template-rows: 1fr auto; \}/)
   })
 
-  it('cuts a piece out round a click, not the whole line, and finds the line again at the safe point', () => {
-    expect(growth).toContain('const { pieces, cut } = cutAt(line, x, y, FIELD.cutReach, FIELD.cutMinNodes)')
-    expect(growth).toContain('pending.cuts.push([x, y])')
-    expect(growth).toMatch(/for \(const \[x, y\] of pending\.cuts\) \{\s*const i = lineAt\(x, y, strands/)
-    expect(growth).toContain('strands.splice(i, 1, ...pieces)')
-    expect(growth).toContain('owner.splice(i, 1, ...pieces.map(() => o))')
-    expect(growth).not.toContain('pending.removes')
+  it('clears the whole loop on a click, not a piece of it (Gil, 15 Dec 2026)', () => {
+    expect(growth).toContain('pending.removes.add(hit)')
+    expect(growth).toMatch(/strands\.splice\(i, 1\)\s*owner\.splice\(i, 1\)\s*fade\(paths\.splice\(i, 1\)\[0\]\)/)
+    expect(growth).not.toMatch(/cutAt|pending\.cuts/)
   })
 
   it('draws growing lines at 18 % and fades the corner key plan over cards', () => {
@@ -923,6 +920,32 @@ describe('home page QA round (14 Dec 2026)', () => {
     expect(main).toMatch(/r\.left < c\.right && r\.right > c\.left && r\.top < c\.bottom && r\.bottom > c\.top/)
     expect(main).toContain("document.documentElement.classList.toggle('kp-over', hit)")
     expect(main).toContain("new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })")
+  })
+
+  it('draws the lines thin and lets the cursor’s field swell them on a canvas under the words (15 Dec 2026)', () => {
+    expect(css).toContain('stroke-width: var(--grow-w, 1);')
+    expect(css).toContain('.grow-lens { position: fixed; left: 0; top: 0; z-index: -1; pointer-events: none; }')
+    expect(css).toMatch(/\.grow-field, \.grow-lens, \.grow-note \{ display: none; \}/) // not in print
+    expect(growth).toContain('const lens = reduced ? null : startLens(main, svg, () => strands, () => frames)')
+    expect(growth).toContain('lens?.point(pointer)')
+    expect(growth).toContain('lens?.ripple(e.clientX, e.clientY)')
+    const lens = readFileSync(join(root, 'src/client/lens.ts'), 'utf8')
+    expect(lens).toContain('svg.after(canvas)')
+    expect(lens).toContain('const h = swell(f.sample((x1 + x2) / 2, (y1 + y2) / 2), settings.soft)')
+    expect(lens).toContain("main.style.setProperty('--grow-w', String(settings.base))")
+  })
+
+  it('keeps hovering smooth: redraws only lines that moved, in whole tenths, and never reads the layout per move (15 Dec 2026)', () => {
+    expect(growth).toContain('} else if (!all && !force.has(i) && !moved(drawn.get(p), s.points)) return')
+    expect(growth).not.toContain('redrawAll')
+    expect(growth).toContain("group.setAttribute('transform', `scale(${String(1 / PATH_SCALE)})`)")
+    expect(css).toContain('.grow-field path { fill: none; stroke: var(--red); stroke-width: var(--grow-w, 1); vector-effect: non-scaling-stroke;')
+    expect(growth).toContain('brush = [pointer[0] - (paperAt.left - sx), pointer[1] - (paperAt.top - sy)]')
+    const lens = readFileSync(join(root, 'src/client/lens.ts'), 'utf8')
+    expect(lens).toContain('if (now - geo.at > 1000) measure(now)')
+    expect(lens).toContain('if (next !== sig) {')
+    expect(lens).toContain('if (box) ctx.clearRect(box[0], box[1], box[2] - box[0], box[3] - box[1])')
+    expect(lens).toContain('if (s.points.length !== builtLens[si]) {')
   })
 
   it('keeps the hero in two columns on a tablet, and the lead title opens its sheet', () => {

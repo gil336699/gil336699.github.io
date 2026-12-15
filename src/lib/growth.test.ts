@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
-import { canPlant, canvasInset, circle, clearance, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, pathOf, ruleStrand, type Rect } from './growth'
+import { canPlant, canvasInset, circle, clearance, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, lineAt, pathOf, ruleStrand, type Rect } from './growth'
 
 // a field on the home page at 1440 px: the content's width, from a section's rule to the gap above the next
 const paper: Rect = [48, 900, 1392, 1700]
@@ -33,6 +33,17 @@ describe('the growth behind the home page (board V-15, 10 Dec 2026; the page’s
     // the rules' ends move as freely as any node (Gil: "the end should be flexible"), not Line Growth's 0.15
     expect(a.endDamping).toBe(1)
     expect(FIELD.endDamping).toBe(1)
+  })
+
+  it('finds the line a click is on by its edges, the nearest of several, and none on open paper', () => {
+    const a: Strand = { closed: false, points: Float64Array.from([0, 0, 100, 0]) } // one long edge
+    const b: Strand = { closed: true, points: Float64Array.from([0, 10, 10, 10, 10, 20, 0, 20]) }
+    expect(lineAt(50, 3, [a, b], FIELD.pickReach)).toBe(0) // mid-edge, 50 px from either node
+    expect(lineAt(5, 8, [a, b], FIELD.pickReach)).toBe(1) // nearer b's top edge than a
+    expect(lineAt(0, 15, [a, b], FIELD.pickReach)).toBe(1) // b's closing edge, back to its start
+    expect(lineAt(50, 40, [a, b], FIELD.pickReach)).toBe(-1)
+    expect(FIELD.pickReach).toBeGreaterThan(FIELD.lineGap / 2) // on a full canvas every click finds a line
+    expect(FIELD.pickReach).toBeLessThan(FIELD.plantClear) // and where a seed fits, no line is in reach
   })
 
   it('draws the lines as one smooth path through every node, closing the seeds and not the rule', () => {

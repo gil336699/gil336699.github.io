@@ -8,7 +8,7 @@
 //   above and below press each rule into a wavy seam, as two plates of bone make a suture where they meet.
 // - Each line has its own slightly different red. A section's corals show a little while they grow, then settle
 //   into a faint ground. The rules stay as the sections' dividers.
-// - A click on the paper plants a seed, a ring that grows with the rest while there is room.
+// - A click on a line clears it, and the lines round it grow into its place; a click on open paper plants a seed.
 // - With a mouse, the folds under the pointer ease out while it rests or moves, and grow back once it moves on.
 // The drawing sits under everything: words, cards and pictures sit over it. It pauses in a hidden tab. With reduced
 // motion it is drawn once each time it stops. Without scripts the page is as it was.
@@ -17,7 +17,7 @@ import { unpack, type FromRunner } from '../../vendor/line-growth/src/worker/run
 import type { GrowthParams, Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
 import { easeAround } from '../lib/relax'
-import { FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
+import { FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
 
 const svgNs = 'http://www.w3.org/2000/svg'
 const TOOL = 'https://gil336699.github.io/line-growth/'
@@ -56,15 +56,23 @@ export function startGrowth(hero: HTMLElement): void {
   tool.textContent = 'Line Growth'
   const hint = document.createElement('span')
   hint.setAttribute('aria-hidden', 'true')
-  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines, or click to plant a seed.' : fine ? ' Click the paper to plant a seed.' : ' Tap the paper to plant a seed.'
+  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines. Click a line to clear it.' : fine ? ' Click a line to clear it.' : ' Tap a line to clear it.'
   note.append('Grown by ', tool, '.', hint)
   hero.append(note)
 
   let canvas: Rect = [0, 0, 0, 0]
   let sections: Section[] = []
+  // The page's lines are the one true list. The canvas's worker only ever gets them whole, through `client.load`, and
+  // only at a safe point: in a frame's draw before its ack, or while nothing runs, so no frame is on its way that
+  // could still hold the old list. Clicks, sections joining and the hover ease all wait in `pending` for that point.
+  // (Before 14 Dec 2026 they went straight to the worker, and an ease could load a list from before a section's
+  // rule joined: the worker lost the rule and its rings, the page kept drawing them, still and crossed by growth, and
+  // the next lines took their numbers.)
   let strands: Strand[] = []
-  let paths: SVGPathElement[] = []
-  let owner: number[] = [] // the section each strand belongs to
+  let paths: (SVGPathElement | undefined)[] = []
+  let owner: number[] = [] // the section each line belongs to
+  const drawnNodes = new WeakMap<SVGPathElement, number>()
+  const pending = { adds: [] as { sec: number; strand: Strand }[], removes: new Set<number>(), dirty: false }
   let client: GrowthClient | null = null
   let params: GrowthParams | null = null
   let running = false
@@ -73,6 +81,7 @@ export function startGrowth(hero: HTMLElement): void {
   let settleFrom: number | null = null
   let size = ''
   let frames = 0
+  let stale = 0 // frames whose lines did not match the page's: there should be none
   let napping = false // stopped because the tab is hidden, not because it settled
   let step = 0 // the canvas's step in the last frame
   let brush: [number, number] | null = null // the pointer, in the canvas's px, while it rests or moves on the paper
@@ -80,13 +89,26 @@ export function startGrowth(hero: HTMLElement): void {
   const force = new Set<number>() // lines eased since the last draw: drawn even if their section has settled
 
   const seedRing = (x: number, y: number, r: number = FIELD.seedRadius): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, FIELD.segment)) })
-  // the state, for the page's checks (local/qa-2026-12-14): growing or settled, and a letter a section
+  const isRule = (i: number): boolean => {
+    const sec = sections[owner[i] ?? -1]
+    return !!sec?.rule && sec.lines[0] === i
+  }
+  /** The paper the lines may grow on: the canvas down to the foot of the last section that has joined, so lines from
+   * above never reach a section's rule before it joins and is laid down across them. */
+  const rings = () => {
+    let bottom = sections[0]?.bottom ?? canvas[3]
+    for (const sec of sections) if (sec.joined) bottom = Math.max(bottom, sec.bottom)
+    return [rectRing([canvas[0], canvas[1], canvas[2], Math.min(bottom, canvas[3])])]
+  }
+  // the state, for the page's checks (local/qa-2026-12-14): growing or settled, a letter a section, and the lines
   const state = () => {
     main.dataset.growth = running ? 'growing' : 'settled'
     main.dataset.fields = sections.map((s) => (!s.joined ? '-' : s.group.classList.contains('is-ground') ? 'd' : 'g')).join('')
+    main.dataset.lines = `${String(strands.length)}/${String(owner.length)}/${String(stale)}`
   }
 
-  /** Draws the lines that may have changed: those of growing sections, and every line now and then. */
+  /** Draws the lines that may have changed: those of growing sections, lines that grew or were eased, and every line
+   * now and then. */
   function draw(all = false) {
     frames++
     const every = all || frames % FIELD.redrawAll === 0
@@ -97,34 +119,93 @@ export function startGrowth(hero: HTMLElement): void {
       if (!p) {
         p = document.createElementNS(svgNs, 'path')
         p.style.stroke = fieldTint(owner[i] ?? 0, sec.lines.indexOf(i))
-        if (sec.rule && i === sec.lines[0]) p.classList.add('grow-rule') // the section's divider: a little stronger
+        if (isRule(i)) p.classList.add('grow-rule') // the section's divider: a little stronger
         sec.group.append(p)
         paths[i] = p
-      } else if (!every && !force.has(i) && sec.group.classList.contains('is-ground')) return
+      } else if (!every && !force.has(i) && drawnNodes.get(p) === s.points.length && sec.group.classList.contains('is-ground')) return
       p.setAttribute('d', pathOf([s]))
+      drawnNodes.set(p, s.points.length)
     })
     force.clear()
   }
 
-  /** One tick of the hover ease: the page eases its copy of the lines and hands the canvas the result. Called only
-   * when no frame is on its way (the runner sends the next only after an ack), so none can undo it. */
-  function ease(now: number): boolean {
-    if (!brush || !client || !params || now - lastEase < 1000 / FIELD.easeHz) return false
-    lastEase = now
-    const r = easeAround(strands, brush[0], brush[1], { radius: FIELD.easeReach, rounds: 1, strength: FIELD.easeStrength, maxMove: FIELD.easeMove, frame: canvas, segment: FIELD.segment })
-    if (!r.moved && !r.dropped) return false
-    strands = r.lines as Strand[]
-    for (const i of r.touched) force.add(i)
-    client.load(strands, step, params, [rectRing(canvas)])
-    settleFrom = null // the dropped points are room to grow again
-    if (running) { if (stopSent) again = true }
-    else play()
+  /** A cleared line fades away; its place is already empty on the canvas. */
+  function fade(p: SVGPathElement | undefined) {
+    if (!p) return
+    if (reduced) return p.remove()
+    p.classList.add('is-gone')
+    setTimeout(() => p.remove(), FIELD.fadeMs + 100)
+  }
+
+  /** Each section's lines, from who owns each line. */
+  function relist() {
+    for (const sec of sections) sec.lines = []
+    owner.forEach((o, i) => sections[o]?.lines.push(i))
+  }
+
+  /** The safe point: what waited goes into the page's lines, the hover ease takes its tick, and if anything changed
+   * the canvas gets the whole list. Returns whether it did. */
+  function commit(now: number): boolean {
+    if (!client || !params) return false
+    let changed = pending.dirty
+    pending.dirty = false
+    if (pending.removes.size) {
+      for (const i of [...pending.removes].sort((a, b) => b - a)) {
+        if (i >= strands.length || isRule(i)) continue
+        strands.splice(i, 1)
+        owner.splice(i, 1)
+        fade(paths.splice(i, 1)[0])
+        changed = true
+      }
+      pending.removes.clear()
+    }
+    for (const a of pending.adds) {
+      owner.push(a.sec)
+      strands.push(a.strand)
+      changed = true
+    }
+    pending.adds = []
+    if (changed) relist()
+    if (brush && now - lastEase >= 1000 / FIELD.easeHz) {
+      lastEase = now
+      const r = easeAround(strands, brush[0], brush[1], { radius: FIELD.easeReach, rounds: 1, strength: FIELD.easeStrength, maxMove: FIELD.easeMove, frame: canvas, segment: FIELD.segment })
+      if (r.moved || r.dropped) {
+        strands = r.lines as Strand[]
+        for (const i of r.touched) force.add(i)
+        changed = true
+      }
+    }
+    if (!changed) return false
+    client.load(strands, step, params, rings())
+    settleFrom = null // room to grow again
     return true
   }
+
+  /** Something waits: take it in now if nothing runs, or at the next safe point if something does. */
+  function request() {
+    if (running) {
+      if (stopSent) again = true // the stop's frame is the next safe point; go on after it
+      return
+    }
+    if (commit(performance.now())) {
+      draw(true)
+      play()
+    }
+    state()
+  }
+
   // while the canvas is still, nothing sends frames, so the ease keeps its own time
+  let idling = false
   function idle(now: number) {
-    if (!brush) return
-    if (!running && ease(now)) { draw(); state() }
+    if (!brush) {
+      idling = false
+      return
+    }
+    if (!running && commit(now)) {
+      draw()
+      play()
+      state()
+    }
     requestAnimationFrame(idle)
   }
 
@@ -148,16 +229,29 @@ export function startGrowth(hero: HTMLElement): void {
     state()
   }
 
+  /** A frame's lines, if they are the page's lines grown on; a frame with a different count is from before a load. */
+  function adopt(m: { frame: Parameters<typeof unpack>[0] & { step: number } }): boolean {
+    const next = unpack(m.frame)
+    if (next.length !== owner.length) {
+      stale++
+      return false
+    }
+    strands = next
+    step = m.frame.step
+    return true
+  }
+
   function onMessage(m: FromRunner) {
     if (m.kind === 'error') {
       running = false
       return state()
     }
-    strands = unpack(m.frame)
-    step = m.frame.step
+    const fresh = adopt(m)
     if (m.kind === 'stopped') {
       running = false
       stopSent = false
+      if (!fresh) pending.dirty = true // the page's lines go back to the canvas
+      if (commit(performance.now())) again = !napping || again
       draw(true)
       client?.ack() // the runner counts this frame as in flight too
       if (again) play()
@@ -165,7 +259,9 @@ export function startGrowth(hero: HTMLElement): void {
       return state()
     }
     const fr = m.frame
-    if (!fr.settling && !fr.filled) settleFrom = null // a section or seed joined since: room to grow again
+    // a frame from before a load can't tell whether the page's lines have room: only fresh frames decide the stop
+    if (!fresh) settleFrom = null
+    else if (!fr.settling && !fr.filled) settleFrom = null
     else {
       settleFrom ??= fr.step
       if (!stopSent && (fr.filled || fr.step - settleFrom >= FIELD.settleSteps)) {
@@ -180,9 +276,14 @@ export function startGrowth(hero: HTMLElement): void {
       acked = true
       c?.ack()
     }
-    if (reduced) return ack() // drawn once, when it stops
+    if (!fresh) pending.dirty = true
+    if (reduced) {
+      if (!stopSent) commit(performance.now())
+      return ack() // drawn once, when it stops
+    }
     requestAnimationFrame((now) => {
-      if (!acked) ease(now) // before the ack, so no frame is on its way
+      // before the ack, so no frame is on its way; and not once the stop is sent, whose frame may be on its way
+      if (!acked && !stopSent && c === client) commit(now)
       draw()
       settle()
       state()
@@ -191,53 +292,58 @@ export function startGrowth(hero: HTMLElement): void {
     setTimeout(ack, 120) // a hidden page draws no frames
   }
 
-  /** Adds lines to the canvas for a section, with the nodes they may grow into. */
+  /** Lines to join a section, with the nodes they may grow into. */
   function add(sec: Section, lines: Strand[], budget: number) {
     const index = sections.indexOf(sec)
-    for (const s of lines) {
-      sec.lines.push(strands.length)
-      owner.push(index)
-      strands.push(s)
-    }
+    for (const strand of lines) pending.adds.push({ sec: index, strand })
     sec.group.classList.remove('is-ground')
     sec.still = 0
     params = params && { ...params, maxNodes: Math.min(FIELD.maxNodes, params.maxNodes + budget) }
-    if (!client || !params) return
-    client.params(params) // the larger budget first, so no frame shows the new lines as already settling
-    for (const s of lines) client.add(s)
-    settleFrom = null
-    if (stopSent) again = true // its stop is on the way: go on when it lands
-    draw(true)
-    play()
+    pending.dirty = true
+    request()
   }
 
-  /** The first time a section is seen: its rule joins as a line, and its seeds as rings. */
+  const waiting = () => pending.adds.map((a) => a.strand)
+
+  /** The first time a section is seen: its rule joins as a line, and its seeds as rings. Sections above it join first,
+   * so the paper stays one piece from the top (a jump to the foot of the page joins them all, in order). */
   function join(sec: Section) {
+    for (const above of sections) {
+      if (above === sec) break
+      if (!above.joined) join(above)
+    }
     sec.joined = true
     const [x0, , x1] = canvas
     const lines: Strand[] = []
-    const clear = (x: number, y: number) => canPlant(x, y, canvas, [], [...strands, ...lines])
+    const clear = (x: number, y: number, d?: number) => canPlant(x, y, canvas, [], [...strands, ...waiting(), ...lines], d)
     if (sec.rule) {
-      const rule = ruleStrand(x0 + FIELD.end, x1 - FIELD.end, sec.top, FIELD.segment)
-      lines.push(rule)
+      // the paper ended at this rule until now, so no line has crossed it
+      lines.push(ruleStrand(x0 + FIELD.end, x1 - FIELD.end, sec.top, FIELD.segment))
       sec.rule.classList.add('grows') // its ink steps aside for the line
-      // small seeds close on both sides hem it in, so it crinkles into a seam (where the paper is still clear)
-      // (below the rule the section's paper is still empty, so those always go in; above, only where it is clear)
+      // small seeds close on both sides hem it in, so it crinkles into a seam, where the paper is clear
       for (const [x, y] of hemSeeds(x0 + FIELD.end, x1 - FIELD.end, sec.top, FIELD.hemOffset, FIELD.hemSpacing))
-        if (y > sec.top || canPlant(x, y, canvas, [], strands, FIELD.hemClear)) lines.push(seedRing(x, y, FIELD.hemRadius))
+        if (clear(x, y, FIELD.hemClear)) lines.push(seedRing(x, y, FIELD.hemRadius))
     }
     const band: Rect = [x0, sec.top + (sec.rule ? 2 * FIELD.hemOffset : 0), x1, sec.bottom]
     for (const [x, y] of fieldSeeds(band, FIELD.seedSpacing, FIELD.seedSpacing / 4)) if (clear(x, y)) lines.push(seedRing(x, y))
     const area = (x1 - x0) * Math.max(0, sec.bottom - sec.top)
     add(sec, lines, Math.round(area * FIELD.nodesPerArea))
-    state()
   }
 
-  function plant(x: number, y: number) {
-    if (!canPlant(x, y, canvas, [], strands)) return
+  /** A click or tap: on a line, it clears it (the section rules stay) and the others grow into its place; on open
+   * paper, it plants a seed. */
+  function press(x: number, y: number) {
     const sec = sections.find((s) => y >= s.top && y < s.bottom) ?? sections[sections.length - 1]
     if (!sec) return
-    if (!sec.joined) join(sec)
+    if (!sec.joined) return join(sec)
+    const hit = lineAt(x, y, strands, FIELD.pickReach)
+    if (hit >= 0) {
+      if (isRule(hit) || pending.removes.has(hit)) return
+      pending.removes.add(hit)
+      paths[hit]?.classList.add('is-gone') // starts fading at once; the canvas lets it go at the next safe point
+      return request()
+    }
+    if (!canPlant(x, y, canvas, [], [...strands, ...waiting()])) return
     add(sec, [seedRing(x, y)], FIELD.seedNodes)
   }
 
@@ -259,7 +365,7 @@ export function startGrowth(hero: HTMLElement): void {
     // only this worker's messages count: one closed by a resize may still have some on their way
     const me: GrowthClient = new GrowthClient({ onMessage: (msg) => me === client && onMessage(msg) })
     client = me
-    client.load([], 0, params, [rectRing(canvas)])
+    client.load([], 0, params, rings())
     size = `${String(Math.round(m.width))}x${String(Math.round(m.height))}`
     look()
   }
@@ -267,13 +373,17 @@ export function startGrowth(hero: HTMLElement): void {
   function clear() {
     client?.dispose()
     client = null
-    running = stopSent = again = false
+    running = stopSent = again = napping = false
     settleFrom = null
     for (const s of sections) s.rule?.classList.remove('grows')
     sections = []
     strands = []
     paths = []
     owner = []
+    pending.adds = []
+    pending.removes.clear()
+    pending.dirty = false
+    step = 0
     brush = null
     force.clear()
     svg.replaceChildren()
@@ -305,16 +415,20 @@ export function startGrowth(hero: HTMLElement): void {
   addEventListener('scroll', soon, { passive: true })
   document.addEventListener('visibilitychange', look)
 
-  // a click on the paper plants a seed; links, buttons, pictures and selected words keep their clicks
+  // a click on the paper clears a line or plants a seed; links, buttons, pictures and selected words keep their clicks
   main.addEventListener('click', (e) => {
     if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage')) return
     if (String(getSelection() ?? '').length > 0) return
     const m = main.getBoundingClientRect()
-    plant(e.clientX - m.left, e.clientY - m.top)
+    press(e.clientX - m.left, e.clientY - m.top)
+    // the pointer still rests where it clicked: hold the ease off there, so the gap can fill, until it moves away
+    hush = [e.clientX, e.clientY]
+    brush = null
   })
 
   // with a mouse, the folds under the pointer ease out; not over links, cards and pictures, which hide the paper
   let pointer: [number, number] | null = null // where the pointer is in the window
+  let hush: [number, number] | null = null // where the last click was, while the pointer stays near it
   function aim() {
     if (!pointer) return
     const m = main.getBoundingClientRect()
@@ -327,13 +441,17 @@ export function startGrowth(hero: HTMLElement): void {
         return
       }
       pointer = [e.clientX, e.clientY]
-      const was = brush
+      if (hush && Math.hypot(e.clientX - hush[0], e.clientY - hush[1]) < FIELD.easeReach) return
+      hush = null
       aim()
-      if (!was) requestAnimationFrame(idle)
+      if (!idling) {
+        idling = true // one loop, however often the pointer comes and goes
+        requestAnimationFrame(idle)
+      }
     })
     main.addEventListener('pointerleave', () => { brush = pointer = null })
     // scrolling moves the paper under a resting pointer
-    addEventListener('scroll', () => { if (brush) aim() }, { passive: true })
+    addEventListener('scroll', () => { if (brush && !hush) aim() }, { passive: true })
   }
 
   // a new size moves the sections, so the canvas starts again

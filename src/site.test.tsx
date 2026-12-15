@@ -815,7 +815,15 @@ describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
     expect(growth).toContain("main.querySelectorAll<HTMLElement>(':scope > .sec')")
     // one worker for every line, sections joining it
     expect(growth.match(/new GrowthClient\(/g)).toHaveLength(1)
-    expect(growth).toContain('client.add(s)')
+    // the page's lines are the one list: the worker gets them whole, never line by line (14 Dec 2026: an add racing a
+    // load lost a section's rule and rings in the worker while the page kept drawing them)
+    expect(growth).not.toMatch(/client\.(add|remove)\(/)
+    expect(growth).toContain('client.load(strands, step, params, rings())')
+    // a frame with a different count is from before a load: never adopted, and never allowed to stop the canvas
+    expect(growth).toContain('if (next.length !== owner.length) {')
+    expect(growth).toContain('if (!fresh) settleFrom = null')
+    // the paper ends at the last joined section, so no line reaches a rule before the rule is laid down
+    expect(growth).toMatch(/for \(const sec of sections\) if \(sec\.joined\) bottom = Math\.max\(bottom, sec\.bottom\)/)
     // the corals show a little while they grow, then settle into a faint ground; the rules stay a little stronger
     const op = (re: RegExp) => Number(re.exec(css)?.[1])
     const growing = op(/\.grow-field path \{ stroke-opacity: ([\d.]+)/)
@@ -838,6 +846,15 @@ describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
     expect(css).toMatch(/\.wrap\.has-growth :is\(\.tag, \.card, \.hero-plate\) \{ background: var\(--paper\); \}/)
   })
 
+  it('clears the line a click or tap lands on, keeps the section rules, and plants on open paper (14 Dec 2026)', () => {
+    expect(growth).toContain('const hit = lineAt(x, y, strands, FIELD.pickReach)')
+    expect(growth).toContain('if (isRule(hit) || pending.removes.has(hit)) return')
+    expect(growth).toMatch(/if \(i >= strands\.length \|\| isRule\(i\)\) continue/)
+    expect(css).toMatch(/\.grow-field path\.is-gone \{ stroke-opacity: 0; transition: stroke-opacity 0\.6s/)
+    expect(growth).toContain("' Click a line to clear it.'")
+    expect(growth).toContain("' Tap a line to clear it.'")
+  })
+
   it('eases the lines under a resting or moving mouse, never by touch or with reduced motion (Gil’s board pick)', () => {
     expect(growth).toContain("import { easeAround } from '../lib/relax'")
     expect(growth).toContain('if (fine && !reduced) {')
@@ -846,8 +863,9 @@ describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
     // not over links, cards and pictures, which hide the paper
     expect(growth).toMatch(/closest\('a, button[^']*\.card[^']*'\)\)\) \{\s*brush = pointer = null/)
     // only when no frame is on its way, so a frame from before can't undo it
-    expect(growth).toContain('if (!acked) ease(now)')
-    expect(growth).toContain('if (!running && ease(now))')
+    expect(growth).toContain('if (!acked && !stopSent && c === client) commit(now)')
+    expect(growth).toContain('if (!running && commit(now))')
+    expect(growth).toContain('if (!idling) {') // one idle loop, however often the pointer comes and goes
     // a resting pointer keeps easing: nothing waits for the pointer to move
     expect(growth).not.toMatch(/brush\.at|now - brush/)
     // eased lines are redrawn even in a settled section

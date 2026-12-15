@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.21.0 2026-12-14
+
+- **Click a line to clear it.** On the home page, a click or tap on a line makes it fade away, and the lines round it grow into its place, in about 30 seconds at 1440 px. The section rules stay. A click on open paper still plants a seed. After a click the hover ease waits until the pointer moves away, so the gap can fill.
+- **Seams no longer vanish, and rings no longer sit on other lines.** Easing the lines under the pointer could hand the growth an out-of-date list of lines while a section was joining. The growth lost that section's rule and rings, the page kept drawing them still, and other lines grew through them; later lines then took over the rule's drawing. Now the page keeps the one list and hands it over whole, only when no frame is on its way.
+- **No line reaches a section before it joins.** The growth's paper now ends at the last section that has joined, so a section's rule is never laid across lines that grew down from above. Jumping to the foot of the page joins every section above it, in order.
+
 ## 0.20.1 2026-12-14
 
 - **The seams' ends move.** Each section's rule used to start and end pinned 20 px in from the sides, so every seam ran dead level. Now its two ends move as freely as the rest of the line: they slide out to the margin and up or down where the corals push them (up to about 60 px at 1440 px), so each seam wanders like a real suture. This uses Line Growth 1.5.0's new `endDamping` setting.

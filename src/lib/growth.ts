@@ -47,6 +47,11 @@ export const FIELD = {
   redrawAll: 30,
   /** How far into the window a section must come to join. */
   reveal: 60,
+  /** How near a line a click must be to clear it: just over half a line gap, so on a full canvas every click finds
+   * the line it is on, and on open paper a click plants a seed instead. */
+  pickReach: 5,
+  /** How long a cleared line takes to fade, in ms. */
+  fadeMs: 600,
   /** How much a line's two ends move against a middle node: 1, as freely, so a rule's ends slide along the margin
    * and settle where the seam pulls them (Gil, 14 Dec 2026: "the end should be flexible"). Line Growth's own
    * default, 0.15, kept them nearly where they started. */
@@ -189,6 +194,37 @@ export function nearestNode(x: number, y: number, strands: readonly Strand[]): n
     }
   }
   return Math.sqrt(best)
+}
+
+/**
+ * The line a click at (x, y) is on: the strand whose nearest edge is within `reach` px, the closest if several, or -1.
+ * Edges, not only nodes, so a click between two nodes of the same line still finds it (Gil, 14 Dec 2026: "when user
+ * click on a curve that curve will disappear").
+ */
+export function lineAt(x: number, y: number, strands: readonly Strand[], reach: number): number {
+  let best = reach * reach
+  let hit = -1
+  strands.forEach((s, k) => {
+    const p = s.points
+    const n = p.length / 2
+    const edges = s.closed ? n : n - 1
+    for (let i = 0; i < edges; i++) {
+      const j = (i + 1) % n
+      const ax = p[2 * i] ?? 0, ay = p[2 * i + 1] ?? 0
+      const bx = p[2 * j] ?? 0, by = p[2 * j + 1] ?? 0
+      const ex = bx - ax, ey = by - ay
+      const len = ex * ex + ey * ey
+      const t = len > 0 ? Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / len)) : 0
+      const dx = ax + t * ex - x, dy = ay + t * ey - y
+      const d = dx * dx + dy * dy
+      if (d < best) { best = d; hit = k }
+    }
+    if (n === 1) {
+      const dx = (p[0] ?? 0) - x, dy = (p[1] ?? 0) - y
+      if (dx * dx + dy * dy < best) { best = dx * dx + dy * dy; hit = k }
+    }
+  })
+  return hit
 }
 
 /** Whether a click at (x, y) may plant a seed: on the paper with room for its ring, clear of the holes and every line. */

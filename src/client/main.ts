@@ -274,5 +274,31 @@ function setUpCorner() {
     { rootMargin: '-70% 0px 0px 0px' },
   )
   for (const b of blocks) watch.observe(b)
+  // And it fades while a card or the home page's plate is under it, so it never sits on a card's corner or title
+  // block (QA 15 Dec 2026, Gil's pick); over open paper it comes back.
+  const corner = document.querySelector<HTMLElement>('[data-corner]')
+  const cards = document.querySelectorAll('main .card, main .hero-plate')
+  if (!corner || cards.length === 0) return
+  let queued = false
+  const check = () => {
+    queued = false
+    const c = corner.getBoundingClientRect() // the box with its border; nothing while it is hidden
+    const hit = c.width > 0 && [...cards].some((el) => {
+      const r = el.getBoundingClientRect()
+      return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top
+    })
+    document.documentElement.classList.toggle('kp-over', hit)
+  }
+  const queue = () => {
+    if (queued) return
+    queued = true
+    requestAnimationFrame(check)
+  }
+  addEventListener('scroll', queue, { passive: true })
+  addEventListener('resize', queue)
+  // and again when the plan itself comes or goes (the strip, the foot, a title block), so it never shows for a frame
+  // over a card before the next scroll
+  new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })
+  queue()
 }
 setUpCorner()

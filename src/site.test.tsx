@@ -744,8 +744,8 @@ describe('the three-reviewer round (12 Dec 2026)', () => {
     return [...block.matchAll(/<span class="no">([A-Z]-\d+)<\/span>/g)].map((m) => m[1])
   }
 
-  it('shows Gil’s Mix A in "Selected work", in his order, under the M-101 hero', () => {
-    expect(selected(page('/'))).toEqual(['M-112', 'M-114', 'M-108', 'F-403', 'F-415'])
+  it('shows Gil’s Mix A in "Selected work", in his order, under the M-101 hero, with F-401 sixth (15 Dec 2026)', () => {
+    expect(selected(page('/'))).toEqual(['M-112', 'M-114', 'M-108', 'F-403', 'F-415', 'F-401'])
   })
 
   it('reads "featured: 3" as an order, and refuses one that isn’t true, false or a whole number', () => {
@@ -846,13 +846,13 @@ describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
     expect(css).toMatch(/\.wrap\.has-growth :is\(\.tag, \.card, \.hero-plate\) \{ background: var\(--paper\); \}/)
   })
 
-  it('clears the line a click or tap lands on, keeps the section rules, and plants on open paper (14 Dec 2026)', () => {
+  it('cuts the line a click or tap lands on, keeps the section rules, and plants on open paper (14–15 Dec 2026)', () => {
     expect(growth).toContain('const hit = lineAt(x, y, strands, FIELD.pickReach)')
-    expect(growth).toContain('if (isRule(hit) || pending.removes.has(hit)) return')
-    expect(growth).toMatch(/if \(i >= strands\.length \|\| isRule\(i\)\) continue/)
+    expect(growth).toContain('if (!line || isRule(hit)) return')
+    expect(growth).toMatch(/if \(!line \|\| isRule\(i\)\) continue/)
     expect(css).toMatch(/\.grow-field path\.is-gone \{ stroke-opacity: 0; transition: stroke-opacity 0\.6s/)
-    expect(growth).toContain("' Click a line to clear it.'")
-    expect(growth).toContain("' Tap a line to clear it.'")
+    expect(growth).toContain("' Click a line to cut it.'")
+    expect(growth).toContain("' Tap a line to cut it.'")
   })
 
   it('eases the lines under a resting or moving mouse, never by touch or with reduced motion (Gil’s board pick)', () => {
@@ -870,6 +870,64 @@ describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
     expect(growth).not.toMatch(/brush\.at|now - brush/)
     // eased lines are redrawn even in a settled section
     expect(growth).toContain('!force.has(i)')
+  })
+})
+
+describe('home page QA round (14 Dec 2026)', () => {
+  const growth = readFileSync(join(root, 'src/client/growth.ts'), 'utf8')
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+  const pages = readFileSync(join(root, 'src/pages/pages.tsx'), 'utf8')
+
+  it('stops the worker once the drawing gains almost nothing, instead of running on for minutes', () => {
+    expect(growth).toMatch(/fr\.step - progress\.step >= FIELD\.stopWindow/)
+    expect(growth).toMatch(/fr\.nodes - progress\.nodes < FIELD\.stopGain && !stopSent && pending\.adds\.length === 0 && pending\.cuts\.length === 0/)
+    expect(growth).toContain('progress = null // and a fresh window')
+  })
+
+  it('lets a resting pointer ease for a while, then lets the growth stop', () => {
+    expect(growth).toContain('const resting = !!rest && now - rest.since > FIELD.easeRestMs')
+    expect(growth).toMatch(/if \(brush && !resting && now - lastEase/)
+    expect(growth).toMatch(/if \(!brush \|\| done\) \{\s*idling = false\s*return\s*\}/)
+  })
+
+  it('leaves reading and selecting text alone: a click on words never clears a line', () => {
+    expect(growth).toMatch(/closest\('a, button[^']*, h1, h2, h3, p, li, td, th, dt, dd, time, figcaption'\)\) return/)
+  })
+
+  it('reports a paused growth as paused and resets every flag after a worker error', () => {
+    expect(growth).toContain("main.dataset.growth = napping ? 'paused' : running ? 'growing' : 'settled'")
+    expect(growth).toMatch(/kind === 'error'\) \{\s*running = stopSent = again = napping = false/)
+    expect(growth).toContain('(!running && !napping)) sec.group.classList.add')
+  })
+
+  it('keeps the credit line, the journal table and the card title blocks readable', () => {
+    expect(css).toMatch(/@media \(max-width: 64rem\)[\s\S]*\.grow-note \{ position: static; grid-column: 1 \/ -1;/)
+    expect(css).toContain('.wrap.has-growth table.rev { background: var(--paper); }')
+    expect(css).toMatch(/\.card \.tag \{ flex: 1; grid-template-rows: 1fr auto; \}/)
+  })
+
+  it('cuts a piece out round a click, not the whole line, and finds the line again at the safe point', () => {
+    expect(growth).toContain('const { pieces, cut } = cutAt(line, x, y, FIELD.cutReach, FIELD.cutMinNodes)')
+    expect(growth).toContain('pending.cuts.push([x, y])')
+    expect(growth).toMatch(/for \(const \[x, y\] of pending\.cuts\) \{\s*const i = lineAt\(x, y, strands/)
+    expect(growth).toContain('strands.splice(i, 1, ...pieces)')
+    expect(growth).toContain('owner.splice(i, 1, ...pieces.map(() => o))')
+    expect(growth).not.toContain('pending.removes')
+  })
+
+  it('draws growing lines at 18 % and fades the corner key plan over cards', () => {
+    expect(css).toContain('.grow-field path { stroke-opacity: 0.18; }')
+    expect(css).toContain('html.kp-over .kp-corner { opacity: 0; visibility: hidden;')
+    const main = readFileSync(join(root, 'src/client/main.ts'), 'utf8')
+    expect(main).toContain("document.querySelectorAll('main .card, main .hero-plate')")
+    expect(main).toMatch(/r\.left < c\.right && r\.right > c\.left && r\.top < c\.bottom && r\.bottom > c\.top/)
+    expect(main).toContain("document.documentElement.classList.toggle('kp-over', hit)")
+    expect(main).toContain("new MutationObserver(queue).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] })")
+  })
+
+  it('keeps the hero in two columns on a tablet, and the lead title opens its sheet', () => {
+    expect(css).toMatch(/@media \(min-width: 40\.0625rem\) and \(max-width: 64rem\) \{\s*\.hero \{ grid-template-columns: repeat\(12, minmax\(0, 1fr\)\); \}\s*\.hero-copy \{ grid-column: 1 \/ 7; \}\s*\.hero-plate \{ grid-column: 7 \/ 13;/)
+    expect(pages).toContain('<a className="title" href={`/work/${lead.slug}/`}>')
   })
 })
 

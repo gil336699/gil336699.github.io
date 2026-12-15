@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.22.0 2026-12-15
+
+Fixes from a three-reviewer QA of the home page (user, developer and UI/UX tests, and a fact-check), and four choices Gil made from it.
+
+- **A click cuts a piece of a line, not the whole line.** A click or tap on a line now takes out only the part within about 40 px of it, and the two free ends grow back into the gap in about 5 seconds. Before, one click cleared a whole coral, which on a phone was half the hero. The hint now says "Click a line to cut it."
+- **Clicks on words do nothing.** Clicking or selecting text in the headline, a paragraph, a list or a table no longer cuts the line behind it.
+- **The growth goes quiet when it's done.** It stops once the page barely changes (a finished page settles in about a minute) instead of running on for two more minutes. A mouse resting on the paper eases the lines for 10 seconds, then lets them settle; before, it kept the growth running for as long as it rested.
+- **Quieter growing lines.** Lines show at 18 % while they grow, down from 26 %, so the headline stays the first thing you see.
+- **The corner key plan steps aside for cards.** It fades while a card or the home page's plate is under it and comes back over open paper.
+- **A sixth card in Selected work.** F-401 Scaffold penholders joins the row, so the cards come out in even rows (three and three, or two, two and two).
+- **Tablets keep the hero's two columns.** Between 640 and 1024 px the headline and the M-101 plate now sit side by side, so the first cards start on the first screen at 768 px. The line "Grown by Line Growth…" no longer sits on the plate's title block on small screens.
+- **The M-101 title opens its sheet,** as a card's title does.
+- **Revised** in every title block is now the date the content last changed, not the date of the newest journal post.
+- **Readable over the lines.** The journal table has paper behind it, and the cards' title blocks line up across a row.
+- **Wording.** F-403's summary now says its rim ruffles by the same kind of buckling as a sea slug's mantle edge (not "the same geometry"); F-415 calls the cortex growing faster than the tissue under it the leading explanation of folding; M-101's picture description names the striatum.
+- Reported paused growth as paused, not settled, and the growth recovers cleanly if its worker fails.
+
 ## 0.21.1 2026-12-14
 
 - **F-415 Brain folding leads with its Blender video.** The sheet now opens with a silent loop of the jelly brain rendered in Blender with Cycles: a smoothed MRI brain grows 420 steps of folds, then unfolds again. The cards on the home page and the work index show its folded frame, and the text credits the brain model it starts from (Nevit Dilmen, NIH 3D, CC BY 4.0). The four grey renders that led before now sit in the text as "Before and after", with "Four ways" under them. The video is cut square from the Instagram reel, below its captions, so no text shows; the site plays videos silent, so the reel's music isn't on it.

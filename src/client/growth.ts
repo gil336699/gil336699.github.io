@@ -17,7 +17,7 @@ import { unpack, type FromRunner } from '../../vendor/line-growth/src/worker/run
 import type { GrowthParams, Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
 import { easeAround } from '../lib/relax'
-import { FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
+import { FIELD, canPlant, canvasInset, circle, cutAt, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
 
 const svgNs = 'http://www.w3.org/2000/svg'
 const TOOL = 'https://gil336699.github.io/line-growth/'
@@ -56,7 +56,7 @@ export function startGrowth(hero: HTMLElement): void {
   tool.textContent = 'Line Growth'
   const hint = document.createElement('span')
   hint.setAttribute('aria-hidden', 'true')
-  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines. Click a line to clear it.' : fine ? ' Click a line to clear it.' : ' Tap a line to clear it.'
+  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines. Click a line to cut it.' : fine ? ' Click a line to cut it.' : ' Tap a line to cut it.'
   note.append('Grown by ', tool, '.', hint)
   hero.append(note)
 
@@ -72,7 +72,7 @@ export function startGrowth(hero: HTMLElement): void {
   let paths: (SVGPathElement | undefined)[] = []
   let owner: number[] = [] // the section each line belongs to
   const drawnNodes = new WeakMap<SVGPathElement, number>()
-  const pending = { adds: [] as { sec: number; strand: Strand }[], removes: new Set<number>(), dirty: false }
+  const pending = { adds: [] as { sec: number; strand: Strand }[], cuts: [] as [number, number][], dirty: false }
   let client: GrowthClient | null = null
   let params: GrowthParams | null = null
   let running = false
@@ -86,6 +86,8 @@ export function startGrowth(hero: HTMLElement): void {
   let step = 0 // the canvas's step in the last frame
   let brush: [number, number] | null = null // the pointer, in the canvas's px, while it rests or moves on the paper
   let lastEase = 0
+  let rest: { at: [number, number]; since: number } | null = null // where the pointer has rested, and since when
+  let progress: { step: number; nodes: number } | null = null // the start of the window the stop is judged over
   const force = new Set<number>() // lines eased since the last draw: drawn even if their section has settled
 
   const seedRing = (x: number, y: number, r: number = FIELD.seedRadius): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, FIELD.segment)) })
@@ -102,7 +104,7 @@ export function startGrowth(hero: HTMLElement): void {
   }
   // the state, for the page's checks (local/qa-2026-12-14): growing or settled, a letter a section, and the lines
   const state = () => {
-    main.dataset.growth = running ? 'growing' : 'settled'
+    main.dataset.growth = napping ? 'paused' : running ? 'growing' : 'settled'
     main.dataset.fields = sections.map((s) => (!s.joined ? '-' : s.group.classList.contains('is-ground') ? 'd' : 'g')).join('')
     main.dataset.lines = `${String(strands.length)}/${String(owner.length)}/${String(stale)}`
   }
@@ -149,16 +151,23 @@ export function startGrowth(hero: HTMLElement): void {
     if (!client || !params) return false
     let changed = pending.dirty
     pending.dirty = false
-    if (pending.removes.size) {
-      for (const i of [...pending.removes].sort((a, b) => b - a)) {
-        if (i >= strands.length || isRule(i)) continue
-        strands.splice(i, 1)
-        owner.splice(i, 1)
-        fade(paths.splice(i, 1)[0])
-        changed = true
-      }
-      pending.removes.clear()
+    // each cut finds its line again here (it may have moved a little since the click) and splits it into its pieces;
+    // the first piece keeps the line's drawing, the others get new ones
+    for (const [x, y] of pending.cuts) {
+      const i = lineAt(x, y, strands, FIELD.pickReach * 2)
+      const line = strands[i]
+      if (!line || isRule(i)) continue
+      const { pieces } = cutAt(line, x, y, FIELD.cutReach, FIELD.cutMinNodes)
+      const o = owner[i] ?? 0
+      strands.splice(i, 1, ...pieces)
+      owner.splice(i, 1, ...pieces.map(() => o))
+      const old = paths[i]
+      if (pieces.length) paths.splice(i, 1, old, ...pieces.slice(1).map(() => undefined))
+      else fade(paths.splice(i, 1)[0])
+      for (let k = i; k < strands.length; k++) force.add(k) // the lines after it moved up or down the list
+      changed = true
     }
+    pending.cuts = []
     for (const a of pending.adds) {
       owner.push(a.sec)
       strands.push(a.strand)
@@ -166,7 +175,12 @@ export function startGrowth(hero: HTMLElement): void {
     }
     pending.adds = []
     if (changed) relist()
-    if (brush && now - lastEase >= 1000 / FIELD.easeHz) {
+    if (!brush) rest = null
+    else if (!rest || Math.hypot(brush[0] - rest.at[0], brush[1] - rest.at[1]) > FIELD.easeStill) rest = { at: brush, since: now }
+    // a resting pointer eases until its clearing has formed, then lets the canvas settle (the engine would regrow the
+    // folds and the ease smooth them again for as long as it rests, at full speed)
+    const resting = !!rest && now - rest.since > FIELD.easeRestMs
+    if (brush && !resting && now - lastEase >= 1000 / FIELD.easeHz) {
       lastEase = now
       const r = easeAround(strands, brush[0], brush[1], { radius: FIELD.easeReach, rounds: 1, strength: FIELD.easeStrength, maxMove: FIELD.easeMove, frame: canvas, segment: FIELD.segment })
       if (r.moved || r.dropped) {
@@ -178,6 +192,7 @@ export function startGrowth(hero: HTMLElement): void {
     if (!changed) return false
     client.load(strands, step, params, rings())
     settleFrom = null // room to grow again
+    progress = null // and a fresh window to judge the stop over
     return true
   }
 
@@ -197,7 +212,9 @@ export function startGrowth(hero: HTMLElement): void {
   // while the canvas is still, nothing sends frames, so the ease keeps its own time
   let idling = false
   function idle(now: number) {
-    if (!brush) {
+    // no pointer, or one that has rested long enough: the loop ends, and the next move starts it again
+    const done = !!brush && !!rest && now - rest.since > FIELD.easeRestMs && Math.hypot(brush[0] - rest.at[0], brush[1] - rest.at[1]) <= FIELD.easeStill
+    if (!brush || done) {
       idling = false
       return
     }
@@ -217,7 +234,7 @@ export function startGrowth(hero: HTMLElement): void {
       for (const i of sec.lines) n += (strands[i]?.points.length ?? 0) / 2
       sec.still = n > sec.nodes ? 0 : sec.still + 1
       sec.nodes = n
-      if (sec.still >= FIELD.settleFrames || !running) sec.group.classList.add('is-ground')
+      if (sec.still >= FIELD.settleFrames || (!running && !napping)) sec.group.classList.add('is-ground')
     }
   }
 
@@ -243,7 +260,7 @@ export function startGrowth(hero: HTMLElement): void {
 
   function onMessage(m: FromRunner) {
     if (m.kind === 'error') {
-      running = false
+      running = stopSent = again = napping = false
       return state()
     }
     const fresh = adopt(m)
@@ -261,7 +278,19 @@ export function startGrowth(hero: HTMLElement): void {
     const fr = m.frame
     // a frame from before a load can't tell whether the page's lines have room: only fresh frames decide the stop
     if (!fresh) settleFrom = null
-    else if (!fr.settling && !fr.filled) settleFrom = null
+    else if (!fr.settling && !fr.filled) {
+      settleFrom = null
+      // the engine calls the canvas filled only after many steps with no new node, and a trickle of a few nodes a
+      // minute kept it running for minutes after the drawing looked done: stop once a window of steps adds almost none
+      if (!progress || fr.step < progress.step) progress = { step: fr.step, nodes: fr.nodes }
+      else if (fr.step - progress.step >= FIELD.stopWindow) {
+        if (fr.nodes - progress.nodes < FIELD.stopGain && !stopSent && pending.adds.length === 0 && pending.cuts.length === 0) {
+          stopSent = true
+          client?.stop()
+        }
+        progress = { step: fr.step, nodes: fr.nodes }
+      }
+    }
     else {
       settleFrom ??= fr.step
       if (!stopSent && (fr.filled || fr.step - settleFrom >= FIELD.settleSteps)) {
@@ -330,17 +359,30 @@ export function startGrowth(hero: HTMLElement): void {
     add(sec, lines, Math.round(area * FIELD.nodesPerArea))
   }
 
-  /** A click or tap: on a line, it clears it (the section rules stay) and the others grow into its place; on open
-   * paper, it plants a seed. */
+  /** A click or tap: on a line, it cuts a piece out round the click (the section rules stay) and the free ends grow
+   * back into the gap; on open paper, it plants a seed. */
   function press(x: number, y: number) {
     const sec = sections.find((s) => y >= s.top && y < s.bottom) ?? sections[sections.length - 1]
     if (!sec) return
     if (!sec.joined) return join(sec)
     const hit = lineAt(x, y, strands, FIELD.pickReach)
     if (hit >= 0) {
-      if (isRule(hit) || pending.removes.has(hit)) return
-      pending.removes.add(hit)
-      paths[hit]?.classList.add('is-gone') // starts fading at once; the canvas lets it go at the next safe point
+      const line = strands[hit]
+      if (!line || isRule(hit)) return
+      // the gap shows at once: the line is drawn as its pieces and the cut piece fades; the canvas cuts it at the next
+      // safe point
+      const { pieces, cut } = cutAt(line, x, y, FIELD.cutReach, FIELD.cutMinNodes)
+      const p = paths[hit]
+      if (p) {
+        p.setAttribute('d', pieces.length ? pathOf(pieces) : '')
+        drawnNodes.delete(p)
+        const ghost = p.cloneNode() as SVGPathElement
+        ghost.setAttribute('d', pathOf([{ closed: false, points: cut }]))
+        ghost.classList.remove('grow-rule')
+        p.after(ghost)
+        requestAnimationFrame(() => fade(ghost))
+      }
+      pending.cuts.push([x, y])
       return request()
     }
     if (!canPlant(x, y, canvas, [], [...strands, ...waiting()])) return
@@ -381,7 +423,7 @@ export function startGrowth(hero: HTMLElement): void {
     paths = []
     owner = []
     pending.adds = []
-    pending.removes.clear()
+    pending.cuts = []
     pending.dirty = false
     step = 0
     brush = null
@@ -417,7 +459,8 @@ export function startGrowth(hero: HTMLElement): void {
 
   // a click on the paper clears a line or plants a seed; links, buttons, pictures and selected words keep their clicks
   main.addEventListener('click', (e) => {
-    if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage')) return
+    // words too: a click on them is for reading or selecting (the first click of a double-click selects nothing yet)
+    if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage, h1, h2, h3, p, li, td, th, dt, dd, time, figcaption')) return
     if (String(getSelection() ?? '').length > 0) return
     const m = main.getBoundingClientRect()
     press(e.clientX - m.left, e.clientY - m.top)

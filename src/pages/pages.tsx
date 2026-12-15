@@ -84,7 +84,10 @@ export function HomePage({ c }: { c: Content }) {
             </a>
             <figcaption className="tag">
               <span className="no">{lead.sheet}</span>
-              <span className="title">{lead.title}</span>
+              {/* the title opens the sheet too, as a card's does (QA 14 Dec 2026) */}
+              <a className="title" href={`/work/${lead.slug}/`}>
+                {lead.title}
+              </a>
               <span className="end">{FIELD_NAME[lead.field]}</span>
             </figcaption>
           </figure>

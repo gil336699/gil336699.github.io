@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
-import { canPlant, canvasInset, circle, clearance, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, lineAt, pathOf, ruleStrand, type Rect } from './growth'
+import { canPlant, canvasInset, circle, clearance, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, lineAt, pathOf, ruleStrand, cutAt, type Rect } from './growth'
 
 // a field on the home page at 1440 px: the content's width, from a section's rule to the gap above the next
 const paper: Rect = [48, 900, 1392, 1700]
@@ -117,3 +117,46 @@ describe('the growth behind the home page (board V-15, 10 Dec 2026; the page’s
   })
 })
 
+
+describe('cutAt (15 Dec 2026: a click cuts a piece, not the whole line)', () => {
+  const line = (n: number, closed: boolean) => {
+    const p = new Float64Array(2 * n)
+    for (let i = 0; i < n; i++) {
+      if (closed) { p[2 * i] = 100 + 50 * Math.cos((2 * Math.PI * i) / n); p[2 * i + 1] = 100 + 50 * Math.sin((2 * Math.PI * i) / n) }
+      else { p[2 * i] = 5 * i; p[2 * i + 1] = 0 }
+    }
+    return { closed, points: p }
+  }
+  it('splits an open line in two round the click, taking only the nodes within reach along it', () => {
+    const { pieces, cut } = cutAt(line(41, false), 100, 2, 20, 3) // nodes 5 px apart, the click at node 20
+    expect(pieces).toHaveLength(2)
+    expect(pieces.every((p) => !p.closed)).toBe(true)
+    expect(pieces[0]?.points.length).toBe(2 * 16) // nodes 0..15: 16..24 are within 20 px of node 20
+    expect(pieces[1]?.points.length).toBe(2 * 16) // nodes 25..40
+    expect(cut.length).toBe(2 * 11) // 16..24 and a node either side
+  })
+  it('opens a ring into one line that keeps the rest of it', () => {
+    const ring = line(60, true) // 60 nodes about 5.2 px apart
+    const { pieces } = cutAt(ring, 150, 100, 20, 3) // at node 0
+    expect(pieces).toHaveLength(1)
+    expect(pieces[0]?.closed).toBe(false)
+    const left = (pieces[0]?.points.length ?? 0) / 2
+    expect(left).toBeGreaterThan(48)
+    expect(left).toBeLessThan(54)
+  })
+  it('lets a short leftover go with the cut, and a small line go whole', () => {
+    // the click at node 6: nodes 2..10 go, so the start keeps only nodes 0..1, too short to stay
+    const near = cutAt(line(41, false), 30, 0, 20, 3).pieces
+    expect(near).toHaveLength(1)
+    expect(near[0]?.points[0]).toBe(55) // the piece left starts at node 11
+    expect(cutAt(line(6, false), 12, 0, 20, 3).pieces).toHaveLength(0)
+  })
+  it('never touches nodes that are near the click only through space, not along the line', () => {
+    // a hairpin: out along y = 0 and back along y = 6, so the far leg passes 6 px from the click
+    const p = new Float64Array(2 * 42)
+    for (let i = 0; i < 21; i++) { p[2 * i] = 5 * i; p[2 * i + 1] = 0; p[2 * (41 - i)] = 5 * i; p[2 * (41 - i) + 1] = 6 }
+    const { pieces } = cutAt({ closed: false, points: p }, 50, 0, 12, 3) // on the outward leg at node 10
+    const kept = pieces.reduce((n, q) => n + q.points.length / 2, 0)
+    expect(kept).toBe(42 - 5) // only nodes 8..12 go; the return leg near them stays
+  })
+})

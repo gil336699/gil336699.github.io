@@ -239,6 +239,10 @@ img { display: block; max-width: 100%; height: auto; }
   padding: var(--space-xs); background: var(--paper); border: var(--rule) solid var(--line);
 }
 .kp-corner .kp-nav { margin-top: 0; }
+/* it fades while a card or the home page's plate is under it (html.kp-over, src/client/main.ts; QA 15 Dec 2026) */
+.kp-corner { transition: opacity 0.2s ease, visibility 0s; }
+html.kp-over .kp-corner { opacity: 0; visibility: hidden; transition: opacity 0.2s ease, visibility 0s 0.2s; }
+@media (prefers-reduced-motion: reduce) { .kp-corner, html.kp-over .kp-corner { transition: none; } }
 .kp-corner .keyplan { --pk-hatch: url(#kpc-hatch); }
 /* wider than the phone layout (max-width: 40rem), written the old way so every browser reads it. The page keeps
    room for it below anything it scrolls to (WCAG 2.4.11): the plan, 19.2 units at 3.4 px (65.3 px), with its
@@ -286,15 +290,18 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .wrap.has-growth > .sec.grows { border-top-color: transparent; }
 .grow-field { position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
 .grow-field path { fill: none; stroke: var(--red); stroke-width: 1; stroke-linejoin: round; transition: stroke-opacity 4s ease; }
-.grow-field path { stroke-opacity: 0.26; }
+/* growing lines at 18 %: alive but quiet behind the headline (QA 15 Dec 2026: 26 % for a minute was loud) */
+.grow-field path { stroke-opacity: 0.18; }
 .grow-field .is-ground path { stroke-opacity: 0.12; }
 .grow-field path.grow-rule { stroke-opacity: 0.5; }
-.grow-field path.is-gone { stroke-opacity: 0; transition: stroke-opacity 0.6s ease; } /* a cleared line fades as the others grow in */
+.grow-field path.is-gone { stroke-opacity: 0; transition: stroke-opacity 0.6s ease; } /* a cut piece fades as the free ends grow back in */
 @media (prefers-reduced-motion: reduce) { .grow-field path { transition: none; } }
 /* the words keep clear of the lines: a paper halo round letters, as maps do over contours, and paper under labels */
 .wrap.has-growth :is(h1, h2, p, td, th, time, .more) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper); }
 .wrap.has-growth :is(.tag, .card, .hero-plate) { background: var(--paper); }
-.grow-note { position: absolute; left: 0; bottom: var(--space-s); margin: 0; font: var(--step--1) var(--mono); color: var(--ink-2); }
+.grow-note { position: absolute; left: 0; bottom: var(--space-s); margin: 0; font: var(--step--1) var(--mono); color: var(--ink-2); text-wrap: balance; }
+/* the journal's rows keep their rules clear of the lines, as the cards do (QA 14 Dec 2026: the hairlines dissolved) */
+.wrap.has-growth table.rev { background: var(--paper); }
 .grow-note a { color: inherit; }
 .hero-plate .plate { aspect-ratio: 1 / 1; }
 .plate-link { display: block; }
@@ -378,7 +385,10 @@ html.fv-open { overflow: hidden; }
 .fv-pan.is-dragging { cursor: grabbing; user-select: none; }
 @media (forced-colors: active) { .fv-bar button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 
-.card .tag { flex: 1; }
+.card .tag { flex: 1; grid-template-rows: 1fr auto; }
+/* in a row of cards the title blocks are one height: titles keep to the top, so a card without a status line
+   doesn't float its title in the middle of the block (QA 14 Dec 2026) */
+.card .tag > :not(.status) { align-items: flex-start; }
 .tag { display: grid; grid-template-columns: minmax(min-content, 4.5rem) minmax(0, 1fr) auto; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
 .tag > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
 .tag > * + * { border-left: var(--rule) solid var(--line); }
@@ -926,6 +936,8 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .hero { grid-template-columns: minmax(0, 1fr); }
   .hero-copy, .hero-plate { grid-column: 1; }
   .hero-plate { margin-top: var(--space-xl); max-width: 36rem; }
+  /* below the hero's two columns the credit takes its own line under the plate, never over it (QA 14 Dec 2026) */
+  .grow-note { position: static; grid-column: 1 / -1; margin-top: var(--space-s); }
   /* one column here, so the 12 columns' 11 gaps (1rem each, 32 px at 200% text) can't push a phone sideways */
   .sheet-body { grid-template-columns: minmax(0, 1fr); }
   .sheet-body .tblock { grid-column: 1 / -1; max-width: 36rem; }
@@ -1143,4 +1155,13 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .t-title .t-v { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .t-sheet { font: 600 var(--h-5)/var(--lh-5) var(--mono); }
   .t-url { font-size: var(--h-1-8); line-height: var(--lh-1-8); overflow-wrap: anywhere; }
+}
+
+/* a tablet keeps the hero's two columns, words left and the lead plate right, so the work starts on the first screen
+   (QA 14 Dec 2026: at 1024 × 768 the plate sat alone on the left, half the width empty, the first card 1.6 screens
+   down) */
+@media (min-width: 40.0625rem) and (max-width: 64rem) {
+  .hero { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+  .hero-copy { grid-column: 1 / 7; }
+  .hero-plate { grid-column: 7 / 13; margin-top: 0; max-width: none; }
 }

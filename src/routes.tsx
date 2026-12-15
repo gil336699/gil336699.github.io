@@ -21,7 +21,7 @@ export interface Route {
 }
 
 export function buildRoutes(c: Content): Route[] {
-  const revised = c.posts[0]?.date
+  const revised = c.revised ?? c.posts[0]?.date
   const page = (path: string, sheet: string, sheetTitle: string, nav: NavKey, title: string, description: string,
     body: ReactElement, image?: string): Route => ({
     path,

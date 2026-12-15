@@ -50,6 +50,10 @@ export const FIELD = {
   /** How near a line a click must be to clear it: just over half a line gap, so on a full canvas every click finds
    * the line it is on, and on open paper a click plants a seed instead. */
   pickReach: 5,
+  /** How much of a line a click cuts out, in px either side of the click, along the line (15 Dec 2026). */
+  cutReach: 40,
+  /** A piece left with fewer nodes than this goes with the cut. */
+  cutMinNodes: 6,
   /** How long a cleared line takes to fade, in ms. */
   fadeMs: 600,
   /** How much a line's two ends move against a middle node: 1, as freely, so a rule's ends slide along the margin
@@ -64,6 +68,15 @@ export const FIELD = {
   easeStrength: 0.6,
   easeMove: 1.5,
   easeHz: 30,
+  /** A pointer that stays within `easeStill` px for `easeRestMs` has eased its clearing; the ease then rests too, so
+   * the canvas can settle (QA 14 Dec 2026: a resting mouse kept the canvas growing at full speed for as long as it
+   * stayed). */
+  easeStill: 6,
+  easeRestMs: 10000,
+  /** The canvas stops once `stopWindow` steps add fewer than `stopGain` nodes: the engine's own test waits for 300
+   * steps with none at all, and a trickle kept the worker busy for about two minutes after the drawing looked done. */
+  stopWindow: 300,
+  stopGain: 24,
 } as const
 
 /**
@@ -225,6 +238,56 @@ export function lineAt(x: number, y: number, strands: readonly Strand[], reach: 
     }
   })
   return hit
+}
+
+/**
+ * Cuts a piece out of one line round the node nearest (x, y): every node within `reach` px of it, measured along the
+ * line, goes. A ring opens into one line, an open line splits into two, and a leftover shorter than `minNodes` goes
+ * too. Returns the pieces left and the part cut out (with a node either side, so its fade meets the pieces). (Gil,
+ * 15 Dec 2026, after QA: one click cleared a whole coral, half the hero on a phone; now it takes a piece near the
+ * click and the free ends grow back into the gap.)
+ */
+export function cutAt(s: Strand, x: number, y: number, reach: number, minNodes: number): { pieces: Strand[]; cut: Float64Array } {
+  const p = s.points
+  const n = p.length / 2
+  if (n === 0) return { pieces: [], cut: new Float64Array() }
+  let h = 0
+  let best = Infinity
+  for (let i = 0; i < n; i++) {
+    const d = ((p[2 * i] ?? 0) - x) ** 2 + ((p[2 * i + 1] ?? 0) - y) ** 2
+    if (d < best) { best = d; h = i }
+  }
+  const at = (i: number) => (s.closed ? ((i % n) + n) % n : i)
+  const gap = (i: number, j: number) => Math.hypot((p[2 * j] ?? 0) - (p[2 * i] ?? 0), (p[2 * j + 1] ?? 0) - (p[2 * i + 1] ?? 0))
+  // walk out from the nearest node both ways, along the line, until the reach is used up
+  let lo = h, hi = h, back = 0, ahead = 0
+  while (hi - lo + 1 < n) {
+    const next = at(lo - 1)
+    if (!s.closed && lo === 0) break
+    back += gap(at(lo), next)
+    if (back > reach) break
+    lo--
+  }
+  while (hi - lo + 1 < n) {
+    if (!s.closed && hi === n - 1) break
+    ahead += gap(at(hi), at(hi + 1))
+    if (ahead > reach) break
+    hi++
+  }
+  const take = (from: number, to: number) => { // nodes from..to (inclusive, may wrap on a ring)
+    const out: number[] = []
+    for (let i = from; i <= to; i++) { const k = at(i); out.push(p[2 * k] ?? 0, p[2 * k + 1] ?? 0) }
+    return new Float64Array(out)
+  }
+  const cut = take(s.closed || lo > 0 ? lo - 1 : lo, s.closed || hi < n - 1 ? hi + 1 : hi)
+  const runs: Float64Array[] = []
+  if (hi - lo + 1 >= n) return { pieces: [], cut }
+  if (s.closed) runs.push(take(hi + 1, lo - 1 + n)) // the rest of the ring, opened at the cut
+  else {
+    if (lo > 0) runs.push(take(0, lo - 1))
+    if (hi < n - 1) runs.push(take(hi + 1, n - 1))
+  }
+  return { pieces: runs.filter((r) => r.length / 2 >= minNodes).map((points) => ({ closed: false, points })), cut }
 }
 
 /** Whether a click at (x, y) may plant a seed: on the paper with room for its ring, clear of the holes and every line. */

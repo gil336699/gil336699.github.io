@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { loadContent } from './content'
+import { loadContent, revisedDate } from './content'
 import { parseFrontmatter } from './frontmatter'
 import { MAX_IMAGE_BYTES } from './images'
 import { glb } from './models.fixture'
@@ -227,5 +227,15 @@ describe('headers and Markdown', () => {
 
   it('refuses an image outside the post folder', () => {
     expect(() => renderMarkdown('![A](../other/pic.png)', { dir: root, url: '/x', file: 'p.md' })).toThrow(/same folder/)
+  })
+})
+
+describe('revisedDate', () => {
+  it('takes the later of the last content change and the newest post', () => {
+    expect(revisedDate('2026-12-14', '2026-12-10')).toBe('2026-12-14')
+    expect(revisedDate('2026-12-01', '2026-12-10')).toBe('2026-12-10')
+    expect(revisedDate(undefined, '2026-12-10')).toBe('2026-12-10')
+    expect(revisedDate('2026-12-14', undefined)).toBe('2026-12-14')
+    expect(revisedDate(undefined, undefined)).toBeUndefined()
   })
 })

@@ -1,6 +1,7 @@
 // Reads everything the site shows from the content/ folder: site settings, work sheets, tools,
 // journal posts and the About and Contact pages. Each item is one folder with an index.md file.
 // Mistakes stop the build with a message that names the file and the field to fix.
+import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseFrontmatter, parseYaml } from './frontmatter'
@@ -108,6 +109,8 @@ export interface Content {
   tools: Tool[]
   posts: Post[]
   pages: Record<'about' | 'contact', Page>
+  /** The date the content last changed (YYYY-MM-DD), shown as "Revised" in every title block. */
+  revised?: string
 }
 
 const FIELDS: readonly Field[] = ['medical', 'design', 'fun', 'studio']
@@ -277,6 +280,23 @@ export interface LoadOptions {
   includeDrafts?: boolean
 }
 
+/** The date of the content's last commit, or nothing outside a git checkout. Every rebuild of one commit gets the same
+ *  date, so the live files still match the tested build. */
+function lastCommitDate(root: string): string | undefined {
+  try {
+    const d = execFileSync('git', ['-C', root, 'log', '-1', '--format=%cs'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim()
+    return DATE.test(d) ? d : undefined
+  } catch {
+    return undefined
+  }
+}
+
+/** "Revised" is the later of the content's last commit and the newest journal post (QA 14 Dec 2026: it showed only the
+ *  newest post, so a new sheet or a fixed picture never moved it). */
+export function revisedDate(commit: string | undefined, newestPost: string | undefined): string | undefined {
+  return [commit, newestPost].filter((d): d is string => !!d).sort().at(-1)
+}
+
 export function loadContent(root: string, options: LoadOptions = {}): Content {
   const works: Work[] = entries(root, 'work').map((e) => ({
     slug: e.slug,
@@ -356,5 +376,6 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     tools: tools.map((t) => link(t)).sort(bySheet),
     posts: posts.map((p) => link(p)),
     pages: { about: link(pages.about), contact: link(pages.contact) },
+    revised: revisedDate(lastCommitDate(root), published.map((p) => p.date).sort().at(-1)),
   }
 }

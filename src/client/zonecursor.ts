@@ -1,23 +1,25 @@
-// The zone under the cursor (board V-13, A3, Gil's pick C, 9 Dec 2026). As the mouse moves over a sheet, its column
-// and row light up red in the zone marks on every edge, and a small tag beside the cursor names the zone, "C4", the
-// way a drawing's zones are read aloud; two faint hairlines run from it to the marks. Over a picture or a model the
-// hairlines step aside, so they never cross the work. Only for a mouse or a pen; a touch screen has no cursor.
-import { fieldAt, zoneName } from '../lib/zones'
+// The zone under the cursor (board V-13, A3, Gil's pick C, 9 Dec 2026; quieter since 14 Dec 2026, pick A). As the
+// mouse moves over a sheet, its column and row light up red in the zone marks on every edge, and a small red tick in
+// each of the four strips marks the cursor's exact place, as the rulers of a drawing program do. Nothing crosses the
+// sheet and nothing rides with the cursor: the lines and the tag that did were too busy. Only for a mouse or a pen;
+// a touch screen has no cursor.
+import { fieldAt } from '../lib/zones'
 
 export function setUpZoneCursor(): void {
   const sheet = document.querySelector<HTMLElement>('[data-sheet]')
   if (!sheet || !matchMedia('(hover: hover) and (pointer: fine)').matches) return
-  const tag = document.createElement('span')
-  tag.className = 'zone-tag'
-  const across = document.createElement('i')
-  across.className = 'zone-hair zone-hair-x'
-  const down = document.createElement('i')
-  down.className = 'zone-hair zone-hair-y'
-  for (const e of [tag, across, down]) {
-    e.setAttribute('aria-hidden', 'true')
-    e.hidden = true
+  /** The strip's tick, pointing in from the sheet's edge. main.ts redraws the strips on a resize, which drops it,
+   * so it is found or made again each time. */
+  function tickOf(strip: HTMLElement): HTMLElement {
+    let tick = strip.querySelector<HTMLElement>(':scope > .zone-tick')
+    if (!tick) {
+      tick = document.createElement('i')
+      tick.className = 'zone-tick'
+      tick.setAttribute('aria-hidden', 'true')
+      strip.append(tick)
+    }
+    return tick
   }
-  document.body.append(across, down, tag)
 
   let lit: HTMLElement[] = []
   let at: { x: number; y: number; over: Element | null } | null = null
@@ -36,7 +38,7 @@ export function setUpZoneCursor(): void {
   function hide() {
     for (const e of lit) e.classList.remove('is-here')
     lit = []
-    tag.hidden = across.hidden = down.hidden = true
+    for (const t of sheet!.querySelectorAll<HTMLElement>('.zone-tick')) t.hidden = true
   }
 
   function show() {
@@ -61,20 +63,15 @@ export function setUpZoneCursor(): void {
     for (const e of lit) if (!next.includes(e)) e.classList.remove('is-here')
     for (const e of next) e.classList.add('is-here')
     lit = next
-    tag.textContent = zoneName(row, col)
-    tag.hidden = false
-    // the tag sits below and right of the cursor, flipped near the window's right and bottom edges
-    const flipX = at.x + 90 > innerWidth
-    const flipY = at.y + 40 > innerHeight
-    tag.style.left = `${String(at.x + (flipX ? -14 : 14))}px`
-    tag.style.top = `${String(at.y + (flipY ? -14 : 16))}px`
-    tag.classList.toggle('flip-x', flipX)
-    tag.classList.toggle('flip-y', flipY)
-    // no hairlines across the work: pictures, models, videos and the key plan
-    const onWork = !!at.over?.closest('.plate, .model-stage, .video-stage, .keyplan, .tb-dock')
-    across.hidden = down.hidden = onWork
-    across.style.top = `${String(at.y)}px`
-    down.style.left = `${String(at.x)}px`
+    // the ticks: across the top and bottom strips at the cursor's x, down the side strips at its y
+    for (const strip of sheet!.querySelectorAll<HTMLElement>('.zone-strip')) {
+      const tick = tickOf(strip)
+      const r = strip.getBoundingClientRect()
+      const across = strip.dataset.edge === 'top' || strip.dataset.edge === 'bottom'
+      tick.style.left = across ? `${String(at.x - r.left)}px` : ''
+      tick.style.top = across ? '' : `${String(at.y - r.top)}px`
+      tick.hidden = false
+    }
   }
 
   document.addEventListener(

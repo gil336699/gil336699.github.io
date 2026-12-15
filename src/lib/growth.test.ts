@@ -1,57 +1,25 @@
 import { describe, expect, it } from 'vitest'
-import { Grower, type Strand } from '../../vendor/line-growth/src/growth/engine'
-import { boundaryOf } from '../../vendor/line-growth/src/growth/boundary'
+import type { Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
-import { canPlant, circle, clearance, GROW, growthParams, pathOf, pointerHole, rectRing, ruleLine, seedSpot, type Rect } from './growth'
+import { canPlant, canvasInset, circle, clearance, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, pathOf, ruleStrand, type Rect } from './growth'
 
-// the home page's hero at 1440 px on 10 Dec 2026, in px from its corner: the headline, the lede and the plate
-const paper: Rect = [-2, 8, 1274, 640]
-const holes: Rect[] = [
-  [-18, 82, 700, 330],
-  [-14, 340, 640, 460],
-  [778, 60, 1296, 640],
-]
-const ring = (x: number, y: number, r: number): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, GROW.seedSegment)) })
+// a field on the home page at 1440 px: the content's width, from a section's rule to the gap above the next
+const paper: Rect = [48, 900, 1392, 1700]
+const ring = (x: number, y: number, r: number): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, FIELD.segment)) })
 
-describe('the growth line on the home page (board V-15, 10 Dec 2026)', () => {
-  it('measures room from the paper edge and the holes, and none inside a hole', () => {
-    expect(clearance(100, 600, paper, holes)).toBeCloseTo(40, 6) // 40 px above the paper's foot
-    expect(clearance(300, 200, paper, holes)).toBeLessThan(0) // in the headline
-    expect(clearance(740, 200, paper, holes)).toBeCloseTo(38, 6) // between the headline and the plate
+describe('the growth behind the home page (board V-15, 10 Dec 2026; the page’s background since 14 Dec 2026)', () => {
+  it('measures room from the paper’s edge and any holes, and none inside a hole', () => {
+    expect(clearance(100, 1650, paper, [])).toBeCloseTo(50, 6) // 50 px above the field's foot
+    expect(clearance(300, 1200, paper, [[200, 1100, 400, 1300]])).toBeLessThan(0)
+    expect(clearance(1400, 1200, paper, [])).toBeLessThan(0) // off the paper
   })
 
-  it('seeds the roomiest spot, clear of every hole', () => {
-    const s = seedSpot(paper, holes)
-    expect(s.room).toBeGreaterThan(GROW.room)
-    expect(clearance(s.x, s.y, paper, holes)).toBe(s.room) // its room is its distance to the nearest edge or hole
-    // and nowhere on the paper has clearly more room
-    for (let x = 0; x < 1274; x += 7) for (let y = 10; y < 640; y += 7) expect(clearance(x, y, paper, holes)).toBeLessThan(s.room + 15)
-    // a phone's hero is all words and plate: too little room, so the page draws the rule instead
-    expect(seedSpot([0, 0, 342, 700], [[-18, 0, 360, 420], [-14, 400, 356, 700]]).room).toBeLessThan(GROW.room)
-  })
-
-  it('plants only on empty paper: not in a hole, not on a line, not off the paper', () => {
-    const lines = [ring(200, 560, 30)]
-    expect(canPlant(1000 - 300, 590, paper, holes, lines)).toBe(true)
-    expect(canPlant(300, 200, paper, holes, lines)).toBe(false) // the headline
-    expect(canPlant(200, 560 + 30, paper, holes, lines)).toBe(false) // on the line
-    expect(canPlant(1400, 600, paper, holes, lines)).toBe(false) // off the paper
-  })
-
-  it('keeps the pointer’s hole off every node, so no node jumps onto its edge', () => {
-    const lines = [ring(400, 560, 40)]
-    expect(pointerHole(400, 560, lines)).toBeCloseTo(40 - GROW.holeGap, 0)
-    expect(pointerHole(400 + 200, 560, lines)).toBe(GROW.holeMax)
-    expect(pointerHole(400 + 45, 560, lines)).toBe(0) // too near the line for a hole
-    // run the engine with the hole: every node stays where it was or outside the hole, none lands on its rim
-    const r = pointerHole(400, 560, lines)
-    const params = growthParams(paper, 2 * Math.PI * 40, 4000, true, GROW.seedSegment, 600)
-    const g = new Grower(lines.map((s) => ({ closed: s.closed, points: s.points.slice() })), 0, params, boundaryOf([rectRing(paper), circle(400, 560, r)]))
-    for (let i = 0; i < 40; i++) g.stepOnce()
-    const p = g.strands[0]?.points ?? new Float64Array()
-    let inside = 0
-    for (let i = 0; i < p.length; i += 2) if (Math.hypot((p[i] ?? 0) - 400, (p[i + 1] ?? 0) - 560) < r + 0.5) inside++
-    expect(inside).toBe(0)
+  it('plants only where the paper is clear: room for the ring, off every line, on the paper', () => {
+    const lines = [ring(600, 1300, 40)]
+    expect(canPlant(900, 1300, paper, [], lines)).toBe(true)
+    expect(canPlant(640, 1300, paper, [], lines)).toBe(false) // on the line
+    expect(canPlant(paper[0] + 5, 1300, paper, [], lines)).toBe(false) // no room for its ring
+    expect(canPlant(1500, 1300, paper, [], lines)).toBe(false) // off the paper
   })
 
   it('scales the engine’s lengths to the gap between nodes, keeping its forces', () => {
@@ -75,24 +43,63 @@ describe('the growth line on the home page (board V-15, 10 Dec 2026)', () => {
     expect(pathOf([{ closed: false, points: Float64Array.from([1, 1]) }])).toBe('')
   })
 
-  it('starts the rule growing from both ends at every width, as an evenly spaced line may not', () => {
-    for (const w of [249, 268, 287, 315, 342, 600, 1272]) {
-      const line = ruleLine(GROW.ruleEnd, w - GROW.ruleEnd, 100, GROW.ruleSegmentNarrow)
-      const xs = [...line].filter((_, i) => i % 2 === 0)
-      expect(xs[0]).toBe(GROW.ruleEnd)
-      expect(xs[xs.length - 1]).toBeCloseTo(w - GROW.ruleEnd, 9)
-      const gaps = xs.slice(1).map((x, i) => x - (xs[i] ?? 0))
-      // the end edges are past the engine's split length, the middle ones under it
-      const split = GROW.ruleSegmentNarrow * 1.25
-      expect(gaps.slice(0, GROW.ruleKick).every((g) => g > split)).toBe(true)
-      expect(gaps.slice(-GROW.ruleKick).every((g) => g > split)).toBe(true)
-      expect(gaps.slice(GROW.ruleKick, -GROW.ruleKick).every((g) => g < split)).toBe(true)
-      // and the engine grows it: new nodes within a few steps, at both ends first
-      const band: Rect = [0, 100 - GROW.ruleHalf, w, 100 + GROW.ruleHalf]
-      const params = growthParams(band, w - 16, 2 * (w + 2 * GROW.ruleHalf), false, GROW.ruleSegmentNarrow, Math.round(w * 2.6))
-      const g = new Grower([{ closed: false, points: line.slice() }], 0, params, boundaryOf([rectRing(band)]))
-      for (let i = 0; i < 40; i++) g.stepOnce()
-      expect(g.nodes).toBeGreaterThan(xs.length + 2 * GROW.ruleKick)
+  it('gives each line its own red, near the house red (14 Dec 2026)', () => {
+    const tints = new Set([0, 1, 2].flatMap((f) => [0, 1, 2].map((l) => fieldTint(f, l))))
+    expect(tints.size).toBeGreaterThanOrEqual(7)
+    for (const t of tints) {
+      expect(t).toMatch(/^oklch\(from var\(--red\) calc\(l \+ -?0(\.\d+)?\) c calc\(h \+ -?\d+\)\)$/)
+      const dh = Number(/h \+ (-?\d+)/.exec(t)?.[1])
+      expect(Math.abs(dh)).toBeLessThanOrEqual(16) // slightly different reds, never orange or pink
+    }
+  })
+
+  it('puts every line on one canvas, its white margin at the frame one line gap wide (14 Dec 2026)', () => {
+    // the white margin at the frame is one line gap: the canvas's inset plus the gap the outermost line keeps
+    expect(canvasInset() + FIELD.edgeGap).toBeCloseTo(FIELD.lineGap, 9)
+    expect(FIELD.lineGap).toBeGreaterThan(2 * FIELD.segment * 0.8) // a gap, not a node spacing
+    expect(FIELD.lineGap).toBeLessThan(2.6 * FIELD.segment) // and inside the engine's repel radius
+    expect(FIELD.maxNodes).toBeGreaterThanOrEqual(80000) // room for every section of a long page
+  })
+
+  it('lays a rule down straight, so it only crinkles where the corals press it, and hems it in on both sides', () => {
+    const rule = ruleStrand(20, 1372, 900, FIELD.segment)
+    const xs = [...rule.points].filter((_, i) => i % 2 === 0)
+    const ys = [...rule.points].filter((_, i) => i % 2 === 1)
+    expect(xs.slice(1).every((x, i) => x - (xs[i] ?? 0) < FIELD.segment * 1.25)).toBe(true) // no edge splits on its own
+    expect(Math.max(...ys.map((y) => Math.abs(y - 900)))).toBeLessThan(1)
+    const hem = hemSeeds(20, 1372, 900, FIELD.hemOffset, FIELD.hemSpacing)
+    const above = hem.filter(([, y]) => y < 900)
+    const below = hem.filter(([, y]) => y > 900)
+    expect(above.length).toBe(below.length)
+    expect(above.length).toBeGreaterThanOrEqual(Math.floor(1352 / FIELD.hemSpacing))
+    for (const [x, y] of hem) {
+      expect(Math.abs(Math.abs(y - 900) - FIELD.hemOffset)).toBeLessThan(1e-9)
+      expect(x).toBeGreaterThan(20)
+      expect(x).toBeLessThan(1372)
+    }
+    // a hem ring fits between the rule and the lines it is allowed near, so it never crosses them
+    expect(FIELD.hemRadius).toBeLessThan(FIELD.hemClear)
+    expect(FIELD.hemRadius).toBeLessThan(FIELD.hemOffset)
+    // and the rule's ends stay off the canvas's sides, where they would crawl along the edge
+    expect(FIELD.end).toBeGreaterThanOrEqual(FIELD.hemRadius + FIELD.lineGap)
+  })
+
+  it('spreads a section’s seeds evenly over its band, the same on every visit', () => {
+    // a phone's narrow band: every row's seed stays on the paper (odd rows once fell off its side)
+    const narrow: Rect = [8, 8, 382, 1250]
+    const n = fieldSeeds(narrow, FIELD.seedSpacing, 75)
+    expect(n.length).toBe(4)
+    for (const [x] of n) expect(x > narrow[0] + FIELD.seedRadius && x < narrow[2] - FIELD.seedRadius).toBe(true)
+    const band: Rect = [8, 900, 1432, 1700]
+    const a = fieldSeeds(band, FIELD.seedSpacing, 75)
+    expect(a).toEqual(fieldSeeds(band, FIELD.seedSpacing, 75))
+    expect(a.length).toBeGreaterThanOrEqual(8)
+    for (const [x, y] of a) {
+      expect(x).toBeGreaterThan(band[0])
+      expect(x).toBeLessThan(band[2])
+      expect(y).toBeGreaterThan(band[1] + 75)
+      expect(y).toBeLessThan(band[3])
     }
   })
 })
+

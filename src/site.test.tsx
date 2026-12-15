@@ -794,3 +794,64 @@ describe('the three-reviewer round (12 Dec 2026)', () => {
     expect(live.filter((x) => /<span class="no">M-1(05|15|22)<\/span>/.test(x.html) && !x.redirect).map((x) => x.path)).toEqual([])
   })
 })
+
+describe('quieter cursor and the growth behind the words (14 Dec 2026)', () => {
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+  const cursor = readFileSync(join(root, 'src/client/zonecursor.ts'), 'utf8')
+  const growth = readFileSync(join(root, 'src/client/growth.ts'), 'utf8')
+
+  it('marks the cursor with ruler ticks in the zone strips, not lines across the sheet or a tag beside it', () => {
+    expect(cursor).not.toMatch(/zone-hair|zone-tag/)
+    expect(css).not.toMatch(/\.zone-hair|\.zone-tag/)
+    expect(cursor).toContain("tick.className = 'zone-tick'")
+    expect(cursor).toContain(":scope > .zone-tick") // found again after main.ts redraws the strips
+    for (const edge of ['top', 'bottom', 'left', 'right']) expect(css).toContain(`.zone-strip[data-edge="${edge}"] .zone-tick`)
+  })
+
+  it('grows the whole home page’s background on one canvas under everything (14 Dec 2026)', () => {
+    expect(css).toMatch(/\.wrap\.has-growth \{[^}]*isolation: isolate/)
+    expect(css).toMatch(/\.grow-field \{[^}]*z-index: -1/)
+    expect(growth).toContain('main.prepend(svg)')
+    expect(growth).toContain("main.querySelectorAll<HTMLElement>(':scope > .sec')")
+    // one worker for every line, sections joining it
+    expect(growth.match(/new GrowthClient\(/g)).toHaveLength(1)
+    expect(growth).toContain('client.add(s)')
+    // the corals show a little while they grow, then settle into a faint ground; the rules stay a little stronger
+    const op = (re: RegExp) => Number(re.exec(css)?.[1])
+    const growing = op(/\.grow-field path \{ stroke-opacity: ([\d.]+)/)
+    const ground = op(/\.grow-field \.is-ground path \{ stroke-opacity: ([\d.]+)/)
+    const rule = op(/\.grow-field path\.grow-rule \{ stroke-opacity: ([\d.]+)/)
+    expect(growing).toBeLessThanOrEqual(0.3)
+    expect(ground).toBeLessThan(growing)
+    expect(ground).toBeLessThanOrEqual(0.15)
+    expect(rule).toBeGreaterThan(growing)
+  })
+
+  it('lets each section’s rule join as a line in place of its ink, the first time it is seen', () => {
+    expect(css).toMatch(/\.wrap\.has-growth > \.sec\.grows \{ border-top-color: transparent; \}/)
+    expect(growth).toContain("sec.rule.classList.add('grows')")
+    expect(growth).toMatch(/if \(!sec\.joined && top \+ sec\.top < innerHeight - FIELD\.reveal[^)]*\) join\(sec\)/)
+  })
+
+  it('keeps the words clear of the lines: a paper halo round letters and paper under labels', () => {
+    expect(css).toMatch(/\.wrap\.has-growth :is\(h1, h2, p, td[^)]*\) \{ text-shadow: 0 0 2px var\(--paper\)/)
+    expect(css).toMatch(/\.wrap\.has-growth :is\(\.tag, \.card, \.hero-plate\) \{ background: var\(--paper\); \}/)
+  })
+
+  it('eases the lines under a resting or moving mouse, never by touch or with reduced motion (Gil’s board pick)', () => {
+    expect(growth).toContain("import { easeAround } from '../lib/relax'")
+    expect(growth).toContain('if (fine && !reduced) {')
+    expect(growth).toContain("hint.textContent = fine && !reduced ? ' Rest the pointer") // the hint offers it only where it works
+    expect(growth).toContain("e.pointerType !== 'mouse'")
+    // not over links, cards and pictures, which hide the paper
+    expect(growth).toMatch(/closest\('a, button[^']*\.card[^']*'\)\)\) \{\s*brush = pointer = null/)
+    // only when no frame is on its way, so a frame from before can't undo it
+    expect(growth).toContain('if (!acked) ease(now)')
+    expect(growth).toContain('if (!running && ease(now))')
+    // a resting pointer keeps easing: nothing waits for the pointer to move
+    expect(growth).not.toMatch(/brush\.at|now - brush/)
+    // eased lines are redrawn even in a settled section
+    expect(growth).toContain('!force.has(i)')
+  })
+})
+

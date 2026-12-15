@@ -133,16 +133,16 @@ img { display: block; max-width: 100%; height: auto; }
 .zone-strip[data-edge="top"] span, .zone-strip[data-edge="bottom"] span { top: 0; height: 100%; border-left: var(--rule) solid var(--hair); }
 .zone-strip[data-edge="left"] span, .zone-strip[data-edge="right"] span { left: 0; width: 100%; border-top: var(--rule) solid var(--hair); }
 .zone-strip span:first-child { border: 0; }
-/* the zone under the cursor (board V-13, A3): its column and row in red on every edge, a tag naming it, two hairlines */
+/* the zone under the cursor (board V-13, A3; quieter since 14 Dec 2026): its column and row in red on every edge, and
+   a small red tick in each strip at the cursor, pointing in from the sheet's edge, as on a drawing program's rulers */
 .zone-strip span.is-here { color: var(--red); background: color-mix(in srgb, var(--red) 9%, transparent); font-weight: 600; }
-.zone-tag { position: fixed; z-index: 60; pointer-events: none; font: var(--step-note)/1 var(--mono); color: var(--red); background: var(--paper); border: var(--rule) solid var(--red); padding: 3px 5px; }
-.zone-tag.flip-x { transform: translateX(-100%); }
-.zone-tag.flip-y { translate: 0 -100%; }
-.zone-hair { position: fixed; z-index: 59; pointer-events: none; opacity: 0.4; }
-.zone-hair-x { left: 0; right: 0; height: 0; border-top: var(--rule) dashed var(--red); }
-.zone-hair-y { top: 0; bottom: 0; width: 0; border-left: var(--rule) dashed var(--red); }
-.zone-tag[hidden], .zone-hair[hidden] { display: none; }
-@media (forced-colors: active) { .zone-tag, .zone-hair { display: none; } }
+.zone-tick { position: absolute; z-index: 1; width: 0; height: 0; pointer-events: none; border: 4px solid transparent; }
+.zone-strip[data-edge="top"] .zone-tick { top: 0; margin-left: -4px; border-top: 6px solid var(--red); border-bottom: 0; }
+.zone-strip[data-edge="bottom"] .zone-tick { bottom: 0; margin-left: -4px; border-bottom: 6px solid var(--red); border-top: 0; }
+.zone-strip[data-edge="left"] .zone-tick { left: 0; margin-top: -4px; border-left: 6px solid var(--red); border-right: 0; }
+.zone-strip[data-edge="right"] .zone-tick { right: 0; margin-top: -4px; border-right: 6px solid var(--red); border-left: 0; }
+.zone-tick[hidden] { display: none; }
+@media (forced-colors: active) { .zone-tick { display: none; } }
 /* centring marks: a heavier line at the middle of each edge, running 10 px past the frame */
 .zone-strip .centre { position: absolute; background: var(--line); }
 .zone-strip[data-edge="top"] .centre, .zone-strip[data-edge="bottom"] .centre { width: var(--rule-heavy); height: calc(var(--zone) + 10px); }
@@ -278,15 +278,23 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 }
 .hero-text { margin-top: var(--space-m); font-size: var(--step-1); color: var(--ink-2); max-width: 34em; text-wrap: pretty; }
 .hero-plate { grid-column: 8 / 13; }
-/* the growth line (board V-15, Q2 and Q3): red coral on the hero's empty paper, drawn by src/client/growth.ts */
-.hero.has-growth { position: relative; }
-.hero.can-plant { cursor: crosshair; }
-.grow-line { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
-.grow-line path { fill: none; stroke: var(--red); stroke-width: 1; stroke-linejoin: round; }
-.grow-line .grow-hole { fill: none; stroke: var(--ink-2); stroke-width: var(--rule); stroke-dasharray: 4 4; }
+/* the growth (board V-15; reworked with Gil 14 Dec 2026 into the page's background), drawn by src/client/growth.ts.
+   The home page's main is its own stack, so the drawing sits under everything in it, on one canvas. Each section's
+   rule joins as a line when first seen, its ink stepping aside; a settled section's corals fade into the paper */
+.wrap.has-growth { position: relative; isolation: isolate; }
+.wrap.has-growth .hero { position: relative; }
+.wrap.has-growth > .sec.grows { border-top-color: transparent; }
+.grow-field { position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.grow-field path { fill: none; stroke: var(--red); stroke-width: 1; stroke-linejoin: round; transition: stroke-opacity 4s ease; }
+.grow-field path { stroke-opacity: 0.26; }
+.grow-field .is-ground path { stroke-opacity: 0.12; }
+.grow-field path.grow-rule { stroke-opacity: 0.5; }
+@media (prefers-reduced-motion: reduce) { .grow-field path { transition: none; } }
+/* the words keep clear of the lines: a paper halo round letters, as maps do over contours, and paper under labels */
+.wrap.has-growth :is(h1, h2, p, td, th, time, .more) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper); }
+.wrap.has-growth :is(.tag, .card, .hero-plate) { background: var(--paper); }
 .grow-note { position: absolute; left: 0; bottom: var(--space-s); margin: 0; font: var(--step--1) var(--mono); color: var(--ink-2); }
 .grow-note a { color: inherit; }
-.hero.grow-rule .grow-note { left: 50%; bottom: auto; transform: translateX(-50%); line-height: 1.2; white-space: nowrap; }
 .hero-plate .plate { aspect-ratio: 1 / 1; }
 .plate-link { display: block; }
 
@@ -1011,8 +1019,9 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
    repeat on each printed page. The content keeps PRINT_INSET (src/lib/zones.ts) from the edges of every page. */
 .iso { display: none; }
 @media print {
-  .zone-tag, .zone-hair { display: none !important; }
-  .detail-layer, .plate-tb, .full-view, .model-key, .pack, .grow-line, .grow-note { display: none; }
+  .zone-tick { display: none !important; }
+  .detail-layer, .plate-tb, .full-view, .model-key, .pack, .grow-field, .grow-note { display: none; }
+  .wrap.has-growth > .sec.grows { border-top-color: var(--line); }
   @page { size: A3 landscape; margin: 0; }
   :root {
     --page: #ffffff; --paper: #ffffff; --ink: #111111; --ink-2: #5c5c5c; --line: #111111; --hair: #d6d6d6; --red: #b3261e;

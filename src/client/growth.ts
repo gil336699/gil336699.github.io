@@ -1,33 +1,52 @@
-// The growth line on the home page (board V-15, picked 10 Dec 2026: Seeds, the rule on phones, red ink). Loaded by
-// main.ts only on the home page, after it has drawn. Line Growth's own engine runs in Line Growth's own worker
-// (vendor/line-growth, unchanged), so scrolling stays smooth:
-// - Seeds: one seed grows on the hero's roomiest empty paper. A click on empty paper plants another, up to
-//   GROW.maxSeeds. Each grows into a coral and stops when it reaches its length; the lines keep off each other,
-//   the headline, the lede and the plate. While a coral grows the pointer is a hole too, drawn as a dashed ring.
-// - The rule: where the hero has no empty paper (a phone), the rule under it grows from both ends instead.
-// It pauses off screen. With reduced motion the finished line is drawn at once. Without scripts the page is as it was.
+// The growth on the home page (board V-15, 10 Dec 2026; reworked with Gil 14 Dec 2026 into the page's background).
+// Loaded by main.ts only on the home page, after it has drawn. Line Growth's own engine runs in Line Growth's own
+// worker (vendor/line-growth, unchanged), so scrolling stays smooth.
+// - Every line grows on one canvas: the whole of the sheet's main area, with a white margin at the frame one line gap
+//   wide, so the edge reads as the next gap in the pattern.
+// - The page joins it a section at a time. The hero's seeds start at once; the first time a section comes into view
+//   its rule joins as a straight red line, and seeds spread evenly over the section join as rings. The corals from
+//   above and below press each rule into a wavy seam, as two plates of bone make a suture where they meet.
+// - Each line has its own slightly different red. A section's corals show a little while they grow, then settle
+//   into a faint ground. The rules stay as the sections' dividers.
+// - A click on the paper plants a seed, a ring that grows with the rest while there is room.
+// - With a mouse, the folds under the pointer ease out while it rests or moves, and grow back once it moves on.
+// The drawing sits under everything: words, cards and pictures sit over it. It pauses in a hidden tab. With reduced
+// motion it is drawn once each time it stops. Without scripts the page is as it was.
 import { GrowthClient } from '../../vendor/line-growth/src/worker/client'
 import { unpack, type FromRunner } from '../../vendor/line-growth/src/worker/runner'
 import type { GrowthParams, Strand } from '../../vendor/line-growth/src/growth/engine'
-import { flat, pathLength, resample, type Polygon } from '../../vendor/line-growth/src/growth/geometry'
-import { GROW, canPlant, circle, clearance, growthParams, pad, pathOf, pointerHole, rectRing, ruleLine, seedSpot, type Rect } from '../lib/growth'
+import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
+import { easeAround } from '../lib/relax'
+import { FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
 
 const svgNs = 'http://www.w3.org/2000/svg'
 const TOOL = 'https://gil336699.github.io/line-growth/'
 
+/** A section of the page: the band of the canvas it seeds, its rule, and its lines once it has joined. */
+interface Section {
+  top: number
+  bottom: number
+  rule: HTMLElement | null
+  joined: boolean
+  group: SVGGElement
+  /** the canvas's strand numbers that are this section's, and how many nodes they had when last counted */
+  lines: number[]
+  nodes: number
+  still: number
+}
+
 export function startGrowth(hero: HTMLElement): void {
+  const found = hero.closest<HTMLElement>('main')
+  if (!found) return
+  const main: HTMLElement = found
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
   const fine = matchMedia('(hover: hover) and (pointer: fine)').matches
-  hero.classList.add('has-growth')
+  main.classList.add('has-growth')
 
   const svg = document.createElementNS(svgNs, 'svg')
-  svg.classList.add('grow-line')
+  svg.classList.add('grow-field')
   svg.setAttribute('aria-hidden', 'true')
-  const line = document.createElementNS(svgNs, 'path')
-  const ring = document.createElementNS(svgNs, 'circle')
-  ring.classList.add('grow-hole')
-  ring.style.display = 'none'
-  svg.append(line, ring)
+  main.prepend(svg) // first, and under everything
 
   // the credit, and what a click does (for the pointer only, so screen readers hear just the credit)
   const note = document.createElement('p')
@@ -37,79 +56,121 @@ export function startGrowth(hero: HTMLElement): void {
   tool.textContent = 'Line Growth'
   const hint = document.createElement('span')
   hint.setAttribute('aria-hidden', 'true')
+  hint.textContent = fine && !reduced ? ' Rest the pointer to ease the lines, or click to plant a seed.' : fine ? ' Click the paper to plant a seed.' : ' Tap the paper to plant a seed.'
   note.append('Grown by ', tool, '.', hint)
-  hero.append(svg, note)
+  hero.append(note)
 
-  let client: GrowthClient | null = null
-  let params: GrowthParams
-  let rings: Polygon[] = []
-  let paper: Rect = [0, 0, 0, 0]
-  let holes: Rect[] = []
+  let canvas: Rect = [0, 0, 0, 0]
+  let sections: Section[] = []
   let strands: Strand[] = []
-  let seeds = 0
-  let mode: 'seeds' | 'rule' = 'seeds'
+  let paths: SVGPathElement[] = []
+  let owner: number[] = [] // the section each strand belongs to
+  let client: GrowthClient | null = null
+  let params: GrowthParams | null = null
   let running = false
-  let done = false
-  let paused = false
-  let settleFrom: number | null = null
-  // a stop sent because the line had its length, and whether a seed planted since needs the run to go on
   let stopSent = false
   let again = false
-  let cursor: { x: number; y: number } | null = null
-  let holeR = 0
+  let settleFrom: number | null = null
   let size = ''
+  let frames = 0
+  let napping = false // stopped because the tab is hidden, not because it settled
+  let step = 0 // the canvas's step in the last frame
+  let brush: [number, number] | null = null // the pointer, in the canvas's px, while it rests or moves on the paper
+  let lastEase = 0
+  const force = new Set<number>() // lines eased since the last draw: drawn even if their section has settled
 
-  const local = (el: Element): Rect => {
-    const h = hero.getBoundingClientRect()
-    const r = el.getBoundingClientRect()
-    return [r.left - h.left, r.top - h.top, r.right - h.left, r.bottom - h.top]
-  }
-  const seedRing = (x: number, y: number): Strand => ({
-    closed: true,
-    points: flat(resample(circle(x, y, GROW.seedRadius), true, GROW.seedSegment)),
-  })
-  const perimeter = (rs: Polygon[]) => rs.reduce((s, r) => s + pathLength(r, true), 0)
-
-  function draw() {
-    line.setAttribute('d', pathOf(strands))
-  }
-  // the state, for the page's checks (local/…/growth-check.mjs): growing, paused or done, and the seeds planted
+  const seedRing = (x: number, y: number, r: number = FIELD.seedRadius): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, FIELD.segment)) })
+  // the state, for the page's checks (local/qa-2026-12-14): growing or settled, and a letter a section
   const state = () => {
-    hero.dataset.growth = running ? 'growing' : paused && !done ? 'paused' : done ? 'done' : 'waiting'
-    hero.dataset.seeds = String(seeds)
+    main.dataset.growth = running ? 'growing' : 'settled'
+    main.dataset.fields = sections.map((s) => (!s.joined ? '-' : s.group.classList.contains('is-ground') ? 'd' : 'g')).join('')
+  }
+
+  /** Draws the lines that may have changed: those of growing sections, and every line now and then. */
+  function draw(all = false) {
+    frames++
+    const every = all || frames % FIELD.redrawAll === 0
+    strands.forEach((s, i) => {
+      const sec = sections[owner[i] ?? 0]
+      if (!sec) return
+      let p = paths[i]
+      if (!p) {
+        p = document.createElementNS(svgNs, 'path')
+        p.style.stroke = fieldTint(owner[i] ?? 0, sec.lines.indexOf(i))
+        if (sec.rule && i === sec.lines[0]) p.classList.add('grow-rule') // the section's divider: a little stronger
+        sec.group.append(p)
+        paths[i] = p
+      } else if (!every && !force.has(i) && sec.group.classList.contains('is-ground')) return
+      p.setAttribute('d', pathOf([s]))
+    })
+    force.clear()
+  }
+
+  /** One tick of the hover ease: the page eases its copy of the lines and hands the canvas the result. Called only
+   * when no frame is on its way (the runner sends the next only after an ack), so none can undo it. */
+  function ease(now: number): boolean {
+    if (!brush || !client || !params || now - lastEase < 1000 / FIELD.easeHz) return false
+    lastEase = now
+    const r = easeAround(strands, brush[0], brush[1], { radius: FIELD.easeReach, rounds: 1, strength: FIELD.easeStrength, maxMove: FIELD.easeMove, frame: canvas, segment: FIELD.segment })
+    if (!r.moved && !r.dropped) return false
+    strands = r.lines as Strand[]
+    for (const i of r.touched) force.add(i)
+    client.load(strands, step, params, [rectRing(canvas)])
+    settleFrom = null // the dropped points are room to grow again
+    if (running) { if (stopSent) again = true }
+    else play()
+    return true
+  }
+  // while the canvas is still, nothing sends frames, so the ease keeps its own time
+  function idle(now: number) {
+    if (!brush) return
+    if (!running && ease(now)) { draw(); state() }
+    requestAnimationFrame(idle)
+  }
+
+  /** A section's corals settle into the ground once its lines have stopped adding nodes for a while. */
+  function settle() {
+    for (const sec of sections) {
+      if (!sec.joined || sec.group.classList.contains('is-ground')) continue
+      let n = 0
+      for (const i of sec.lines) n += (strands[i]?.points.length ?? 0) / 2
+      sec.still = n > sec.nodes ? 0 : sec.still + 1
+      sec.nodes = n
+      if (sec.still >= FIELD.settleFrames || !running) sec.group.classList.add('is-ground')
+    }
+  }
+
+  function play() {
+    if (!client || running || document.hidden) return
+    running = true
+    again = false
+    client.play(null, reduced ? 64 : FIELD.perFrame)
+    state()
   }
 
   function onMessage(m: FromRunner) {
-    if (!client) return
     if (m.kind === 'error') {
-      stopAll()
+      running = false
       return state()
     }
     strands = unpack(m.frame)
+    step = m.frame.step
     if (m.kind === 'stopped') {
       running = false
       stopSent = false
-      draw()
-      client.ack() // the runner counts this frame as in flight too: without the ack, a run after a pause sends none
-      if (paused) return state()
-      if (again) {
-        again = false
-        return play()
-      }
-      done = true
-      setHole(null)
-      state()
-      return
+      draw(true)
+      client?.ack() // the runner counts this frame as in flight too
+      if (again) play()
+      else if (!napping) settle()
+      return state()
     }
-    // a seed stops growing once it has its length, after a short settle
-    const f = m.frame
-    hero.dataset.steps = String(f.step)
-    if (!f.settling && !f.filled) settleFrom = null // a seed planted since: it has room to grow again
+    const fr = m.frame
+    if (!fr.settling && !fr.filled) settleFrom = null // a section or seed joined since: room to grow again
     else {
-      settleFrom ??= f.step
-      if (!stopSent && (f.filled || f.step - settleFrom >= GROW.settleSteps)) {
+      settleFrom ??= fr.step
+      if (!stopSent && (fr.filled || fr.step - settleFrom >= FIELD.settleSteps)) {
         stopSent = true
-        client.stop()
+        client?.stop()
       }
     }
     const c = client
@@ -117,180 +178,175 @@ export function startGrowth(hero: HTMLElement): void {
     const ack = () => {
       if (acked) return
       acked = true
-      c.ack()
+      c?.ack()
     }
     if (reduced) return ack() // drawn once, when it stops
-    requestAnimationFrame(() => {
+    requestAnimationFrame((now) => {
+      if (!acked) ease(now) // before the ack, so no frame is on its way
       draw()
+      settle()
+      state()
       ack()
     })
     setTimeout(ack, 120) // a hidden page draws no frames
   }
 
-  function play() {
-    if (!client || running || done) return
-    running = true
-    again = false
-    client.play(GROW.maxSteps, reduced ? 64 : GROW.perFrame)
+  /** Adds lines to the canvas for a section, with the nodes they may grow into. */
+  function add(sec: Section, lines: Strand[], budget: number) {
+    const index = sections.indexOf(sec)
+    for (const s of lines) {
+      sec.lines.push(strands.length)
+      owner.push(index)
+      strands.push(s)
+    }
+    sec.group.classList.remove('is-ground')
+    sec.still = 0
+    params = params && { ...params, maxNodes: Math.min(FIELD.maxNodes, params.maxNodes + budget) }
+    if (!client || !params) return
+    client.params(params) // the larger budget first, so no frame shows the new lines as already settling
+    for (const s of lines) client.add(s)
+    settleFrom = null
+    if (stopSent) again = true // its stop is on the way: go on when it lands
+    draw(true)
+    play()
+  }
+
+  /** The first time a section is seen: its rule joins as a line, and its seeds as rings. */
+  function join(sec: Section) {
+    sec.joined = true
+    const [x0, , x1] = canvas
+    const lines: Strand[] = []
+    const clear = (x: number, y: number) => canPlant(x, y, canvas, [], [...strands, ...lines])
+    if (sec.rule) {
+      const rule = ruleStrand(x0 + FIELD.end, x1 - FIELD.end, sec.top, FIELD.segment)
+      lines.push(rule)
+      sec.rule.classList.add('grows') // its ink steps aside for the line
+      // small seeds close on both sides hem it in, so it crinkles into a seam (where the paper is still clear)
+      // (below the rule the section's paper is still empty, so those always go in; above, only where it is clear)
+      for (const [x, y] of hemSeeds(x0 + FIELD.end, x1 - FIELD.end, sec.top, FIELD.hemOffset, FIELD.hemSpacing))
+        if (y > sec.top || canPlant(x, y, canvas, [], strands, FIELD.hemClear)) lines.push(seedRing(x, y, FIELD.hemRadius))
+    }
+    const band: Rect = [x0, sec.top + (sec.rule ? 2 * FIELD.hemOffset : 0), x1, sec.bottom]
+    for (const [x, y] of fieldSeeds(band, FIELD.seedSpacing, FIELD.seedSpacing / 4)) if (clear(x, y)) lines.push(seedRing(x, y))
+    const area = (x1 - x0) * Math.max(0, sec.bottom - sec.top)
+    add(sec, lines, Math.round(area * FIELD.nodesPerArea))
     state()
   }
 
-  /** The pointer's hole, sent to the engine as one more ring of the paper's edge. */
-  function setHole(at: { x: number; y: number } | null) {
-    const r = at && running && !reduced && clearance(at.x, at.y, paper, holes) > 0 ? pointerHole(at.x, at.y, strands) : 0
-    if (r === holeR && !r) return
-    holeR = r
-    ring.style.display = r && at ? '' : 'none'
-    if (r && at) {
-      ring.setAttribute('cx', String(at.x))
-      ring.setAttribute('cy', String(at.y))
-      ring.setAttribute('r', String(r))
-    }
-    client?.boundary(r && at ? [...rings, circle(at.x, at.y, r)] : rings)
+  function plant(x: number, y: number) {
+    if (!canPlant(x, y, canvas, [], strands)) return
+    const sec = sections.find((s) => y >= s.top && y < s.bottom) ?? sections[sections.length - 1]
+    if (!sec) return
+    if (!sec.joined) join(sec)
+    add(sec, [seedRing(x, y)], FIELD.seedNodes)
   }
 
-  function start() {
-    hero.classList.remove('grow-rule') // the credit goes back to its corner, without the hint, before it is measured
-    note.style.top = ''
-    hint.textContent = ''
-    const h = local(hero)
-    const w = h[2] - h[0]
-    const ht = h[3] - h[1]
-    size = `${String(Math.round(w))}x${String(Math.round(ht))}`
-    const title = hero.querySelector('h1')
-    const lede = hero.querySelector('.hero-text')
-    const plate = hero.querySelector('.hero-plate')
-    paper = [-2, 8, w + 2, ht - 4]
-    holes = [title && pad(local(title), 18), lede && pad(local(lede), 14), plate && pad(local(plate), 22), pad(local(note), 8)].filter(
-      (r): r is Rect => r !== null,
-    )
-    let spot = seedSpot(paper, holes)
-    mode = spot.room >= GROW.room ? 'seeds' : 'rule'
-    if (mode === 'seeds') {
-      // the hint is part of the credit, so its words are a hole too: measure them with it
-      hint.textContent = ` ${fine ? 'Click' : 'Tap'} the empty paper to plant a seed.`
-      holes[holes.length - 1] = pad(local(note), 8)
-      spot = seedSpot(paper, holes)
-    }
-    hero.classList.toggle('grow-rule', mode === 'rule')
-    let first: Strand
-    if (mode === 'seeds') {
-      rings = [rectRing(paper), ...holes.map(rectRing)]
-      first = seedRing(spot.x, spot.y)
-      seeds = 1
-      params = growthParams(paper, 2 * Math.PI * GROW.seedRadius, perimeter(rings), true, GROW.seedSegment, GROW.seedNodes)
-    } else {
-      // the band round the rule below the hero (the next section's top border), grown from both ends
-      const next = hero.nextElementSibling
-      const ruleY = next ? local(next)[1] : ht
-      const band: Rect = [0, ruleY - GROW.ruleHalf, w, ruleY + GROW.ruleHalf]
-      // the credit sits over the rule's middle, as a label sits on a dimension line. The line keeps off it, and
-      // it stays out of the line's reach at first, so the line still ruffles from its ends (board V-15, 2F)
-      note.style.top = `${String(ruleY - GROW.ruleHalf + 1)}px`
-      const [a, b, c, d] = pad(local(note), 2)
-      rings = [rectRing(band), rectRing([a, Math.max(b, band[1] + 1), c, Math.min(d, ruleY - 9)])]
-      const narrow = w < 600
-      const seg = narrow ? GROW.ruleSegmentNarrow : GROW.ruleSegment
-      first = { closed: false, points: ruleLine(GROW.ruleEnd, w - GROW.ruleEnd, ruleY, seg) }
-      params = growthParams(band, w - 2 * GROW.ruleEnd, perimeter(rings), false, seg, Math.round(w * (narrow ? 2.6 : 2.05)))
-    }
-    strands = [first]
-    draw()
-    running = false
-    done = false
-    settleFrom = null
-    stopSent = again = false
-    holeR = 0
-    // only the current worker's messages count: one stopped by a resize may still have some on their way
-    const me: GrowthClient = new GrowthClient({ onMessage: (m) => me === client && onMessage(m) })
+  function layout() {
+    const m = main.getBoundingClientRect()
+    const e = canvasInset() // the white margin at the frame is one line gap
+    canvas = [e, e, m.width - e, m.height - e]
+    // the sections: the hero from the canvas's top, then each section from its rule; the last runs to the foot
+    const rules = [...main.querySelectorAll<HTMLElement>(':scope > .sec')]
+    const tops = [{ y: Math.max(e, 0), rule: null as HTMLElement | null }, ...rules.map((r) => ({ y: r.getBoundingClientRect().top - m.top, rule: r }))]
+    sections = tops.map((t, i): Section => {
+      const group = document.createElementNS(svgNs, 'g')
+      group.classList.add('grow-section')
+      svg.append(group)
+      return { top: t.y, bottom: tops[i + 1]?.y ?? m.height - e, rule: t.rule, joined: false, group, lines: [], nodes: 0, still: 0 }
+    })
+    const base = growthParams(canvas, 1000, 2 * (canvas[2] - canvas[0] + canvas[3] - canvas[1]), true, FIELD.segment, 0)
+    params = { ...base, stepSize: base.stepSize * FIELD.calm }
+    // only this worker's messages count: one closed by a resize may still have some on their way
+    const me: GrowthClient = new GrowthClient({ onMessage: (msg) => me === client && onMessage(msg) })
     client = me
-    client.load(strands, 0, params, rings)
-    if (!paused) play()
+    client.load([], 0, params, [rectRing(canvas)])
+    size = `${String(Math.round(m.width))}x${String(Math.round(m.height))}`
+    look()
   }
 
-  function stopAll() {
+  function clear() {
     client?.dispose()
     client = null
-    running = false
-    line.setAttribute('d', '')
-    ring.style.display = 'none'
+    running = stopSent = again = false
+    settleFrom = null
+    for (const s of sections) s.rule?.classList.remove('grows')
+    sections = []
+    strands = []
+    paths = []
+    owner = []
+    brush = null
+    force.clear()
+    svg.replaceChildren()
   }
 
-  // a click on empty paper plants a seed, which grows with the others
-  hero.addEventListener('click', (e) => {
-    if (!client || mode !== 'seeds' || seeds >= GROW.maxSeeds) return
-    const h = hero.getBoundingClientRect()
-    const x = e.clientX - h.left
-    const y = e.clientY - h.top
-    if (!canPlant(x, y, paper, holes, strands)) return
-    const seed = seedRing(x, y)
-    seeds++
-    strands = [...strands, seed]
-    params = { ...params, maxNodes: params.maxNodes + GROW.seedNodes }
-    client.params(params) // the larger budget first, so no frame shows the new seed as already settling
-    client.add(seed)
-    state()
-    settleFrom = null
-    done = false
-    if (stopSent) again = true // the run is ending: start it again when it has
-    if (seeds >= GROW.maxSeeds) hint.textContent = ''
-    hero.classList.remove('can-plant')
-    draw()
-    play()
-  })
-
-  // the pointer: a hole while a coral grows, and a crosshair where a click would plant
+  // a section joins the first time it shows; a hidden tab pauses the canvas
   let queued = false
-  hero.addEventListener('pointermove', (e) => {
-    if (!fine || mode !== 'seeds') return
-    const h = hero.getBoundingClientRect()
-    cursor = { x: e.clientX - h.left, y: e.clientY - h.top }
-    if (queued) return
-    queued = true
-    requestAnimationFrame(() => {
-      queued = false
-      if (!cursor) return
-      hero.classList.toggle('can-plant', seeds < GROW.maxSeeds && canPlant(cursor.x, cursor.y, paper, holes, strands))
-      setHole(cursor)
-    })
-  })
-  hero.addEventListener('pointerleave', () => {
-    cursor = null
-    hero.classList.remove('can-plant')
-    setHole(null)
-  })
-
-  // pause off screen and in a hidden tab
-  let inView = true
-  const update = () => {
-    const show = inView && !document.hidden
-    if (show && paused) {
-      paused = false
+  function look() {
+    queued = false
+    const top = main.getBoundingClientRect().top
+    for (const sec of sections) if (!sec.joined && top + sec.top < innerHeight - FIELD.reveal && top + sec.bottom > 0) join(sec)
+    if (document.hidden && running && !stopSent) {
+      stopSent = true
+      napping = true
+      again = false
+      client?.stop()
+    } else if (!document.hidden && napping) {
+      napping = false
       if (running) again = true // its stop hasn't landed yet: go on when it has
       else play()
-    } else if (!show && !paused) {
-      paused = true
-      if (running) client?.stop()
-    }
+    } else if (!document.hidden && !running && settleFrom === null) play()
+    state()
   }
-  new IntersectionObserver((entries) => {
-    const last = entries[entries.length - 1]
-    if (last) inView = last.isIntersecting
-    update()
-  }, { rootMargin: '80px' }).observe(hero)
-  document.addEventListener('visibilitychange', update)
+  const soon = () => {
+    if (queued) return
+    queued = true
+    requestAnimationFrame(look)
+  }
+  addEventListener('scroll', soon, { passive: true })
+  document.addEventListener('visibilitychange', look)
 
-  // a new size moves the words, so the line starts again
+  // a click on the paper plants a seed; links, buttons, pictures and selected words keep their clicks
+  main.addEventListener('click', (e) => {
+    if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage')) return
+    if (String(getSelection() ?? '').length > 0) return
+    const m = main.getBoundingClientRect()
+    plant(e.clientX - m.left, e.clientY - m.top)
+  })
+
+  // with a mouse, the folds under the pointer ease out; not over links, cards and pictures, which hide the paper
+  let pointer: [number, number] | null = null // where the pointer is in the window
+  function aim() {
+    if (!pointer) return
+    const m = main.getBoundingClientRect()
+    brush = [pointer[0] - m.left, pointer[1] - m.top]
+  }
+  if (fine && !reduced) {
+    main.addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse' || (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage'))) {
+        brush = pointer = null
+        return
+      }
+      pointer = [e.clientX, e.clientY]
+      const was = brush
+      aim()
+      if (!was) requestAnimationFrame(idle)
+    })
+    main.addEventListener('pointerleave', () => { brush = pointer = null })
+    // scrolling moves the paper under a resting pointer
+    addEventListener('scroll', () => { if (brush) aim() }, { passive: true })
+  }
+
+  // a new size moves the sections, so the canvas starts again
   let timer = 0
   new ResizeObserver(() => {
-    const h = hero.getBoundingClientRect()
-    if (`${String(Math.round(h.width))}x${String(Math.round(h.height))}` === size) return
+    const m = main.getBoundingClientRect()
+    if (`${String(Math.round(m.width))}x${String(Math.round(m.height))}` === size) return
     clearTimeout(timer)
     timer = window.setTimeout(() => {
-      stopAll()
-      start()
-    }, 250)
-  }).observe(hero)
+      clear()
+      layout()
+    }, 300)
+  }).observe(main)
 
-  start()
+  layout()
 }

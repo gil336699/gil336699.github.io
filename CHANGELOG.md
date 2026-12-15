@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.20.0 2026-12-14
+
+A calmer cursor, and the home page's growth as the whole page's background, with Gil's picks from a live board.
+
+- **The cursor marks its place on the rulers.** With a mouse, a small red tick in each of the four zone strips now marks the pointer's exact place, as the rulers of a drawing program do, and the zone's column and row still light up. Before, dashed lines crossed the whole sheet and a tag rode next to the pointer, which was distracting.
+- **The growth fills the home page, behind everything.** All lines now grow on one canvas under the hero, Selected work, Tools and the Journal. Words, cards and pictures sit on top: card labels have paper behind them and text a thin paper outline, as names on a map do over contour lines. Before, one coral grew in the hero, kept off the words, and stopped at six seeds.
+- **Sections join as they come into view.** The first time a section scrolls in, its rule joins as a straight red line and seeds spread over the section join as small rings. The corals above and below press each rule into a wavy seam, like a suture between two plates of bone.
+- **Each line has its own red**, a few degrees warmer or cooler and a little lighter or darker than the house red. A section's lines show a little while they grow, then settle into a faint ground; the rules stay as its dividers.
+- **The margin at the frame is one line gap** (8.8 px), so the edge reads as the next gap in the pattern.
+- **Rest the pointer to ease the lines.** With a mouse, the folds under the pointer straighten while it rests or moves, crowded points drop, and the lines grow back once it moves on. Nothing is drawn round the pointer, and links, cards and pictures don't trigger it. A click on the paper still plants a seed, and on a touch screen a tap does. With reduced motion there is no easing, and the growth is drawn once each time it stops.
+
 ## 0.19.0 2026-12-14
 
 The first changes from the three-reviewer critique (a gallery curator, an art director and a designer), with Gil's picks.

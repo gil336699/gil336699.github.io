@@ -1,5 +1,5 @@
-// The growth line on the home page (board V-15, Q2 and Q3, 10 Dec 2026): Line Growth's engine grows red coral
-// on the hero's empty paper, keeping off the headline, the lede and the plate. This file is the plain arithmetic
+// The growth on the home page (board V-15, 10 Dec 2026; reworked 14 Dec 2026 into the page's background): Line
+// Growth's engine grows each section's rule into its field, and a click plants a seed that grows with it. This file is the plain arithmetic
 // the page needs round the engine: the paper and its holes, where a seed can go, how big the pointer's hole may
 // be, the engine's settings and the smooth path. The engine itself is Line Growth's, unchanged (vendor/line-growth).
 import { autoTune } from '../../vendor/line-growth/src/growth/autotune'
@@ -10,33 +10,147 @@ import { smoothSegments } from '../../vendor/line-growth/src/lib/smooth'
 /** x0, y0, x1, y1 in CSS pixels, from the hero's top-left corner. */
 export type Rect = [number, number, number, number]
 
-export const GROW = {
-  /** Seeds: the ideal gap between nodes, the nodes each seed may add, and its first ring. */
-  seedSegment: 3,
-  seedNodes: 1800,
-  seedRadius: 14,
-  /** The most seeds on the paper, the first included. */
-  maxSeeds: 6,
-  /** A seed needs this much paper round it, and a click this far from any line. */
-  room: 60,
-  plantClear: 24,
-  /** The pointer's hole: at most this big, kept this far from the nearest node, and none smaller than `holeMin`. */
-  holeMax: 52,
-  holeGap: 9,
-  holeMin: 14,
-  /** The rule: half the band's height round the rule, and the node gap on a wide and a narrow screen. */
-  ruleHalf: 26,
-  ruleSegment: 2.5,
-  ruleSegmentNarrow: 2,
-  /** How far in from the band's sides the rule's line starts, and how many edges at each end start it growing. */
-  ruleEnd: 8,
-  ruleKick: 8,
-  /** Steps per drawn frame (reduced motion: as many as fit, drawn once at the end). */
-  perFrame: 4,
-  /** Steps after the line reaches its length before it stops, and the most steps a run may take. */
+export const FIELD = {
+  /** One gap between nodes for every line on the canvas: coarse, so the full ground reads as an even, calm texture. */
+  segment: 5,
+  /** The gap between neighbouring lines once grown, and the gap the outermost line keeps from the canvas's edge
+   * (the edge pushes a little harder than the lines push each other), measured with these settings on 14 Dec 2026
+   * (local/qa-2026-12-14/measure/spacing.ts). The canvas is set in by their difference, so the white margin at the
+   * sheet's frame is one line gap wide, as Gil asked: the edge reads as the next gap in the pattern. */
+  lineGap: 8.8,
+  edgeGap: 10.1,
+  /** Nodes a section brings per square px of its band, a seed's own share, and the canvas's ceiling. */
+  nodesPerArea: 1 / 36,
+  seedNodes: 600,
+  maxNodes: 120000,
+  /** A seed's first ring, how far apart a section's own seeds are, and how far from a line a click may plant. */
+  seedRadius: 10,
+  seedSpacing: 300,
+  plantClear: 16,
+  /** How far in from the canvas's sides a rule's line starts, and the rows of small seeds that hem it in on both
+   * sides, so it can only crinkle into a seam, not grow into a comb: their distance from the rule and spacing. */
+  end: 20,
+  hemOffset: 22,
+  hemSpacing: 56,
+  /** A hem seed above a rule may sit this near the lines already there, and its ring is this small, so it never
+   * crosses them. */
+  hemClear: 10,
+  hemRadius: 6,
+  /** Steps per drawn frame, and the engine's step scaled down, so the growth is slow enough to watch. */
+  perFrame: 1,
+  calm: 0.6,
+  /** Steps after the canvas reaches its length before it stops, and frames a section's lines may add no nodes
+   * before its corals settle into the ground. */
   settleSteps: 150,
-  maxSteps: 2400,
+  settleFrames: 90,
+  /** Every this many frames every line is redrawn, not only those still growing. */
+  redrawAll: 30,
+  /** How far into the window a section must come to join. */
+  reveal: 60,
+  /** The hover ease (Gil's pick on the live board, 14 Dec 2026): under a resting or moving pointer the folds ease out
+   * and crowded points drop, then grow back once the pointer moves on. Reach in px, a fade to nothing at its edge;
+   * strength the share of the way to the neighbours' middle each tick; each tick moves a point at most `easeMove` px,
+   * well under one line gap, and at most `easeHz` ticks a second. */
+  easeReach: 80,
+  easeStrength: 0.6,
+  easeMove: 1.5,
+  easeHz: 30,
 } as const
+
+/**
+ * Seeds spread evenly over a field, so it fills as several corals meeting each other and the rule's line, not as one
+ * comb hanging from the rule: a grid about `spacing` apart, every other row shifted half a cell, each point nudged a
+ * little by a fixed hash so the result is the same on every visit. None sits in the rule's first `top` px.
+ */
+export function fieldSeeds([x0, y0, x1, y1]: Rect, spacing: number, top: number): [number, number][] {
+  const out: [number, number][] = []
+  const w = x1 - x0
+  const h = y1 - y0 - top
+  if (w < spacing / 2 || h < spacing / 2) return out
+  const cols = Math.max(1, Math.round(w / spacing))
+  const rows = Math.max(1, Math.round(h / spacing))
+  const cw = w / cols
+  const rh = h / rows
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++) {
+      // odd rows sit between the even rows' columns; with one column they sit a quarter to the side instead
+      const u = r % 2 === 0 ? c + 0.5 : cols === 1 ? 0.5 + (r % 4 === 1 ? 0.25 : -0.25) : c + 1
+      if (u >= cols) continue
+      const hx = Math.sin((r * 31 + c * 17 + 1) * 12.9898) * 0.22
+      const hy = Math.sin((r * 13 + c * 29 + 3) * 78.233) * 0.22
+      out.push([x0 + (u + hx) * cw, y0 + top + (r + 0.5 + hy) * rh])
+    }
+  return out
+}
+
+/** A repeatable number in [0, 1) for a pair of whole numbers. */
+const hash01 = (a: number, b: number) => { const v = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return v - Math.floor(v) }
+
+/**
+ * Seeds at random in the gaps (Gil, 14 Dec 2026: "random added between points"): as many as fieldSeeds would place,
+ * each the best of a dozen repeatable random tries, the one farthest from the seeds already placed (and kept off the
+ * sides), so they scatter unevenly but never bunch. The same on every visit.
+ */
+export function scatterSeeds([x0, y0, x1, y1]: Rect, spacing: number, top: number, avoid: [number, number][] = []): [number, number][] {
+  const count = fieldSeeds([x0, y0, x1, y1], spacing, top).length
+  const out: [number, number][] = []
+  const ya = y0 + top
+  for (let n = 0; n < count; n++) {
+    let best: [number, number] | null = null, score = -1
+    for (let t = 0; t < 12; t++) {
+      const x = x0 + hash01(n, t) * (x1 - x0), y = ya + hash01(t + 101, n + 7) * (y1 - ya)
+      let d = 2 * Math.min(x - x0, x1 - x, y - ya, y1 - y)
+      for (const [px, py] of out) d = Math.min(d, Math.hypot(px - x, py - y))
+      for (const [px, py] of avoid) d = Math.min(d, Math.hypot(px - x, py - y))
+      if (d > score) { score = d; best = [x, y] }
+    }
+    out.push(best!)
+  }
+  return out
+}
+
+/** The most open spot within `reach` of (x, y): the best of a dozen repeatable tries, farthest from every point. */
+export function openSpot(x: number, y: number, reach: number, points: Float64Array[], salt: number): [number, number, number] {
+  let best: [number, number, number] = [x, y, -1]
+  for (let t = 0; t < 12; t++) {
+    const a = 2 * Math.PI * hash01(salt, t), r = reach * Math.sqrt(hash01(t + 31, salt + 5))
+    const cx = x + r * Math.cos(a), cy = y + r * Math.sin(a)
+    let d = Infinity
+    for (const p of points) for (let k = 0; k < p.length; k += 2) { const e = Math.hypot(p[k]! - cx, p[k + 1]! - cy); if (e < d) d = e }
+    if (d > best[2]) best = [cx, cy, d]
+  }
+  return best
+}
+
+/** The seeds that hem a rule in: a row above and a row below, staggered, `offset` from the line. */
+export function hemSeeds(x0: number, x1: number, y: number, offset: number, spacing: number): [number, number][] {
+  const out: [number, number][] = []
+  const n = Math.max(1, Math.round((x1 - x0) / spacing))
+  const step = (x1 - x0) / n
+  for (let i = 0; i < n; i++) {
+    out.push([x0 + (i + 0.5) * step, y - offset])
+    out.push([x0 + (i + 1) * step - (i === n - 1 ? step / 2 : 0), y + offset])
+  }
+  return out
+}
+
+/** How far the canvas sits inside the main area: the line gap less the gap the edge keeps (here a hair outside). */
+export const canvasInset = (): number => FIELD.lineGap - FIELD.edgeGap
+
+const HUES = [0, 10, -8, 16, -14, 5, -4, 13] as const
+const LIGHTS = [0, 0.04, -0.03, 0.06, -0.05, 0.02, 0.07, -0.02] as const
+
+/**
+ * Each line's own red: the house red turned a few degrees and a few points lighter or darker, so lines read as one
+ * family but each its own (Gil, 14 Dec 2026). A CSS colour, so dark mode's red is the start there.
+ */
+export function fieldTint(field: number, line: number): string {
+  const k = (field * 3 + line) % HUES.length
+  const dl = LIGHTS[(field + 2 * line) % LIGHTS.length] ?? 0
+  return `oklch(from var(--red) calc(l + ${String(dl)}) c calc(h + ${String(HUES[k] ?? 0)}))`
+}
+
+
 
 export const rectRing = ([x0, y0, x1, y1]: Rect): Polygon => [
   [x0, y0],
@@ -45,7 +159,6 @@ export const rectRing = ([x0, y0, x1, y1]: Rect): Polygon => [
   [x0, y1],
 ]
 
-export const pad = ([x0, y0, x1, y1]: Rect, by: number): Rect => [x0 - by, y0 - by, x1 + by, y1 + by]
 
 /** How far (x, y) is from the paper's edge or the nearest hole; 0 or less when it is in a hole or off the paper. */
 export function clearance(x: number, y: number, paper: Rect, holes: readonly Rect[]): number {
@@ -56,20 +169,6 @@ export function clearance(x: number, y: number, paper: Rect, holes: readonly Rec
     const dy = Math.max(b - y, 0, y - d)
     best = Math.min(best, dx === 0 && dy === 0 ? -Math.min(x - a, c - x, y - b, d - y) : Math.hypot(dx, dy))
   }
-  return best
-}
-
-/** The roomiest spot on the paper: the point of a fine grid farthest from every edge and hole. */
-export function seedSpot(paper: Rect, holes: readonly Rect[], cells = 48): { x: number; y: number; room: number } {
-  const [x0, y0, x1, y1] = paper
-  let best = { x: (x0 + x1) / 2, y: (y0 + y1) / 2, room: -Infinity }
-  for (let i = 0; i < cells; i++)
-    for (let j = 0; j < cells; j++) {
-      const x = x0 + ((i + 0.5) / cells) * (x1 - x0)
-      const y = y0 + ((j + 0.5) / cells) * (y1 - y0)
-      const room = clearance(x, y, paper, holes)
-      if (room > best.room) best = { x, y, room }
-    }
   return best
 }
 
@@ -88,38 +187,24 @@ export function nearestNode(x: number, y: number, strands: readonly Strand[]): n
   return Math.sqrt(best)
 }
 
-/** Whether a click at (x, y) may plant a seed: on the paper, clear of the holes and of every line. */
-export function canPlant(x: number, y: number, paper: Rect, holes: readonly Rect[], strands: readonly Strand[]): boolean {
-  return clearance(x, y, paper, holes) >= GROW.seedRadius + GROW.holeGap && nearestNode(x, y, strands) >= GROW.plantClear
+/** Whether a click at (x, y) may plant a seed: on the paper with room for its ring, clear of the holes and every line. */
+export function canPlant(x: number, y: number, paper: Rect, holes: readonly Rect[], strands: readonly Strand[], clear: number = FIELD.plantClear): boolean {
+  return clearance(x, y, paper, holes) >= FIELD.seedRadius + 4 && nearestNode(x, y, strands) >= clear
 }
 
 /**
- * The pointer's hole at (x, y): as big as `holeMax` but never reaching a node, so the lines bend away from the
- * pointer instead of jumping onto the hole's edge (the engine moves any node left outside the paper onto the
- * nearest edge). 0 means no hole.
+ * A section's rule as a line on the canvas: straight, its edges just under the split length so it doesn't grow on its
+ * own, with a wobble under a pixel. The corals growing from above and below press it into a wavy seam where they
+ * meet, as two plates of bone make a suture (14 Dec 2026).
  */
-export function pointerHole(x: number, y: number, strands: readonly Strand[]): number {
-  const r = Math.min(GROW.holeMax, nearestNode(x, y, strands) - GROW.holeGap)
-  return r >= GROW.holeMin ? r : 0
-}
-
-/**
- * The rule's straight line from x0 to x1 at y: nodes `segment` apart, except the last GROW.ruleKick edges at each
- * end, which are a little longer than the engine splits at. They split on the first step with the engine's sideways
- * nudge, so the line always starts growing, from both ends (board V-15, 2D and 2F). An evenly spaced straight line
- * can lie still: at 320 and 414 px wide it never grew.
- */
-export function ruleLine(x0: number, x1: number, y: number, segment: number): Float64Array {
-  const kick = segment * 1.3
-  const k = GROW.ruleKick
-  const middle = x1 - x0 - 2 * k * kick
-  if (middle < segment) return Float64Array.from([x0, y, x1, y])
-  const n = Math.max(1, Math.round(middle / segment))
-  const xs: number[] = [x0]
-  for (let i = 1; i <= k; i++) xs.push(x0 + i * kick)
-  for (let i = 1; i <= n; i++) xs.push(x0 + k * kick + (i * middle) / n)
-  for (let i = 1; i <= k; i++) xs.push(x0 + k * kick + middle + i * kick)
-  return Float64Array.from(xs.flatMap((x) => [x, y]))
+export function ruleStrand(x0: number, x1: number, y: number, segment: number): { closed: false; points: Float64Array } {
+  const n = Math.max(1, Math.round((x1 - x0) / segment))
+  const out = new Float64Array(2 * (n + 1))
+  for (let i = 0; i <= n; i++) {
+    out[2 * i] = x0 + (i * (x1 - x0)) / n
+    out[2 * i + 1] = i === 0 || i === n ? y : y + 0.4 * Math.sin(i * 12.9898)
+  }
+  return { closed: false, points: out }
 }
 
 /** A circle as a ring of points, about `step` px apart. */

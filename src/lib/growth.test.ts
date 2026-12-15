@@ -30,6 +30,9 @@ describe('the growth behind the home page (board V-15, 10 Dec 2026; the page’s
     expect(b.stepSize / a.stepSize).toBeCloseTo(2, 9)
     expect(b.repulsion).toBe(a.repulsion)
     expect(a.maxNodes).toBe(1800)
+    // the rules' ends move as freely as any node (Gil: "the end should be flexible"), not Line Growth's 0.15
+    expect(a.endDamping).toBe(1)
+    expect(FIELD.endDamping).toBe(1)
   })
 
   it('draws the lines as one smooth path through every node, closing the seeds and not the rule', () => {

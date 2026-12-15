@@ -47,6 +47,10 @@ export const FIELD = {
   redrawAll: 30,
   /** How far into the window a section must come to join. */
   reveal: 60,
+  /** How much a line's two ends move against a middle node: 1, as freely, so a rule's ends slide along the margin
+   * and settle where the seam pulls them (Gil, 14 Dec 2026: "the end should be flexible"). Line Growth's own
+   * default, 0.15, kept them nearly where they started. */
+  endDamping: 1,
   /** The hover ease (Gil's pick on the live board, 14 Dec 2026): under a resting or moving pointer the folds ease out
    * and crowded points drop, then grow back once the pointer moves on. Reach in px, a fade to nothing at its edge;
    * strength the share of the way to the neighbours' middle each tick; each tick moves a point at most `easeMove` px,
@@ -230,6 +234,7 @@ export function growthParams(paper: Rect, startLength: number, paperLength: numb
     stepSize: t.stepSize * f,
     randomness: 0.3,
     seed: 7,
+    endDamping: FIELD.endDamping,
   }
 }
 

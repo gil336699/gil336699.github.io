@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.20.1 2026-12-14
+
+- **The seams' ends move.** Each section's rule used to start and end pinned 20 px in from the sides, so every seam ran dead level. Now its two ends move as freely as the rest of the line: they slide out to the margin and up or down where the corals push them (up to about 60 px at 1440 px), so each seam wanders like a real suture. This uses Line Growth 1.5.0's new `endDamping` setting.
+- **Line Growth's card on Tools says v1.5.0.**
+
 ## 0.20.0 2026-12-14
 
 A calmer cursor, and the home page's growth as the whole page's background, with Gil's picks from a live board.

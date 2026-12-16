@@ -17,7 +17,7 @@ export interface Lens {
 }
 
 /** The house red as hue, saturation and lightness, read from the page so dark mode gets its own red. */
-function houseRed(main: HTMLElement): [number, number, number] {
+export function houseRed(main: HTMLElement): [number, number, number] {
   const probe = document.createElement('span')
   probe.style.color = 'var(--red)'
   main.append(probe)

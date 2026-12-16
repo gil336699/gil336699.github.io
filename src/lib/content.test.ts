@@ -72,6 +72,34 @@ describe('loading content', () => {
     expect(() => loadContent(root)).toThrow('content/work/a/index.md videos #1: "top" should be true or false')
   })
 
+  it('shows a card picture, a card loop or the sheet’s card video on the card, each with what it shows (15 Dec 2026)', () => {
+    const cut = '\n  - file: ./cut.mp4\n    poster: ./pic.png\n    title: Coronal cut\n    alt: A brain cut front to back'
+    file('work/a/cut.mp4', mp4({ seconds: 13.2 }))
+    file('work/a/loop.mp4', mp4({ seconds: 8 }))
+    file('work/a/close.png', PNG)
+    work('a', head('M-101'))
+    let [w] = loadContent(root).works
+    expect([w?.card.src, w?.cardVideo]).toEqual(['/content/work/a/pic.png', undefined])
+    work('a', head('M-101', '\ncard: ./close.png\ncardAlt: A close-up of the cut'))
+    ;[w] = loadContent(root).works
+    expect([w?.card.src, w?.card.alt, w?.image.src]).toEqual(['/content/work/a/close.png', 'A close-up of the cut', '/content/work/a/pic.png'])
+    work('a', head('M-101', '\ncard: ./close.png'))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md: "card: ./close.png" needs a "cardAlt:" that says what the card shows')
+    work('a', head('M-101', '\ncardLoop: ./loop.mp4\ncardPoster: ./close.png\ncardAlt: The cut, moving'))
+    ;[w] = loadContent(root).works
+    expect([w?.cardVideo?.src, w?.card.src, w?.card.alt, w?.videos.length]).toEqual(['/content/work/a/loop.mp4', '/content/work/a/close.png', 'The cut, moving', 0])
+    work('a', head('M-101', `\nvideos:${cut.replace('./pic.png', './close.png')}\n    card: true`))
+    ;[w] = loadContent(root).works
+    // the card shows the video's poster under the loop, so the two line up
+    expect([w?.cardVideo?.title, w?.card.src, w?.videos.map((v) => v.title)]).toEqual(['Coronal cut', '/content/work/a/close.png', ['Coronal cut']])
+    work('a', head('M-101', `\nvideos:${cut}\n    card: true${cut}\n    card: true`))
+    expect(() => loadContent(root)).toThrow('content/work/a/index.md: only one video can have "card: true"')
+    work('a', head('M-101', `\ncard: ./close.png\ncardAlt: A close-up\nvideos:${cut}\n    card: true`))
+    expect(() => loadContent(root)).toThrow('both want the card; keep one')
+    work('a', head('M-101', '\ncard: ./close.png\ncardLoop: ./loop.mp4\ncardPoster: ./close.png\ncardAlt: Both'))
+    expect(() => loadContent(root)).toThrow('a card shows "cardLoop:" or "card:", not both')
+  })
+
   it('reads works with image sizes and sorts them by sheet', () => {
     work('b', head('M-102'))
     work('a', head('M-101'))

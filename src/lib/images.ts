@@ -89,6 +89,15 @@ export const CARD = { suffix: '.card.webp', width: 800, quality: 80 } as const
 export const cardOf = (src: string) => `${src}${CARD.suffix}`
 /** The picture a card's copy is made from, or null if `url` isn't a card copy's address. */
 export const cardSource = (url: string) => (url.endsWith(CARD.suffix) ? url.slice(0, -CARD.suffix.length) : null)
+/**
+ * A page's picture for shared links (og:image): `<picture>.og.jpg`, at most 1,200 px wide, on white, as a JPEG.
+ * scripts/prerender.mjs makes it as it makes the cards. Link previews pointed at card pictures the build never
+ * copied, and a transparent WebP showed as black in some apps (QA, 15 Dec 2026).
+ */
+export const OG = { suffix: '.og.jpg', width: 1200, quality: 82 } as const
+export const ogOf = (src: string) => `${src}${OG.suffix}`
+/** The picture a link-preview copy is made from, or null if `url` isn't one's address. */
+export const ogSource = (url: string) => (url.endsWith(OG.suffix) ? url.slice(0, -OG.suffix.length) : null)
 /** A card's copy of a picture, with its size: the picture itself if it is no wider than a card copy. */
 export function cardImage(img: Img): Img {
   if (img.width <= CARD.width) return img

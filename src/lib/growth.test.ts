@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
-import { canPlant, canvasInset, circle, clearance, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, lineAt, pathOf, PATH_SCALE, ruleStrand, type Rect } from './growth'
+import { canPlant, canvasInset, circle, clearance, EGG, FIELD, fieldSeeds, fieldTint, growthParams, hemSeeds, lineAt, loopCircle, nodesWithin, pathOf, PATH_SCALE, ruleStrand, type Rect } from './growth'
 
 // a field on the home page at 1440 px: the content's width, from a section's rule to the gap above the next
 const paper: Rect = [48, 900, 1392, 1700]
@@ -115,5 +115,58 @@ describe('the growth behind the home page (board V-15, 10 Dec 2026; the page’s
       expect(y).toBeGreaterThan(band[1] + 75)
       expect(y).toBeLessThan(band[3])
     }
+  })
+})
+
+// a hand-drawn loop: n points round (x, y), radii rx and ry, from angle a0 through `sweep` radians, with a little wobble
+const loop = (x: number, y: number, rx: number, ry: number, sweep = 2 * Math.PI, n = 48, a0 = 0.3): [number, number][] =>
+  Array.from({ length: n + 1 }, (_, k) => {
+    const a = a0 + (sweep * k) / n, w = 1 + 0.04 * Math.sin(5 * a)
+    return [x + rx * w * Math.cos(a), y + ry * w * Math.sin(a)]
+  })
+
+describe('Construction lines, the home page’s easter egg (15 Dec 2026)', () => {
+  it('knows a hand-drawn circle either way round, and finds its centre and size', () => {
+    for (const pts of [loop(400, 300, 80, 80), loop(400, 300, 80, 80).reverse()]) {
+      const c = loopCircle(pts)
+      expect(c).not.toBeNull()
+      const [x, y, r] = c ?? [0, 0, 0]
+      expect(Math.hypot(x - 400, y - 300)).toBeLessThan(4)
+      expect(r).toBeGreaterThan(74)
+      expect(r).toBeLessThan(86)
+    }
+  })
+
+  it('takes a loop that stops a little short or is rough, as a hand draws it', () => {
+    expect(loopCircle(loop(400, 300, 90, 90, 1.9 * Math.PI))).not.toBeNull() // stopped 18° short of its start
+    expect(loopCircle(loop(400, 300, 90, 75))).not.toBeNull() // a little oval
+    expect(loopCircle(loop(400, 300, 70, 70, 2.25 * Math.PI))).not.toBeNull() // ran 45° past its start
+    expect(loopCircle(loop(400, 300, 70, 70, 4 * Math.PI, 96))).not.toBeNull() // round twice
+    const square: [number, number][] = []
+    for (const [ax, ay, bx, by] of [[0, 0, 160, 0], [160, 0, 160, 160], [160, 160, 0, 160], [0, 160, 0, 0]] as const)
+      for (let k = 0; k < 10; k++) square.push([ax + ((bx - ax) * k) / 10, ay + ((by - ay) * k) / 10])
+    square.push([0, 0])
+    expect(loopCircle(square)).not.toBeNull()
+  })
+
+  it('ignores what isn’t a loop: a stroke, an arc, a flat oval, a tiny circle, a few points', () => {
+    expect(loopCircle(Array.from({ length: 30 }, (_, k): [number, number] => [100 + 10 * k, 200]))).toBeNull()
+    expect(loopCircle(loop(400, 300, 90, 90, Math.PI))).toBeNull() // half a circle
+    expect(loopCircle(loop(400, 300, 90, 90, 1.5 * Math.PI))).toBeNull() // three quarters: open
+    expect(loopCircle(loop(400, 300, 160, 25))).toBeNull() // a flat oval is a scribble, not a circle
+    expect(loopCircle(loop(400, 300, 15, 15))).toBeNull() // too small to mean anything
+    expect(loopCircle(loop(400, 300, 80, 80).slice(0, 8))).toBeNull()
+  })
+
+  it('keeps the circle between 40 and 260 px across', () => {
+    expect(loopCircle(loop(900, 900, 420, 420, 2 * Math.PI, 120))?.[2]).toBe(260)
+    expect(loopCircle(loop(400, 300, 30, 30))?.[2]).toBe(40)
+  })
+
+  it('picks every node near the circle, of every line, and only those', () => {
+    const lines = [ring(400, 300, 40), ring(900, 300, 40)]
+    const near = nodesWithin(lines, 400, 300, EGG.radius)
+    expect(near.length).toBe(lines[0]?.points.length)
+    expect(nodesWithin(lines, 650, 300, 20).length).toBe(0)
   })
 })

@@ -11,11 +11,17 @@ function unescape(s: string): string {
 }
 
 /**
- * Every address in an attribute that loads or links something: src, href, poster and srcset, and data-* values
- * written as paths (the 3D viewer reads its model from one).
+ * Every address in an attribute that loads or links something: src, href, poster and srcset, data-* values
+ * written as paths (the 3D viewer reads its model from one), and the page's picture for shared links. That one is
+ * written with the site's address in front, so only its path is kept: the build then makes it and checks it, as for
+ * any picture (link previews pointed at files the build never copied, QA 15 Dec 2026).
  */
 export function addresses(html: string): string[] {
   const out: string[] = []
+  for (const m of html.matchAll(/<meta property="og:image" content="([^"]*)"/g)) {
+    const value = unescape(m[1] ?? '')
+    out.push(/^https?:\/\//.test(value) ? new URL(value).pathname : value)
+  }
   for (const m of html.matchAll(/\s(src|href|poster|srcset|data-[a-z-]+)="([^"]*)"/g)) {
     const value = unescape(m[2] ?? '')
     if (m[1] === 'srcset') for (const part of value.split(',')) out.push(part.trim().split(/\s+/)[0] ?? '')

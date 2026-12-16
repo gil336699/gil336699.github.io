@@ -4,18 +4,21 @@
 // bottom-right corner on wide screens until the foot of the sheet comes into view. On a sheet with a 3D
 // model it also loads the viewer (with three.js) as its own file, only when the model comes into view, and on a
 // sheet with videos it plays them (src/client/videos.ts). On the work index it packs the plates (src/client/pack.ts),
-// and on the home page it loads the growth line (src/client/growth.ts) as its own file once the page has drawn.
+// and on the home page it loads the growth line (src/client/growth.ts) as its own file once the page has drawn; on
+// About, Journal, Tools and Contact it loads their field background (src/client/field.ts) the same way.
 // It also slides any tooltip that would run off the window back in (src/client/tips.ts).
 // Everything else is plain HTML.
 import { cornerCopy, parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
 import { NOMINAL_PX_PER_MM, barFor, fieldEdges, zoneLetter } from '../lib/zones'
 import { setUpVideos } from './videos'
+import { setUpCardVideos } from './cardvideos'
 import { setUpDetails } from './detail'
 import { setUpZoneCursor } from './zonecursor'
 import { setUpFullView } from './fullview'
 import { setUpPack } from './pack'
 import { setUpTips } from './tips'
+import { lookFor } from '../lib/fieldpages'
 
 document.documentElement.classList.add('js')
 
@@ -213,6 +216,7 @@ function setUpModels() {
 setUpModels()
 setUpVideos()
 setUpDetails()
+setUpCardVideos()
 setUpFullView()
 setUpZoneCursor()
 setUpPack()
@@ -230,6 +234,20 @@ function setUpGrowth() {
   else addEventListener('load', go, { once: true })
 }
 setUpGrowth()
+
+// ---- the field behind the pages without art (src/client/field.ts): its own file, loaded after the page has drawn ----
+function setUpField() {
+  const look = lookFor(location.pathname)
+  const main = document.querySelector<HTMLElement>('main')
+  if (!look || !main) return
+  const go = () =>
+    setTimeout(() => {
+      import('./field').then((m) => m.startField(main, look)).catch(() => undefined) // no field: the page is as it was
+    }, 150)
+  if (document.readyState === 'complete') go()
+  else addEventListener('load', go, { once: true })
+}
+setUpField()
 
 // ---- the pinned title strip: shown once the header has scrolled up out of the window ----
 function setUpStrip() {

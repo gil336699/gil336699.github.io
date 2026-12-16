@@ -5,7 +5,9 @@
 // and Esc puts the live one away, then the pins. A tap does on a touch screen what a click does. Pins go into the
 // address, so a detail can be shared. The detail is drawn from the picture's own file, which the page has already
 // downloaded, and never enlarges past the file's pixels. The rules are in src/lib/detail.ts.
-import { type Box, DETAIL_EDGE, DETAIL_PINS, addPin, labelBox, detailScale, letterPins, type Circle, type LetteredPin, nextLetter, pinsFromHash, pinsToHash, placeDetail, scaleText, type Pin } from '../lib/detail'
+// It is off until the visitor presses Magnify in the picture's title block (Gil, 15 Dec 2026), which stays on for
+// their next sheets; a shared address with pins turns it on for that visit.
+import { type Box, DETAILS_KEY, detailsOn, DETAIL_EDGE, DETAIL_PINS, addPin, labelBox, detailScale, letterPins, type Circle, type LetteredPin, nextLetter, pinsFromHash, pinsToHash, placeDetail, scaleText, type Pin } from '../lib/detail'
 
 const SVG = 'http://www.w3.org/2000/svg'
 
@@ -13,6 +15,8 @@ interface Picture {
   img: HTMLImageElement
   plate: HTMLElement
   layer: HTMLElement
+  /** Magnify, in the picture's title block (none for a picture without one) */
+  button: HTMLButtonElement | null
   live: { fx: number; fy: number } | null
   pins: LetteredPin[]
 }
@@ -28,8 +32,24 @@ export function setUpDetails(): void {
     // a picture for the eye only: the full picture, and its alt text, are already on the page
     layer.setAttribute('aria-hidden', 'true')
     plate.append(layer)
-    return { img, plate, layer, live: null, pins: [] }
+    const go = plate.parentElement?.querySelector('.plate-tb .plate-go')
+    let button: HTMLButtonElement | null = null
+    if (go) {
+      button = document.createElement('button')
+      button.type = 'button'
+      button.className = 'magnify-button'
+      button.textContent = 'Magnify'
+      go.prepend(button)
+    }
+    return { img, plate, layer, button, live: null, pins: [] }
   })
+  let stored: string | null = null
+  try {
+    stored = localStorage.getItem(DETAILS_KEY)
+  } catch {
+    // storage blocked: it starts off each time
+  }
+  let on = detailsOn(stored, location.hash)
   let hushed = false // Esc put the live detail away until the pointer comes back
 
   const read = pinsFromHash(location.hash)
@@ -56,9 +76,15 @@ export function setUpDetails(): void {
   function draw(p: Picture) {
     p.layer.replaceChildren()
     const m = measure(p)
+    if (p.button) {
+      p.button.setAttribute('aria-pressed', String(on))
+      // left out where it can't work on this screen (a small file, or a plate under 260 px on a phone): a greyed-out
+      // button can't say why on a touch screen, and its tooltip blamed the file when the screen was the reason (QA, 15 Dec)
+      p.button.hidden = !m.k
+    }
     // the zoom cursor only where there is a detail to show: a file too small for ×1.5 gets none (QA, 11 Dec)
-    p.plate.classList.toggle('can-zoom', Boolean(m.k))
-    if (!m.k) return
+    p.plate.classList.toggle('can-zoom', on && Boolean(m.k))
+    if (!on || !m.k) return
     const k = m.k
     const svg = document.createElementNS(SVG, 'svg')
     svg.classList.add('detail-marks')
@@ -171,9 +197,28 @@ export function setUpDetails(): void {
     draw(p)
   }
 
+  /** Magnify turns the callout on or off for every picture on the sheet; off puts the pins away too. */
+  function toggle() {
+    on = !on
+    try {
+      localStorage.setItem(DETAILS_KEY, on ? 'on' : 'off')
+    } catch {
+      // storage blocked: it holds for this page only
+    }
+    if (!on) {
+      for (const p of pictures) {
+        p.pins = []
+        p.live = null
+      }
+      share()
+    }
+    for (const p of pictures) draw(p)
+  }
+
   for (const p of pictures) {
+    p.button?.addEventListener('click', toggle)
     p.img.addEventListener('pointermove', (e) => {
-      if (e.pointerType === 'touch') return
+      if (e.pointerType === 'touch' || !on) return
       hushed = false
       p.live = pointOn(p, e)
       draw(p)
@@ -184,6 +229,7 @@ export function setUpDetails(): void {
       draw(p)
     })
     p.img.addEventListener('click', (e) => {
+      if (!on) return
       const at = pointOn(p, e as PointerEvent)
       if (!at) return
       // a picture inside a link still follows it: the detail is for sheets, where pictures aren't links
@@ -199,7 +245,7 @@ export function setUpDetails(): void {
 
   addEventListener('keydown', (e) => {
     // an open dialog (the full-size view) takes its own Esc; the pins stay
-    if (e.key !== 'Escape' || document.querySelector('dialog[open]')) return
+    if (e.key !== 'Escape' || !on || document.querySelector('dialog[open]')) return
     const live = pictures.find((p) => p.live && !hushed)
     if (live) {
       hushed = true

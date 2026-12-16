@@ -2,6 +2,16 @@
 // a stated scale, lettered A, B, C, as a drawing set's details are. These are the rules that can be tested on their
 // own; src/client/detail.ts draws it.
 
+/**
+ * Whether the detail callout is on when a sheet opens (Gil, 15 Dec 2026: "the detail magnifying effect should be off by
+ * default and allow user to turn it on as needed"). Off unless the visitor turned it on before (`stored` is what Magnify
+ * saved) or the address carries pinned details, which someone shared to be seen.
+ */
+export const DETAILS_KEY = 'gil-details' // prefixed: Gil's other apps share this origin's storage
+export function detailsOn(stored: string | null, hash: string): boolean {
+  return stored === 'on' || pinsFromHash(hash).length > 0
+}
+
 /** The most a detail enlarges, and the least worth showing. */
 export const DETAIL_MAX = 4
 export const DETAIL_MIN = 1.5

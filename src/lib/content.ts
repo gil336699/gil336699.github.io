@@ -57,6 +57,14 @@ export interface Work {
    * sheet's card and link preview, and is what a printed sheet shows.
    */
   topVideo?: Video
+  /**
+   * The picture its card and the work index's plate show (Gil, 15 Dec 2026: "make sure it's well stand alone piece or
+   * zoom in. Avoid too zoom out or tiles of work"): "card:" with "cardAlt:", often a close-up cut from the picture;
+   * else the video marked "card: true", by its poster; else the sheet's picture.
+   */
+  card: Img
+  /** The video marked "card: true", which plays on a loop on the card while it is on screen. */
+  cardVideo?: Video
   /** "row: true": the picture and the 3D model side by side in one row, as a sheet with videos shows them. */
   row: boolean
   /** Shown by npm run dev only, never on the live site. For work that isn't cleared to publish. */
@@ -231,13 +239,38 @@ function row(e: Entry): boolean {
   return on
 }
 
-function videos(e: Entry): { videos: Video[]; topVideo?: Video } {
+function videos(e: Entry): { videos: Video[]; topVideo?: Video; cardVideo?: Video } {
   const items = e.head.items('videos')
   const read = (v: (typeof items)[number]) =>
     readVideo({ file: v.text('file'), poster: v.text('poster'), title: v.text('title'), alt: v.text('alt') }, e)
   const tops = items.filter((v) => v.flag('top'))
   if (tops.length > 1) throw new Error(`${e.file}: only one video can have "top: true" (it plays at the top of the sheet)`)
-  return { videos: items.filter((v) => !v.flag('top')).map(read), topVideo: tops[0] && read(tops[0]) }
+  const cards = items.filter((v) => v.flag('card'))
+  if (cards.length > 1) throw new Error(`${e.file}: only one video can have "card: true" (it plays on the sheet's card)`)
+  const shown = items.map(read)
+  const at = (v: (typeof items)[number] | undefined) => (v ? shown[items.indexOf(v)] : undefined)
+  return { videos: shown.filter((_, i) => !items[i]?.flag('top')), topVideo: at(tops[0]), cardVideo: at(cards[0]) }
+}
+
+/**
+ * What the card shows: "cardLoop:" (a loop made for the card, often a close 4:3 cut, with "cardPoster:"), else
+ * "card:" (a picture), both with their own "cardAlt:"; else the sheet's video marked "card: true"; else the sheet's
+ * picture. A card with a loop shows the loop's poster under it.
+ */
+function cardOf(e: Entry, picture: Img, sheetVideo: Video | undefined): { card: Img; cardVideo?: Video } {
+  const loop = e.head.optionalText('cardLoop')
+  const still = e.head.optionalText('card')
+  if (!loop && !still) return { card: sheetVideo?.poster ?? picture, cardVideo: sheetVideo }
+  const what = loop ? `cardLoop: ${loop}` : `card: ${still ?? ''}`
+  const alt = e.head.optionalText('cardAlt')
+  if (!alt) throw new Error(`${e.file}: "${what}" needs a "cardAlt:" that says what the card shows`)
+  if (loop && still) throw new Error(`${e.file}: a card shows "cardLoop:" or "card:", not both`)
+  if (sheetVideo) throw new Error(`${e.file}: "${what}" and a video with "card: true" both want the card; keep one`)
+  if (loop) {
+    const cardVideo = readVideo({ file: loop, poster: e.head.text('cardPoster'), title: e.head.text('title'), alt }, e)
+    return { card: cardVideo.poster, cardVideo }
+  }
+  return { card: readImage(still ?? '', alt, e) }
 }
 
 function loadSite(root: string): Site {
@@ -298,14 +331,17 @@ export function revisedDate(commit: string | undefined, newestPost: string | und
 }
 
 export function loadContent(root: string, options: LoadOptions = {}): Content {
-  const works: Work[] = entries(root, 'work').map((e) => ({
+  const works: Work[] = entries(root, 'work').map((e) => {
+    const picture = image(e, 'image', 'alt')
+    const moving = videos(e)
+    return {
     slug: e.slug,
     sheet: e.head.text('sheet'),
     title: e.head.text('title'),
     field: e.head.oneOf('field', FIELDS),
     kind: e.head.text('kind'),
     summary: e.head.text('summary'),
-    image: image(e, 'image', 'alt'),
+    image: picture,
     mat: e.head.oneOf('mat', ['white', 'black'] as const, 'white'),
     featured: e.head.rank('featured').on,
     featuredOrder: e.head.rank('featured').order,
@@ -315,11 +351,13 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     status: e.head.optionalText('status'),
     formerly: e.head.items('formerly').map((f) => ({ slug: f.text('slug'), sheet: f.text('sheet') })),
     model: model(e),
-    ...videos(e),
+    ...moving,
+    ...cardOf(e, picture, moving.cardVideo),
     row: row(e),
     draft: e.head.flag('draft'),
     html: html(e, true),
-  }))
+  }
+  })
 
   const tools: Tool[] = entries(root, 'tools').map((e) => ({
     slug: e.slug,

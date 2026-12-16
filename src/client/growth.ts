@@ -10,15 +10,20 @@
 //   into a faint ground. The rules stay as the sections' dividers.
 // - A click on a line clears it, and the lines round it grow into its place; a click on open paper plants a seed.
 // - With a mouse, the folds under the pointer ease out while it rests or moves, and grow back once it moves on.
+// - Construction lines, a small easter egg (Gil, 15 Dec 2026): draw a loop on open paper with the mouse, or rest a
+//   finger there, and the Voronoi cells of the lines' own nodes show inside it as thin pencil lines. A few rounds of
+//   Lloyd relaxation even the nodes out, the cells fade, and the growth carries on. See EGG in src/lib/growth.ts.
 // The drawing sits under everything: words, cards and pictures sit over it. It pauses in a hidden tab. With reduced
 // motion it is drawn once each time it stops. Without scripts the page is as it was.
 import { GrowthClient } from '../../vendor/line-growth/src/worker/client'
 import { unpack, type FromRunner } from '../../vendor/line-growth/src/worker/runner'
 import type { GrowthParams, Strand } from '../../vendor/line-growth/src/growth/engine'
 import { flat, resample } from '../../vendor/line-growth/src/growth/geometry'
+import { Delaunay } from 'd3-delaunay'
 import { easeAround } from '../lib/relax'
+import { relaxAround } from '../lib/relax' // the easter egg's rounds
 import { startLens } from './lens'
-import { FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, PATH_SCALE, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
+import { EGG, FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, loopCircle, nodesWithin, PATH_SCALE, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
 
 const svgNs = 'http://www.w3.org/2000/svg'
 const TOOL = 'https://gil336699.github.io/line-growth/'
@@ -93,6 +98,10 @@ export function startGrowth(hero: HTMLElement): void {
   // the cursor's field: lines thicken and change colour where the pointer passes (src/client/lens.ts); not with
   // reduced motion
   const lens = reduced ? null : startLens(main, svg, () => strands, () => frames)
+  // Construction lines, the easter egg: the circle it shows, how many relaxation rounds are left, and where it is
+  let egg: { x: number; y: number; r: number; left: number; lastRound: number; phase: 'relax' | 'hold' | 'fade'; t0: number; until: number } | null = null
+  let drawing: [number, number][] | null = null // the loop being drawn with the mouse, in the canvas's px
+  let swallow = 0 // until when (ms) a click is the end of a drawn loop or a long press, and neither plants nor clears
 
   const seedRing = (x: number, y: number, r: number = FIELD.seedRadius): Strand => ({ closed: true, points: flat(resample(circle(x, y, r), true, FIELD.segment)) })
   const isRule = (i: number): boolean => {
@@ -192,6 +201,16 @@ export function startGrowth(hero: HTMLElement): void {
       if (r.moved || r.dropped) {
         strands = r.lines as Strand[]
         for (const i of r.touched) force.add(i)
+        changed = true
+      }
+    }
+    // the egg: one round of Lloyd relaxation inside its circle, at most every EGG.every ms, so it can be watched
+    if (egg?.phase === 'relax' && egg.left > 0 && now - egg.lastRound >= EGG.every) {
+      egg.lastRound = now
+      egg.left--
+      const r = relaxAround(strands, egg.x, egg.y, { radius: egg.r, rounds: 1, strength: EGG.strength, maxMove: EGG.maxMove, frame: canvas })
+      if (r.moved) {
+        strands = r.lines as Strand[]
         changed = true
       }
     }
@@ -433,6 +452,7 @@ export function startGrowth(hero: HTMLElement): void {
     step = 0
     brush = null
     force.clear()
+    endEgg()
     svg.replaceChildren()
   }
 
@@ -464,6 +484,10 @@ export function startGrowth(hero: HTMLElement): void {
 
   // a click on the paper clears a line or plants a seed; links, buttons, pictures and selected words keep their clicks
   main.addEventListener('click', (e) => {
+    if (performance.now() < swallow) { // the end of a drawn loop or a long press
+      swallow = 0
+      return
+    }
     // words too: a click on them is for reading or selecting (the first click of a double-click selects nothing yet)
     if (e.target instanceof Element && e.target.closest('a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage, h1, h2, h3, p, li, td, th, dt, dd, time, figcaption')) return
     if (String(getSelection() ?? '').length > 0) return
@@ -491,6 +515,10 @@ export function startGrowth(hero: HTMLElement): void {
       }
       pointer = [e.clientX, e.clientY]
       lens?.point(pointer) // the field follows the pointer even while the ease holds off after a click
+      if (drawing) { // no ease under a loop being drawn
+        brush = null
+        return
+      }
       if (hush && Math.hypot(e.clientX - hush[0], e.clientY - hush[1]) < FIELD.easeReach) return
       hush = null
       aim()
@@ -506,6 +534,139 @@ export function startGrowth(hero: HTMLElement): void {
     // scrolling moves the paper under a resting pointer
     addEventListener('scroll', () => { if (brush && !hush) aim() }, { passive: true })
   }
+
+  // ---------- Construction lines, the easter egg (EGG in src/lib/growth.ts) ----------
+  // over the lines and the cursor's field, under the words
+  const eggSvg = document.createElementNS(svgNs, 'svg')
+  eggSvg.classList.add('grow-egg')
+  eggSvg.setAttribute('aria-hidden', 'true')
+  ;(main.querySelector(':scope > .grow-lens') ?? svg).after(eggSvg)
+  eggSvg.innerHTML = '<defs><clipPath id="grow-egg-clip"><circle r="0"/></clipPath></defs>' +
+    '<g class="grow-egg-cells"><path clip-path="url(#grow-egg-clip)"/><circle class="grow-egg-ring"/><path class="grow-egg-cross"/></g>' +
+    '<path class="grow-egg-trace"/>'
+  const eggCells = eggSvg.querySelector<SVGGElement>('.grow-egg-cells')
+  const eggClip = eggSvg.querySelector<SVGCircleElement>('#grow-egg-clip circle')
+  const eggPath = eggCells?.querySelector<SVGPathElement>('path')
+  const eggRing = eggSvg.querySelector<SVGCircleElement>('.grow-egg-ring')
+  const eggCross = eggSvg.querySelector<SVGPathElement>('.grow-egg-cross')
+  const eggTrace = eggSvg.querySelector<SVGPathElement>('.grow-egg-trace')
+  let traced = 0 // how far the mouse has moved since its button went down
+  let traceD = ''
+
+  /** The Voronoi cells of every node near the circle, as one path; the circle's clip trims them. */
+  function cellsAround(x: number, y: number, r: number): string {
+    const reach = r + 14
+    const near = nodesWithin(strands, x, y, reach)
+    if (near.length < 6) return ''
+    return new Delaunay(near).voronoi([x - reach, y - reach, x + reach, y + reach]).render()
+  }
+
+  function startEgg(x: number, y: number, r: number) {
+    endEgg()
+    // with reduced motion the cells only show and fade: no rounds move the lines
+    egg = { x, y, r, left: reduced ? 0 : EGG.rounds, lastRound: 0, phase: 'relax', t0: performance.now(), until: 0 }
+    for (const c of [eggClip, eggRing]) {
+      c?.setAttribute('cx', String(x))
+      c?.setAttribute('cy', String(y))
+      c?.setAttribute('r', String(r))
+    }
+    eggCross?.setAttribute('d', `M${String(x - 5)} ${String(y)}h10M${String(x)} ${String(y - 5)}v10`)
+    main.dataset.egg = 'relax'
+    requestAnimationFrame(eggFrame)
+  }
+
+  function endEgg() {
+    egg = null
+    eggPath?.removeAttribute('d')
+    if (eggCells) eggCells.style.opacity = '0'
+    delete main.dataset.egg
+  }
+
+  function eggFrame(now: number) {
+    if (!egg) return
+    if (egg.phase === 'relax') {
+      if (!running) request() // a still canvas has no safe points of its own: make one
+      if (egg.left <= 0) {
+        egg.phase = 'hold'
+        egg.until = now + EGG.hold
+      }
+    } else if (egg.phase === 'hold' && now > egg.until) {
+      egg.phase = 'fade'
+      egg.until = now + EGG.fade
+    } else if (egg.phase === 'fade' && now > egg.until) {
+      endEgg()
+      return
+    }
+    main.dataset.egg = egg.phase
+    const shown = egg.phase === 'fade' ? Math.max(0, (egg.until - now) / EGG.fade) : Math.min(1, (now - egg.t0) / EGG.appear)
+    if (eggCells) eggCells.style.opacity = String(shown * shown * (3 - 2 * shown))
+    // the cells follow the nodes as they even out (still lines: drawn once)
+    if (!reduced || !eggPath?.hasAttribute('d')) eggPath?.setAttribute('d', cellsAround(egg.x, egg.y, egg.r))
+    requestAnimationFrame(eggFrame)
+  }
+
+  // the egg starts only on open paper: the same things keep their own presses as keep their clicks above
+  const ownClicks = 'a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage, h1, h2, h3, p, li, td, th, dt, dd, time, figcaption'
+  const paperXY = (e: PointerEvent): [number, number] => [e.clientX - (paperAt.left - sx), e.clientY - (paperAt.top - sy)]
+  main.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0 || (e.target instanceof Element && e.target.closest(ownClicks))) return
+    if (e.pointerType === 'mouse') {
+      // a loop drawn on open paper with the button held
+      e.preventDefault() // no words get selected while it is drawn
+      try {
+        main.setPointerCapture(e.pointerId)
+      } catch { /* a pointer the browser no longer knows */ }
+      const at = paperXY(e)
+      drawing = [at]
+      traced = 0
+      traceD = `M${at[0].toFixed(1)} ${at[1].toFixed(1)}`
+      eggTrace?.setAttribute('d', traceD)
+      eggTrace?.classList.remove('is-gone')
+    } else if (e.pointerType === 'touch') {
+      // a finger: a long press that stays put draws the circle round it; a finger that moves is scrolling
+      const at = paperXY(e), x0 = e.clientX, y0 = e.clientY, id = e.pointerId
+      let fired = false
+      const timer = window.setTimeout(() => {
+        fired = true
+        swallow = Infinity // until the finger lifts
+        startEgg(at[0], at[1], EGG.radius)
+      }, EGG.holdMs)
+      const end = (ev: PointerEvent) => {
+        if (ev.pointerId !== id) return
+        if (ev.type === 'pointermove' && (fired || Math.hypot(ev.clientX - x0, ev.clientY - y0) < EGG.still)) return
+        clearTimeout(timer)
+        if (fired) swallow = performance.now() + EGG.swallowMs
+        main.removeEventListener('pointermove', end)
+        main.removeEventListener('pointerup', end)
+        main.removeEventListener('pointercancel', end)
+      }
+      main.addEventListener('pointermove', end)
+      main.addEventListener('pointerup', end)
+      main.addEventListener('pointercancel', end)
+    }
+  })
+  main.addEventListener('pointermove', (e) => {
+    if (!drawing || e.pointerType !== 'mouse') return
+    const p = paperXY(e), q = drawing[drawing.length - 1] ?? p
+    const d = Math.hypot(p[0] - q[0], p[1] - q[1])
+    if (d < 2) return
+    traced += d
+    drawing.push(p)
+    traceD += `L${p[0].toFixed(1)} ${p[1].toFixed(1)}`
+    eggTrace?.setAttribute('d', traceD)
+  })
+  const finish = (e: PointerEvent) => {
+    if (!drawing || e.pointerType !== 'mouse') return
+    const pts = drawing
+    drawing = null
+    if (traced > 6) swallow = performance.now() + EGG.swallowMs // a drag, not a click
+    eggTrace?.classList.add('is-gone') // the pencil line fades; the compass circle takes its place if it was a loop
+    const c = loopCircle(pts)
+    if (c) startEgg(...c)
+  }
+  main.addEventListener('pointerup', finish)
+  main.addEventListener('pointercancel', finish)
+  main.addEventListener('contextmenu', (e) => { if (performance.now() < swallow) e.preventDefault() }) // a long press
 
   // a new size moves the sections, so the canvas starts again
   let timer = 0

@@ -298,6 +298,24 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .grow-lens { position: fixed; left: 0; top: 0; z-index: -1; pointer-events: none; }
 .grow-field path.is-gone { stroke-opacity: 0; transition: stroke-opacity 0.6s ease; } /* a cleared loop fades as the others grow in */
 @media (prefers-reduced-motion: reduce) { .grow-field path { transition: none; } }
+/* Construction lines, the easter egg (src/client/growth.ts): the Voronoi cells of the lines' nodes in thin grey pencil,
+   inside a dashed compass circle, over the lines and the cursor's field and under the words */
+.grow-egg { position: absolute; left: 0; top: 0; z-index: -1; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+.grow-egg :is(path, circle) { fill: none; stroke: var(--ink-2); stroke-width: 0.5; stroke-opacity: 0.55; }
+.grow-egg .grow-egg-cells { opacity: 0; }
+.grow-egg .grow-egg-ring { stroke-dasharray: 4 3; stroke-opacity: 0.66; }
+.grow-egg .grow-egg-cross { stroke-opacity: 0.66; }
+.grow-egg .grow-egg-trace { transition: stroke-opacity 0.4s ease; }
+.grow-egg .grow-egg-trace.is-gone { stroke-opacity: 0; }
+/* the field behind the pages without art (src/client/field.ts, agreed with Gil 15 Dec 2026): streamlets on About and
+   Journal, wing hairs on Tools and Contact, on a canvas fixed to the window under the words, with the home page's halo */
+.wrap.has-field { position: relative; isolation: isolate; }
+.field-bg { position: fixed; left: 0; top: 0; z-index: -1; pointer-events: none; }
+/* high contrast asks for plain paper: src/client/field.ts doesn't start, and this covers a switch mid-visit (QA, 15 Dec) */
+@media (forced-colors: active), (prefers-contrast: more) { .field-bg { display: none; } }
+/* .no too: sheet numbers in dark mode fell under 4.5:1 where a line crossed them (QA, 15 Dec 2026) */
+.wrap.has-field :is(h1, h2, h3, p, li, td, th, dt, dd, time, figcaption, .more, .no) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper); }
+.wrap.has-field :is(.tag, .card) { background: var(--paper); }
 /* the words keep clear of the lines: a paper halo round letters, as maps do over contours, and paper under labels */
 .wrap.has-growth :is(h1, h2, p, td, th, time, .more) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper); }
 .wrap.has-growth :is(.tag, .card, .hero-plate) { background: var(--paper); }
@@ -341,12 +359,23 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 .plate-tb > * + * { border-left: var(--rule) solid var(--line); }
 .plate-k { font: var(--step--1) var(--mono); color: var(--red); }
 .plate-size { font: var(--step--1) var(--mono); }
-.plate-go { margin-left: auto; }
+.plate-go { margin-left: auto; gap: var(--space-2xs); }
 .full-button {
   display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--space-xs);
   color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); text-decoration: none;
 }
-.full-button:hover { background: var(--ink); color: var(--paper); }
+/* Magnify turns the detail callout on (off by default, Gil 15 Dec 2026); detail.ts adds it, so it never shows without
+   the script that makes it work */
+.magnify-button {
+  display: inline-flex; align-items: center; min-height: var(--target); padding: 0 var(--space-xs);
+  font: var(--step-ui) var(--sans); color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); cursor: pointer;
+}
+.magnify-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* hover only where a pointer can hover: a touch screen keeps :hover on the last button tapped, so Magnify looked on
+   after a tap turned it off (QA, 15 Dec 2026) */
+@media (hover: hover) { .full-button:hover, .magnify-button:hover, .loop-toggle:hover { background: var(--ink); color: var(--paper); } }
+.magnify-button[hidden] { display: none; }
+@media (forced-colors: active) { .magnify-button[aria-pressed="true"] { forced-color-adjust: none; background: Highlight; color: HighlightText; } }
 /* in a row beside the model, laid out as the model's title block: the names on one row, Full size on the next, which
    takes the spare height (fullview.ts makes the block as tall as the model's) */
 @media (min-width: 40.0625rem) {
@@ -512,6 +541,18 @@ html.fv-open { overflow: hidden; }
 .card:hover .title { text-decoration: underline; }
 .card:has(.stretch:focus-visible) { outline: 2px solid var(--red); outline-offset: 3px; }
 .card .stretch:focus-visible { outline: none; }
+/* a card's loop (cardvideos.ts) lies over its picture in the same box, so the two line up; it fades in once it plays */
+.card .plate.has-loop { position: relative; }
+.card-video {
+  position: absolute; inset: var(--space-s); width: calc(100% - 2 * var(--space-s)); height: calc(100% - 2 * var(--space-s));
+  object-fit: contain; opacity: 0; transition: opacity 0.4s ease; pointer-events: none;
+}
+.card .plate.is-playing .card-video { opacity: 1; }
+.loop-toggle {
+  position: absolute; right: 0; bottom: 0; z-index: 2; min-height: var(--target); padding: 0 var(--space-xs);
+  font: var(--step--1) var(--mono); color: var(--ink); background: var(--paper); border: 0; border-top: var(--rule) solid var(--line); border-left: var(--rule) solid var(--line); cursor: pointer;
+}
+@media (prefers-reduced-motion: reduce) { .card-video { transition: none; } }
 .card-extra { padding-top: var(--space-xs); font-size: var(--step-ui); color: var(--ink-2); }
 .card-extra p { margin-bottom: var(--space-2xs); max-width: 44ch; }
 .card-extra .source { position: relative; z-index: 1; color: var(--ink); display: inline-flex; align-items: center; min-height: var(--target); }
@@ -777,7 +818,10 @@ html.fv-open { overflow: hidden; }
 /* a picture in a sheet's text gets the main picture's title block, and is never taller than 78 % of the window, so a long
    run of pictures stays short enough to scroll (QA, 12 Dec 2026: 29 were taller than a 1440 × 900 window) */
 .post-figure.has-tb .post-pic { display: flex; justify-content: center; border: var(--rule) solid var(--line); background: var(--mat); }
-.post-figure.has-tb .post-pic img { border: 0; max-height: 78vh; width: auto; height: auto; max-width: 100%; }
+/* the width comes from the img's width attribute (capped at the column), so the room is held before a lazy picture
+   loads; a picture taller than 78vh is fitted inside that room on the mat, not stretched (QA, 15 Dec 2026: width: auto
+   left them 0 × 0 until they loaded, and the text below jumped) */
+.post-figure.has-tb .post-pic img { border: 0; max-height: 78vh; height: auto; max-width: 100%; object-fit: contain; }
 .post > .prose { margin-left: 0; }
 
 /* ---------- journal as a revision log ---------- */
@@ -1035,8 +1079,11 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 .iso { display: none; }
 @media print {
   .zone-tick { display: none !important; }
-  .detail-layer, .plate-tb, .full-view, .model-key, .pack, .grow-field, .grow-lens, .grow-note { display: none; }
+  .card-video, .loop-toggle, .detail-layer, .plate-tb, .full-view, .model-key, .pack, .field-bg, .grow-egg, .grow-field, .grow-lens, .grow-note { display: none; }
   .wrap.has-growth > .sec.grows { border-top-color: var(--line); }
+  /* no lines on paper, so no paper halo round the letters: it made the PDFs about 3 times larger (QA, 15 Dec 2026).
+     :is(*, .more, .no) matches anything with the weight of a class, so this outranks the halo rules above */
+  .wrap:is(.has-field, .has-growth) :is(*, .more, .no) { text-shadow: none; }
   @page { size: A3 landscape; margin: 0; }
   :root {
     --page: #ffffff; --paper: #ffffff; --ink: #111111; --ink-2: #5c5c5c; --line: #111111; --hair: #d6d6d6; --red: #b3261e;

@@ -39,7 +39,7 @@ function Filters({ on }: { on: Filter }) {
 
 function WorkCard({ w, eager }: { w: Work; eager?: boolean }) {
   return (
-    <Card img={w.image} sheet={w.sheet} title={w.title} href={`/work/${w.slug}/`} end={FIELD_NAME[w.field]} status={w.status} mat={w.mat} eager={eager} />
+    <Card img={w.card} video={w.cardVideo} sheet={w.sheet} title={w.title} href={`/work/${w.slug}/`} end={FIELD_NAME[w.field]} status={w.status} mat={w.mat} eager={eager} />
   )
 }
 
@@ -154,7 +154,7 @@ function PackIndex({ c, filter }: { c: Content; filter: Filter }) {
             hidden={filter !== 'all' && w.field !== filter}
           >
             {/* the address waits in data-src for src/client/pack.ts: without scripts, browsers load even lazy pictures */}
-            <img data-src={plateOf(w.image.src)} alt="" width={PLATE.size} height={PLATE.size} loading="lazy" decoding="async" />
+            <img data-src={plateOf(w.card.src)} alt="" width={PLATE.size} height={PLATE.size} loading="lazy" decoding="async" />
           </a>
         ))}
       </div>

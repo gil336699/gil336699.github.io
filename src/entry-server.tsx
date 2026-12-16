@@ -1,12 +1,13 @@
 // Renders every page to HTML. Used by the build (scripts/prerender.mjs) and by npm run dev.
 import { renderToStaticMarkup } from 'react-dom/server'
 import { loadContent, type LoadOptions } from './lib/content'
+import { ogOf } from './lib/images'
 import { parkPool } from './park/pool'
 import { buildRoutes } from './routes'
 
 export { brokenLinks, contentFiles } from './lib/publish'
 export { hasLocation } from './lib/metadata'
-export { plateSource, PLATE as plateSpec, cardSource, CARD as cardSpec } from './lib/images' // lower case: react-refresh reads a capital as a component
+export { plateSource, PLATE as plateSpec, cardSource, CARD as cardSpec, ogSource, OG as ogSpec } from './lib/images' // lower case: react-refresh reads a capital as a component
 
 export interface RenderedPage {
   path: string
@@ -47,7 +48,8 @@ export function renderSite(contentRoot: string, options: LoadOptions = {}): Rend
       `<meta property="og:description" content="${esc(r.description)}">`,
       notFound ? '' : `<meta property="og:url" content="${esc(url)}">`,
       `<meta property="og:type" content="website">`,
-      r.image ? `<meta property="og:image" content="${esc(base + r.image)}">` : '',
+      // a copy made for shared links (1,200 px, on white), not the picture itself: see ogOf
+      r.image ? `<meta property="og:image" content="${esc(base + ogOf(r.image))}">` : '',
       `<meta name="twitter:card" content="${r.image ? 'summary_large_image' : 'summary'}">`,
     ].filter(Boolean).join('\n')
     // React adds a preload hint for the lead image at the top of the markup; it belongs in <head>.

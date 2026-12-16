@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { addresses, brokenLinks, contentFiles } from './publish'
-import { cardImage, cardSource, plateOf, plateSource } from './images'
+import { cardImage, cardSource, ogOf, ogSource, plateOf, plateSource } from './images'
 
 const page = (path: string, html: string) => ({ path, html })
 
@@ -35,6 +35,20 @@ describe('what the build publishes', () => {
     expect(plateSource('/content/work/a/seeds.jpg')).toBeNull()
     expect([...contentFiles([page('/work/', `<img src="${plate}">`), page('/work/a/', '')])]).toEqual([plate])
     expect(() => contentFiles([page('/work/', `<img src="${plateOf('/content/work/draft/x.jpg')}">`)])).toThrow(/belongs to a draft/)
+  })
+
+  it('makes and checks the picture for shared links, though the head writes it with the site’s address (QA, 15 Dec 2026)', () => {
+    const shared = ogOf('/content/work/a/seeds-card.jpg')
+    expect(shared).toBe('/content/work/a/seeds-card.jpg.og.jpg')
+    expect(ogSource(shared)).toBe('/content/work/a/seeds-card.jpg')
+    expect(ogSource('/content/work/a/seeds-card.jpg')).toBeNull()
+    const head = `<meta property="og:image" content="https://gil336699.github.io${shared}">`
+    expect(addresses(head)).toEqual([shared])
+    // the build makes it, because it is one of the files the page uses
+    expect([...contentFiles([page('/work/a/', head)])]).toEqual([shared])
+    // and a preview picture missing from dist/ is a broken link, as a missing <img> is
+    expect(brokenLinks([page('/work/a/', head)], () => false)).toEqual([`/work/a/: ${shared}`])
+    expect(() => contentFiles([page('/work/a/', head.replace('/work/a/', '/work/draft/'))])).toThrow(/belongs to a draft/)
   })
 
   it('gives a card a copy of its picture at most 800 px wide, and knows which picture it comes from (QA, 11 Dec 2026)', () => {

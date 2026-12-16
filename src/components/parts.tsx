@@ -2,6 +2,7 @@
 import { useId, type CSSProperties, type ReactNode } from 'react'
 import { cardImage, type Img } from '../lib/images'
 import type { Post } from '../lib/content'
+import type { Video } from '../lib/videos'
 import { formatDate } from '../lib/format'
 
 /** A short description that shows on hover and on keyboard focus, read out by screen readers too. */
@@ -111,8 +112,13 @@ export function PlateTb({ img }: { img: Img }) {
   )
 }
 
-/** A card: the picture on its mat, then a one-row title block. The title link covers the whole card. */
-export function Card({ img, sheet, title, href, end, status, mat = 'white', eager, extra }: {
+/**
+ * A card: the picture on its mat, then a one-row title block. The title link covers the whole card. A card with a
+ * video (Gil, 15 Dec 2026: "allow the preview to play looped video") keeps its picture, which is what shows without
+ * scripts, in print and with reduced motion; src/client/cardvideos.ts lays the silent loop over it while the card is on
+ * screen, and adds a Pause button.
+ */
+export function Card({ img, sheet, title, href, end, status, mat = 'white', eager, extra, video }: {
   img: Img
   sheet: string
   title: string
@@ -123,11 +129,16 @@ export function Card({ img, sheet, title, href, end, status, mat = 'white', eage
   mat?: 'white' | 'black'
   eager?: boolean
   extra?: ReactNode
+  video?: Video
 }) {
   return (
     <article className="card">
-      <div className={`plate mat-${mat}`}>
+      <div className={`plate mat-${mat}${video ? ' has-loop' : ''}`}>
         <Picture img={cardImage(img)} eager={eager} />
+        {video ? (
+          // the address waits in data-src, so a card off screen fetches nothing; the picture under it says what it is
+          <video className="card-video" data-src={video.src} width={video.width} height={video.height} muted loop playsInline preload="none" aria-hidden="true" tabIndex={-1} />
+        ) : null}
       </div>
       <div className="tag">
         <span className="no">{sheet}</span>

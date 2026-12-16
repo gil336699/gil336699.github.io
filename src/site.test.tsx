@@ -9,7 +9,8 @@ import { fillTemplate, renderSite } from './entry-server'
 import { loadContent } from './lib/content'
 import { ROOMS, cornerCopy } from './lib/keyplan'
 import { PRINT_INSET } from './lib/zones'
-import { cardSource } from './lib/images'
+import { cardSource, ogSource } from './lib/images'
+import { contentFiles } from './lib/publish'
 import { VIEW } from './park/svg'
 
 const root = resolve(import.meta.dirname, '..')
@@ -670,9 +671,49 @@ describe('the picture’s title block (board V-13, A, 9 Dec 2026)', () => {
   })
 })
 
+describe('pictures in a sheet’s text hold their room (QA, 15 Dec 2026)', () => {
+  it('keeps the width attribute, so a lazy picture is not 0 × 0 until it loads', () => {
+    const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+    const rule = /\.post-figure\.has-tb \.post-pic img \{([^}]*)\}/.exec(css)?.[1] ?? ''
+    expect(rule).toContain('object-fit: contain')
+    expect(rule).toContain('height: auto')
+    expect(rule).not.toMatch(/(^|[^-])width: auto/)
+  })
+})
+
+describe('the field behind About, Journal, Tools and Contact (QA, 15 Dec 2026)', () => {
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+  const print = css.slice(css.indexOf('@media print {'))
+  it('keeps a paper halo round sheet numbers too, so they stay readable where a line crosses them', () => {
+    const rule = /\.wrap\.has-field :is\(([^)]*)\) \{ text-shadow/.exec(css)?.[1] ?? ''
+    expect(rule.split(', ')).toContain('.no')
+  })
+  it('prints without the halo, which only kept letters clear of lines that are never printed', () => {
+    expect(print.slice(0, print.indexOf('@page'))).toContain('.wrap:is(.has-field, .has-growth) :is(*, .more, .no) { text-shadow: none; }')
+  })
+  it('stops asking for frames once the current is still, and wakes on a mouse move, a scroll or a resize (16 Dec 2026)', () => {
+    const field = readFileSync(join(root, 'src/client/field.ts'), 'utf8')
+    expect(field).toContain('const speed = drift ? driftSpeed(idle) : 0')
+    expect(field).toContain('field.step(dt, at, last, speed)')
+    expect(field).toContain('if (speed > 0 || (calmFor < 1.5 && idle < STILL.after + 1000)) wake()')
+    const scroll = field.slice(field.indexOf("addEventListener('scroll'"), field.indexOf("addEventListener('resize'"))
+    const resize = field.slice(field.indexOf("addEventListener('resize'"), field.indexOf("document.addEventListener('visibilitychange'"))
+    expect(scroll).toContain('stir()')
+    expect(resize).toContain('stir()')
+  })
+  it('leaves the paper plain with forced colours or more contrast', () => {
+    expect(css).toContain('@media (forced-colors: active), (prefers-contrast: more) { .field-bg { display: none; } }')
+    const field = readFileSync(join(root, 'src/client/field.ts'), 'utf8')
+    const start = field.slice(field.indexOf('export function startField'))
+    expect(start.indexOf("matchMedia('(forced-colors: active), (prefers-contrast: more)').matches) return")).toBeGreaterThan(-1)
+    expect(start.indexOf('(prefers-contrast: more)')).toBeLessThan(start.indexOf("createElement('canvas')"))
+  })
+})
+
 describe('link previews (QA, 11 Dec 2026)', () => {
   it('gives every page but the 404 a picture for shared links, a photo that the site has, never an SVG', () => {
     // 14 pages had none: the posts, the series pages, the indexes, About and Contact
+    const built = contentFiles(live.map((p) => ({ path: p.path, html: p.head })))
     for (const p of live) {
       const image = /<meta property="og:image" content="([^"]+)">/.exec(p.head)?.[1]
       if (p.path === '/404.html' || p.redirect) {
@@ -682,11 +723,19 @@ describe('link previews (QA, 11 Dec 2026)', () => {
       expect(image, p.path).toBeDefined()
       expect(image, p.path).not.toMatch(/\.svg$/i)
       expect(p.head, p.path).toContain('<meta name="twitter:card" content="summary_large_image">')
-      expect(existsSync(join(root, (image ?? '').replace(/^https:\/\/[^/]+\//, ''))), image).toBe(true)
+      // a copy the build makes for shared links (1,200 px JPEG on white), from a picture the site has (QA, 15 Dec 2026)
+      const path = (image ?? '').replace(/^https:\/\/[^/]+/, '')
+      expect(ogSource(path), image).not.toBeNull()
+      expect(existsSync(join(root, decodeURI(ogSource(path) ?? ''))), image).toBe(true)
+      expect(built.has(decodeURI(path)), image).toBe(true)
     }
     // a post with photos is shown by its first one, not by a diagram
     const penholder = live.find((p) => p.path === '/journal/2026-12-10-the-penholder-that-snapped/')
     expect(penholder?.head).toContain('/content/journal/2026-12-10-the-penholder-that-snapped/penholder.jpg')
+    // a sheet is shared by its card, the close cut picked for it, not by a grid of several works (QA, 15 Dec 2026)
+    const thesis = live.find((p) => p.path === '/work/eesbs-thesis/')
+    const shared = /<meta property="og:image" content="([^"]+)">/.exec(thesis?.head ?? '')?.[1]
+    expect(shared).toBe('https://gil336699.github.io/content/work/eesbs-thesis/eesbs-thesis-card.jpg.og.jpg')
   })
 })
 
@@ -954,3 +1003,43 @@ describe('home page QA round (14 Dec 2026)', () => {
   })
 })
 
+describe('previews and the detail callout (Gil, 15 Dec 2026)', () => {
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+  const detail = readFileSync(join(root, 'src/client/detail.ts'), 'utf8')
+  const loops = readFileSync(join(root, 'src/client/cardvideos.ts'), 'utf8')
+
+  it('keeps the detail callout off until Magnify turns it on, for every picture at once', () => {
+    expect(detail).toContain('let on = detailsOn(stored, location.hash)')
+    expect(detail).toContain("p.plate.classList.toggle('can-zoom', on && Boolean(m.k))")
+    expect(detail).toContain('if (!on || !m.k) return')
+    expect(detail).toContain("if (e.pointerType === 'touch' || !on) return")
+    expect(detail).toContain("p.button?.addEventListener('click', toggle)")
+    expect(detail).toContain("localStorage.setItem(DETAILS_KEY, on ? 'on' : 'off')")
+    expect(css).toContain('.magnify-button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }')
+    // a touch screen keeps :hover on the last button tapped: the buttons' hover looks only where a pointer hovers
+    expect(css).toContain('@media (hover: hover) { .full-button:hover, .magnify-button:hover, .loop-toggle:hover { background: var(--ink); color: var(--paper); } }')
+    expect(css).not.toMatch(/^\.(full-button|magnify-button|loop-toggle):hover/m)
+    // where a picture can't be magnified on this screen the button is left out, not greyed out with a reason a touch
+    // screen never shows (QA, 15 Dec 2026)
+    expect(detail).toContain('p.button.hidden = !m.k')
+    expect(detail).not.toContain('disabled')
+    expect(css).toContain('.magnify-button[hidden] { display: none; }')
+    // the button comes from the script, so a page without scripts shows no button that does nothing
+    expect(live.some((p) => p.html.includes('magnify-button'))).toBe(false)
+  })
+
+  it('lays a card’s loop over its picture, fetched only on screen, with a Pause that holds every loop', () => {
+    const home = live.find((p) => p.path === '/')?.html ?? ''
+    const markup = /<div class="plate mat-[a-z]+ has-loop"><img [^>]+><video class="card-video" data-src="[^"]+\.mp4"[^>]*>/.exec(home)?.[0] ?? ''
+    expect(markup, 'a card with a loop on the home page').not.toBe('')
+    expect(markup).toContain('preload="none"')
+    expect(markup).toContain('aria-hidden="true"')
+    expect(/<video [^>]*>/.exec(markup)?.[0]).not.toMatch(/ src="/)
+    expect(loops).toContain('if (!plan.autoplay) return')
+    expect(loops).toContain('{ threshold: 0.5 }')
+    expect(loops).toContain("v.addEventListener('playing', () => plate.classList.add('is-playing'))")
+    expect(loops).toContain("localStorage.setItem(KEY, held ? 'paused' : 'playing')")
+    expect(css).toContain('.card .plate.is-playing .card-video { opacity: 1; }')
+    expect(css).toMatch(/\.card-video, \.loop-toggle, \.detail-layer, \.plate-tb,/)
+  })
+})

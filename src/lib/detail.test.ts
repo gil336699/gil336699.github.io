@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { DETAIL_PINS, addPin, detailScale, letterPins, nextLetter, type Circle, pinsFromHash, pinsToHash, placeDetail, scaleText } from './detail'
+import { DETAIL_PINS, addPin, detailScale, detailsOn, letterPins, nextLetter, type Circle, pinsFromHash, pinsToHash, placeDetail, scaleText } from './detail'
 
 describe('the detail callout (board V-13, A)', () => {
   it('enlarges up to 4 : 1 in half steps, never past the file’s own pixels', () => {
@@ -112,5 +112,15 @@ describe('the detail callout (board V-13, A)', () => {
     expect(letterPins(pinsFromHash('#details=0:0.1,0.1;0:0.2,0.2,A')).map((p) => p.letter)).toEqual(['B', 'A'])
     // a letter twice: the second gets a free one
     expect(letterPins(pinsFromHash('#details=0:0.1,0.1,A;0:0.2,0.2,A')).map((p) => p.letter)).toEqual(['A', 'B'])
+  })
+})
+
+describe('Magnify (Gil, 15 Dec 2026: off by default)', () => {
+  it('starts off, unless the visitor turned it on or the address carries pins', () => {
+    expect(detailsOn(null, '')).toBe(false)
+    expect(detailsOn('off', '')).toBe(false)
+    expect(detailsOn('on', '')).toBe(true)
+    expect(detailsOn(null, pinsToHash([{ picture: 0, fx: 0.5, fy: 0.5 }]))).toBe(true)
+    expect(detailsOn(null, '#details=')).toBe(false)
   })
 })

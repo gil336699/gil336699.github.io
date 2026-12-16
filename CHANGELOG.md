@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.27.0 2026-12-16
+
+- **About and Contact get a school of fish behind the page.** The cursor pulls them, a click on open paper switches it to push, one shark hunts, and it all goes still 5 s after you stop. On a phone a tap on open paper scatters them.
+- **Journal and Tools keep their field and gain a note line saying what it is:** flow lining up cells on Journal, wing hairs on Tools.
+- **On every background, drawing a loop on open paper shows what the simulation runs on:** the line's cells on the home page, the seeds and their cells on the field pages, and each fish's 7 neighbours on About and Contact.
+- The boids pages load only what they need (29 kB of script instead of 57 kB), and every background costs nothing once still.
+
 ## 0.26.0 2026-12-16
 
 - **Fifteen new sheets from review R-1 (Round B).** Medical: M-136 Endoscopic pituitary surgery, step by step (the nine steps Gil drew for Surgical Illustration 2 in 2022, led by the painted plate of steps 7 and 8), M-137 Reactive astrocytes, acid and Asic1 (a graphical abstract for a manuscript in preparation), M-138 PAR-binding protein screen (the graphical abstract published in Nucleic Acids Research in 2025, with an earlier workflow option) and M-139 Plum blossom cover concept (noting that part of it was made with Adobe Firefly). Design: D-213 INSANE comic pages (Gil's 2025 and 2026 pages for a comic book by medical illustrators sold at the AMI annual meeting), D-214 Science stickers, D-215 GiL tag and D-216 Bioreactor room. Fun: F-421 Reaction-diffusion eye, F-422 iPad paintings, F-423 Skid-steer loader, F-424 Dendrites on purple, F-425 Edge-wave dish (with its 3D model), F-426 Tangles and F-427 Dual-network scaffold (crediting DoubleMesh).

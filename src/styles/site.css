@@ -316,6 +316,10 @@ html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; trans
 /* .no too: sheet numbers in dark mode fell under 4.5:1 where a line crossed them (QA, 15 Dec 2026) */
 .wrap.has-field :is(h1, h2, h3, p, li, td, th, dt, dd, time, figcaption, .more, .no) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper); }
 .wrap.has-field :is(.tag, .card) { background: var(--paper); }
+/* the background's note line under the intro (field and boids, 16 Dec 2026): what it is and what a click does, set
+   like the home page's .grow-note; no paper, no note */
+.field-note { margin: var(--space-s) 0 0; font: var(--step--1) var(--mono); color: var(--ink-2); text-wrap: balance; }
+@media (forced-colors: active), (prefers-contrast: more) { .field-note { display: none; } }
 /* the words keep clear of the lines: a paper halo round letters, as maps do over contours, and paper under labels */
 .wrap.has-growth :is(h1, h2, p, td, th, time, .more) { text-shadow: 0 0 2px var(--paper), 0 0 4px var(--paper), 0 0 6px var(--paper); }
 .wrap.has-growth :is(.tag, .card, .hero-plate) { background: var(--paper); }
@@ -1091,7 +1095,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 .iso { display: none; }
 @media print {
   .zone-tick { display: none !important; }
-  .card-video, .loop-toggle, .detail-layer, .plate-tb, .full-view, .model-key, .pack, .field-bg, .grow-egg, .grow-field, .grow-lens, .grow-note { display: none; }
+  .card-video, .loop-toggle, .detail-layer, .plate-tb, .full-view, .model-key, .pack, .field-bg, .field-note, .grow-egg, .grow-field, .grow-lens, .grow-note { display: none; }
   .wrap.has-growth > .sec.grows { border-top-color: var(--line); }
   /* no lines on paper, so no paper halo round the letters: it made the PDFs about 3 times larger (QA, 15 Dec 2026).
      :is(*, .more, .no) matches anything with the weight of a class, so this outranks the halo rules above */

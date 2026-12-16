@@ -5,9 +5,10 @@ import { lookFor } from './fieldpages'
 const look = { ...LOOKS.stream, spacing: 12 } // a coarser paper keeps the tests quick
 
 describe('the field behind the pages without art (agreed with Gil 15 Dec 2026)', () => {
-  it('gives the reading pages streamlets and Tools and Contact hairs, and no other page a field', () => {
-    for (const p of ['/about/', '/about', '/about/index.html', '/journal/']) expect(lookFor(p)).toBe('stream')
-    for (const p of ['/tools/', '/contact/', '/contact/index.html']) expect(lookFor(p)).toBe('hair')
+  it('gives Journal streamlets, Tools hairs, About and Contact the school of fish (16 Dec 2026), and no other page any', () => {
+    for (const p of ['/journal/', '/journal', '/journal/index.html']) expect(lookFor(p)).toBe('stream')
+    for (const p of ['/tools/', '/tools/index.html']) expect(lookFor(p)).toBe('hair')
+    for (const p of ['/about/', '/about', '/about/index.html', '/contact/', '/contact/index.html']) expect(lookFor(p)).toBe('boids')
     for (const p of ['/', '/index.html', '/work/', '/journal/2026-12-05-starting-this-site/', '/work/m-101/', '/404.html']) expect(lookFor(p)).toBeNull()
   })
 

@@ -9,9 +9,14 @@
 //   stop (STILL in src/lib/field.ts), and once the lines settle no more frames are asked for. A move or scroll wakes it.
 // - With reduced motion it is drawn once, still, and the cursor leaves it alone. Without scripts the page is plain,
 //   and so it is with forced colours or more contrast.
+// - One mono note line under the intro says what it is, as on the home page and the boids pages (16 Dec 2026).
+// - The easter egg, as on the home page and the boids pages: a loop drawn on open paper (or a finger held still) opens
+//   a dashed compass circle that shows the seeds the field lives on, each in its own Voronoi cell.
 import { LOOKS, STILL, SeedField, driftSpeed, type Look } from '../lib/field'
 import { bucket, swell } from '../lib/lens'
-import { houseRed } from './lens'
+import { houseColour, houseRed } from './lens'
+import { Delaunay } from 'd3-delaunay'
+import { EGG, loopCircle } from '../lib/egg'
 
 const TINTS = 8
 const WIDTHS = 24 // swell steps a frame strokes
@@ -37,6 +42,15 @@ export function startField(main: HTMLElement, name: Look): void {
   main.classList.add('has-field')
   main.prepend(canvas) // first, and under everything
   let red = houseRed(main)
+  let grey = houseColour(main, '--ink-2')
+
+  // one mono note line, as on the home page and the boids pages: what this is, and what the cursor does
+  const NOTE = (name === 'hair' ? 'Wing hairs: each cell points where its neighbours point, as on a fly\u2019s wing.' : 'Flow lines up cells: each cell points where its neighbours point.') +
+    (fine && !reduced ? ' Your path turns them.' : '')
+  const note = document.createElement('p')
+  note.className = 'field-note'
+  note.textContent = NOTE
+  ;(main.querySelector('h1 ~ p, p') ?? main).after(note)
 
   // where the paper sits in the page, kept from layout and scroll events so a frame never reads the layout
   const geo = { left: 0, top: 0, w: 0, h: 0 }
@@ -74,6 +88,81 @@ export function startField(main: HTMLElement, name: Look): void {
     p.moveTo(tx - L * (ux * C - uy * S), ty - L * (uy * C + ux * S))
     p.lineTo(tx, ty)
     p.lineTo(tx - L * (ux * C + uy * S), ty - L * (uy * C - ux * S))
+  }
+
+  // the egg: the circle and its cells in paper px, so they scroll with the page; the loop's trace in window px
+  let egg: { x: number; y: number; r: number; t: number; cells: Path2D; dots: Path2D } | null = null
+  let trace: [number, number][] = []
+  let traceFade = 0
+  function startEgg(wx: number, wy: number, r: number) {
+    if (!field) return
+    const cx = wx - (geo.left - sx), cy = wy - (geo.top - sy), m = r + 2 * look.spacing
+    const [lo, hi] = field.range(cy - m, cy + m)
+    const near: number[] = [], dots = new Path2D()
+    for (let i = lo; i < hi; i++) {
+      const x = field.pts[2 * i] ?? 0, y = field.pts[2 * i + 1] ?? 0
+      if (Math.abs(x - cx) > m) continue
+      near.push(x, y)
+      if ((x - cx) ** 2 + (y - cy) ** 2 < r * r) {
+        dots.moveTo(x + 0.8, y)
+        dots.arc(x, y, 0.8, 0, Math.PI * 2)
+      }
+    }
+    if (near.length < 6) return
+    const cells = new Path2D()
+    new Delaunay(Float64Array.from(near)).voronoi([cx - r - 1, cy - r - 1, cx + r + 1, cy + r + 1]).render(cells)
+    egg = { x: cx, y: cy, r, t: performance.now(), cells, dots }
+    note.textContent = 'Inside the circle: the seeds the field lives on, each in its own cell.'
+    stir()
+  }
+  function drawEgg(ox: number, oy: number) {
+    if (!ctx) return
+    const now = performance.now(), [h, s, l] = grey
+    const ink2 = (a: number) => `hsl(${h.toFixed(0)} ${s.toFixed(0)}% ${l.toFixed(0)}% / ${a.toFixed(3)})`
+    ctx.save()
+    ctx.lineWidth = 0.5
+    if (trace.length > 1) {
+      const a = traceFade ? Math.max(0, 1 - (now - traceFade) / 400) : 1
+      if (a <= 0) trace = []
+      else {
+        ctx.strokeStyle = ink2(0.55 * a)
+        ctx.beginPath()
+        trace.forEach(([x, y], k) => (k ? ctx.lineTo(x, y) : ctx.moveTo(x, y)))
+        ctx.stroke()
+      }
+    }
+    if (egg) {
+      const t = now - egg.t, total = EGG.appear + EGG.hold + EGG.fade
+      if (t > total) {
+        egg = null
+        note.textContent = NOTE
+      } else {
+        const a = t < EGG.appear ? t / EGG.appear : t < EGG.appear + EGG.hold ? 1 : 1 - (t - EGG.appear - EGG.hold) / EGG.fade
+        const { x, y, r } = egg
+        ctx.translate(ox, oy)
+        ctx.strokeStyle = ink2(0.36 * a)
+        ctx.setLineDash([4, 3])
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.stroke()
+        ctx.setLineDash([])
+        ctx.beginPath()
+        ctx.moveTo(x - 5, y)
+        ctx.lineTo(x + 5, y)
+        ctx.moveTo(x, y - 5)
+        ctx.lineTo(x, y + 5)
+        ctx.stroke()
+        ctx.beginPath()
+        ctx.arc(x, y, r, 0, Math.PI * 2)
+        ctx.clip()
+        ctx.lineWidth = 0.4
+        ctx.strokeStyle = ink2(0.34 * a)
+        ctx.stroke(egg.cells)
+        ctx.fillStyle = ink2(0.5 * a)
+        ctx.fill(egg.dots)
+      }
+    }
+    ctx.restore()
   }
 
   function draw() {
@@ -151,6 +240,7 @@ export function startField(main: HTMLElement, name: Look): void {
       ctx.strokeStyle = `hsl(${(hue + (HUES[t] ?? 0)).toFixed(0)} ${sat.toFixed(0)}% ${(light + (LIGHTS[t] ?? 0)).toFixed(0)}% / ${alpha.toFixed(3)})`
       ctx.stroke(p)
     }
+    if (egg || trace.length) drawEgg(ox, oy)
   }
 
   // the loop: a step when the field moves, a draw when anything changed (a scroll draws every frame, so the lines
@@ -182,12 +272,14 @@ export function startField(main: HTMLElement, name: Look): void {
       calmFor = r.busy < 1 ? calmFor + dt : 0
       dirty = true
     }
+    if (egg || trace.length) dirty = true // the circle fades on its own clock
     if (dirty) {
       draw()
       dirty = false
     }
     // on while the current moves or the lines still turn toward it; a second after it stops, still whatever is left
     if (speed > 0 || (calmFor < 1.5 && idle < STILL.after + 1000)) wake()
+    else if (egg || trace.length) wake()
   }
   function wake() {
     if (running) return
@@ -219,6 +311,7 @@ export function startField(main: HTMLElement, name: Look): void {
   })
   matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
     red = houseRed(main)
+    grey = houseColour(main, '--ink-2')
     dirty = true
     wake()
   })
@@ -233,6 +326,67 @@ export function startField(main: HTMLElement, name: Look): void {
       win = null
       stir()
     })
+  }
+
+  // the egg: a loop drawn on open paper with the mouse, or a finger held still, as on the home page
+  const OWN = 'a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage'
+  const TEXT = 'h1, h2, h3, p, li, dt, dd, td, th, time, figcaption'
+  /** Open paper: not on a control or a picture, and not on a visible line of text (6 px round it). */
+  const paperAt = (e: PointerEvent) => {
+    if (!(e.target instanceof Node) || !main.contains(e.target)) return false
+    const el = e.target instanceof Element ? e.target : e.target.parentElement
+    if (el?.closest(OWN)) return false
+    const t = el?.closest(TEXT)
+    if (!t) return true
+    const r = document.createRange(), w = document.createTreeWalker(t, NodeFilter.SHOW_TEXT)
+    for (let n = w.nextNode(); n; n = w.nextNode()) {
+      const p = n.parentElement
+      if (!n.nodeValue?.trim() || !p || p.closest('.tip, [role=tooltip], [hidden]')) continue // a hidden tooltip has boxes too
+      if (typeof p.checkVisibility === 'function' && !p.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
+      r.selectNodeContents(n)
+      for (const q of r.getClientRects()) if (e.clientX >= q.left - 6 && e.clientX <= q.right + 6 && e.clientY >= q.top - 6 && e.clientY <= q.bottom + 6) return false
+    }
+    return true
+  }
+  let downAt: [number, number] = [0, 0]
+  let holdTimer = 0
+  if (!reduced) {
+    main.addEventListener('pointerdown', (e) => {
+      downAt = [e.clientX, e.clientY]
+      if (!paperAt(e)) return
+      if (e.pointerType === 'mouse' && e.button === 0) {
+        trace = [[e.clientX, e.clientY]]
+        traceFade = 0
+      } else if (e.pointerType !== 'mouse') {
+        clearTimeout(holdTimer)
+        const [x0, y0] = downAt
+        holdTimer = window.setTimeout(() => { if (Math.hypot(downAt[0] - x0, downAt[1] - y0) < EGG.still) startEgg(x0, y0, EGG.radius) }, EGG.holdMs)
+      }
+    })
+    addEventListener('pointermove', (e) => {
+      if (e.pointerType !== 'mouse') {
+        downAt = [e.clientX, e.clientY]
+        return
+      }
+      if (trace.length && !traceFade && e.buttons & 1) {
+        trace.push([e.clientX, e.clientY])
+        dirty = true
+        wake()
+      }
+    })
+    const up = (e: PointerEvent) => {
+      clearTimeout(holdTimer)
+      if (e.pointerType !== 'mouse' || !trace.length || traceFade) return
+      const c = loopCircle(trace)
+      traceFade = performance.now()
+      if (c) startEgg(c[0], c[1], c[2])
+      else {
+        dirty = true
+        wake()
+      }
+    }
+    addEventListener('pointerup', up)
+    addEventListener('pointercancel', up)
   }
 
   // a new size moves the paper, so the seeds start again

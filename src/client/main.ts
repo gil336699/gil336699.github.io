@@ -5,7 +5,8 @@
 // model it also loads the viewer (with three.js) as its own file, only when the model comes into view, and on a
 // sheet with videos it plays them (src/client/videos.ts). On the work index it packs the plates (src/client/pack.ts),
 // and on the home page it loads the growth line (src/client/growth.ts) as its own file once the page has drawn; on
-// About, Journal, Tools and Contact it loads their field background (src/client/field.ts) the same way.
+// Journal and Tools it loads their field background (src/client/field.ts) the same way, and on About and Contact
+// their school of fish (src/client/boids.ts).
 // It also slides any tooltip that would run off the window back in (src/client/tips.ts).
 // Everything else is plain HTML.
 import { cornerCopy, parkForPage } from '../lib/keyplan'
@@ -235,14 +236,16 @@ function setUpGrowth() {
 }
 setUpGrowth()
 
-// ---- the field behind the pages without art (src/client/field.ts): its own file, loaded after the page has drawn ----
+// ---- the background of the pages without art: the field (src/client/field.ts) or the school of fish
+// (src/client/boids.ts), each its own file, loaded after the page has drawn ----
 function setUpField() {
   const look = lookFor(location.pathname)
   const main = document.querySelector<HTMLElement>('main')
   if (!look || !main) return
   const go = () =>
     setTimeout(() => {
-      import('./field').then((m) => m.startField(main, look)).catch(() => undefined) // no field: the page is as it was
+      if (look === 'boids') import('./boids').then((m) => m.startBoids(main, location.pathname.startsWith('/about') ? 'about' : 'contact')).catch(() => undefined)
+      else import('./field').then((m) => m.startField(main, look)).catch(() => undefined) // no background: the page is as it was
     }, 150)
   if (document.readyState === 'complete') go()
   else addEventListener('load', go, { once: true })

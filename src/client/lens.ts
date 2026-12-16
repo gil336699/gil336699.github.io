@@ -18,8 +18,12 @@ export interface Lens {
 
 /** The house red as hue, saturation and lightness, read from the page so dark mode gets its own red. */
 export function houseRed(main: HTMLElement): [number, number, number] {
+  return houseColour(main, '--red')
+}
+/** A house colour (--red, --ink, --ink-2, --paper) as hue, saturation and lightness, read from the page. */
+export function houseColour(main: HTMLElement, name: string): [number, number, number] {
   const probe = document.createElement('span')
-  probe.style.color = 'var(--red)'
+  probe.style.color = `var(${name})`
   main.append(probe)
   const m = getComputedStyle(probe).color.match(/[\d.]+/g)?.map(Number) ?? [179, 38, 30]
   probe.remove()

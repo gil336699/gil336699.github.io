@@ -232,7 +232,7 @@ Add `top: true` to one video to play it at the top of the sheet in the picture's
 | Work | `sheet`, `title`, `field` (medical, design, fun or studio), `kind`, `image`, `alt`, `summary` | `featured` (true, or 1, 2, 3 … to set the order in Selected work; numbered ones come first), `lead` (the home page plate, one only), `status` (a line such as "Published, Advanced Science 2024" or "Concept, not used", shown as its own row on the card), `formerly` (a list of `slug` and `sheet` for sheets merged into this one; each old address gets a page that sends readers here, kept out of the sitemap, and its sheet number stays taken), `mat` (white or black, default white), `year`, `credit`, `model` (a GLB made with `npm run model`), `row` (true puts the picture beside the model, in one row), `videos` (a list, each with `file`, `poster`, `title` and `alt`, `top: true` on at most one, and `card: true` on at most one to play it on the card, made with `npm run video`), `card` with `cardAlt` (the card's own picture, often a close 4:3 cut), `cardLoop` with `cardPoster` and `cardAlt` (a loop made for the card only), `draft`. A card shows only one of these; else the card video's poster, else `image` (0.24.0) |
 | Tool | `sheet`, `title`, `summary`, `url`, `repo`, `version`, `image`, `alt` | `featured` (first four show on the home page) |
 | Journal entry | `title`, `date` (YYYY-MM-DD), `topic`, `summary` | `cover` with `coverAlt`, `draft` |
-| `content/pages/about.md`, `contact.md` | `sheet`, `title` | |
+| `content/pages/about.md`, `contact.md` | `sheet`, `title` | `portrait` with `portraitAlt` (About only: a photo beside the title, framed with a title block; 0.25.0) |
 
 Pictures, models and videos must sit in the same folder as their `index.md`.
 

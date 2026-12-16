@@ -38,6 +38,16 @@ const head = (sheet: string, extra = '') =>
   `sheet: ${sheet}\ntitle: A work\nfield: medical\nkind: Figure\nimage: ./pic.png\nalt: A picture\nsummary: One line${extra}`
 
 describe('loading content', () => {
+  it('reads the About page’s portrait with its size, and asks for a description (Gil, 16 Dec 2026)', () => {
+    file('pages/me.png', PNG)
+    file('pages/about.md', '---\nsheet: A-800\ntitle: About\nportrait: ./me.png\nportraitAlt: Gil smiling\n---\nAbout me.\n')
+    expect(loadContent(root).pages.about.portrait).toEqual({ src: '/content/pages/me.png', alt: 'Gil smiling', width: 1, height: 1 })
+    file('pages/about.md', '---\nsheet: A-800\ntitle: About\nportrait: ./me.png\n---\nAbout me.\n')
+    expect(() => loadContent(root)).toThrow('content/pages/about.md: the portrait ./me.png needs a description in portraitAlt')
+    file('pages/about.md', '---\nsheet: A-800\ntitle: About\n---\nAbout me.\n')
+    expect(loadContent(root).pages.about.portrait).toBeUndefined()
+  })
+
   it('reads a sheet’s videos in order, and names a list written wrong', () => {
     work('a', head('M-101', '\nvideos:\n  - file: ./cut.mp4\n    poster: ./pic.png\n    title: Coronal cut\n    alt: A brain cut front to back'))
     file('work/a/cut.mp4', mp4({ seconds: 13.2 }))

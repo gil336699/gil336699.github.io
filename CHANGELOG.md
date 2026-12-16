@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.25.0 2026-12-16
+
+- **New pictures from Gil's iPad and Claude's work folder.** Gil marked a printed review (R-1) on his iPad, and these went up: F-401 shows the render of the holder he actually printed, the reprint that came out whole, the overhang test coupon and the concept sketch; F-402 adds an orbit render, the shadow photo and the "How it was grown" explainer; F-403 its sea-slug-colour renders; F-410 the Voronoi Lab colour disc, the lacewing wing before and after, and a cell grid; F-414 two flow fields from 2025; F-415 the same growth on a glass ring, a comparison with a real brain from MRI and the ring's key frames; D-204 the first candle sketch; D-206 the 3D render made for the Conn Lectureship; F-418 two weaving patterns, four marks and a short Cinema 4D loop.
+- **Two sheets grow.** F-417 is now Rat and mouse studies, led by a white rat, with a signed ink sketch and three side views. F-411 is now Reaction-diffusion studies, with two rosettes from the same week and a green maze from 2026.
+- **Fewer, stronger sheets.** D-208, D-209, D-201 and M-116 are taken down. M-129, the mitochondrion line study, now sits on M-128 (Neuron and mitochondrion line studies), and F-416's test coupon on F-401; both old addresses send readers to the sheet they joined.
+- **D-206's card has no AI art.** It shows the top of the Haifan Lin poster; the Goedert poster, whose portrait is AI-made, stays on the sheet with its note.
+- **D-211 is a bench.** It leads with the dimensioned BenchDesign drawing, rendered sharp, and the old drawing with a stray box in its end view is gone.
+- **Gil's portrait on About.** The About title has his studio portrait beside it, framed with a title block like a sheet's picture, and set under the title on a phone. A page's `portrait` must come with a description in `portraitAlt`, or the build stops.
+
 ## 0.24.0 2026-12-16
 
 - **Cards show one piece, close up.** 38 cards that showed a grid, a collage, a poster full of text or a whole small sheet now show one piece or a close 4:3 cut of the best picture: for example M-107's blue paper-cut head, M-114's mouse brains, D-206's Goedert poster, F-410 inside the gold vein panel and S-507's drawing "Hiding". Each card has its own description for screen readers. The packed plates on the work index use the same pictures. Gil approved the picks from a printed pick sheet.

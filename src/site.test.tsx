@@ -1,5 +1,5 @@
 // Renders the real site from content/ and checks every page the way a visitor or a search engine would.
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -766,6 +766,15 @@ describe('the remaining QA items (12 Dec 2026)', () => {
     expect(page('/about/')).toMatch(/<h1>About<\/h1><div class="lede"><p>I(’|'|&#x27;)m Gil Chen, /)
   })
 
+  it('shows Gil’s portrait beside the About title, framed with a title block, and copies the photo (16 Dec 2026)', () => {
+    const about = page('/about/')
+    expect(about).toMatch(/<div class="about-head"><header class="page-head">.*<\/header><figure class="portrait"><div class="portrait-pic"><img src="\/content\/pages\/gil-chen-portrait\.jpg" alt="Gil Chen, smiling, [^"]+" width="960" height="1200"/s)
+    expect(about).toContain('<figcaption class="plate-tb"><span class="plate-k">Portrait</span><span>Gil Chen</span></figcaption>')
+    expect(contentFiles(live.map((p) => ({ path: p.path, html: p.html })))).toContain('/content/pages/gil-chen-portrait.jpg')
+    expect(css).toMatch(/\.about-head \{ display: grid; grid-template-columns: minmax\(0, 1fr\) clamp\(9rem, 20vw, 14rem\);/)
+    expect(css).toContain('@media (max-width: 40rem) {\n  .about-head { grid-template-columns: minmax(0, 1fr); }')
+  })
+
   it('lets a Contact address wrap only after a slash or before an @', () => {
     expect(page('/contact/')).toContain('makerworld.com/<wbr/>en/<wbr/>@user_3823799705')
     expect(css).toContain('table.rev.contact td a { text-decoration: underline; overflow-wrap: break-word;')
@@ -803,6 +812,7 @@ describe('the three-reviewer round (12 Dec 2026)', () => {
       for (const sub of ['work/a', 'pages']) mkdirSync(join(dir, sub), { recursive: true })
       writeFileSync(join(dir, 'site.yaml'), readFileSync(join(root, 'content', 'site.yaml'), 'utf8'))
       for (const name of ['about', 'contact']) writeFileSync(join(dir, 'pages', `${name}.md`), readFileSync(join(root, 'content', 'pages', `${name}.md`), 'utf8'))
+      copyFileSync(join(root, 'content', 'pages', 'gil-chen-portrait.jpg'), join(dir, 'pages', 'gil-chen-portrait.jpg'))
       const sheet = (featured: string) => `---\nsheet: M-101\ntitle: A\nfield: medical\nkind: K\nsummary: S\nimage: ./a.png\nalt: "A"\nfeatured: ${featured}\n---\n\nText.\n`
       writeFileSync(join(dir, 'work/a/a.png'), readFileSync(join(root, 'public', 'apple-touch-icon.png')))
       writeFileSync(join(dir, 'work/a/index.md'), sheet('3'))

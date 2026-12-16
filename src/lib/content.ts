@@ -108,6 +108,8 @@ export interface Page {
   title: string
   /** The grey lead under the title, as on work sheets and journal posts. */
   summary?: string
+  /** A photo beside the title (Gil, 16 Dec 2026: "show my professional portrait on the about page"). */
+  portrait?: Img
   html: string
 }
 
@@ -295,6 +297,15 @@ function loadSite(root: string): Site {
   }
 }
 
+/** A page's portrait: `portrait` names the photo beside the page file, `portraitAlt` says what it shows. */
+function portraitOf(head: Header, root: string, file: string): Img | undefined {
+  const path = head.optionalText('portrait')
+  if (!path) return undefined
+  const alt = head.optionalText('portraitAlt')
+  if (!alt) throw new Error(`${file}: the portrait ${path} needs a description in portraitAlt`)
+  return readImage(path, alt, { dir: join(root, 'pages'), url: '/content/pages', file })
+}
+
 function loadPage(root: string, slug: 'about' | 'contact'): Page {
   const file = `content/pages/${slug}.md`
   const { data, body } = parseFrontmatter(readFileSync(join(root, 'pages', `${slug}.md`), 'utf8'), file)
@@ -304,6 +315,7 @@ function loadPage(root: string, slug: 'about' | 'contact'): Page {
     sheet: head.text('sheet'),
     title: head.text('title'),
     summary: head.optionalText('summary'),
+    portrait: portraitOf(head, root, file),
     html: renderMarkdown(body, { dir: join(root, 'pages'), url: '/content/pages', file }),
   }
 }

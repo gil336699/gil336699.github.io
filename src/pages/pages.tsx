@@ -514,11 +514,29 @@ export function PostPage({ c, p }: { c: Content; p: Post }) {
 
 export function AboutPage({ c }: { c: Content }) {
   const page = c.pages.about
+  const head = (
+    <PageHead sheet={page.sheet} title={page.title}>
+      {page.summary ? <p>{page.summary}</p> : null}
+    </PageHead>
+  )
   return (
     <>
-      <PageHead sheet={page.sheet} title={page.title}>
-        {page.summary ? <p>{page.summary}</p> : null}
-      </PageHead>
+      {page.portrait ? (
+        <div className="about-head">
+          {head}
+          <figure className="portrait">
+            <div className="portrait-pic">
+              <img src={page.portrait.src} alt={page.portrait.alt} width={page.portrait.width} height={page.portrait.height} decoding="async" />
+            </div>
+            <figcaption className="plate-tb">
+              <span className="plate-k">Portrait</span>
+              <span>Gil Chen</span>
+            </figcaption>
+          </figure>
+        </div>
+      ) : (
+        head
+      )}
       <Prose html={page.html} />
     </>
   )

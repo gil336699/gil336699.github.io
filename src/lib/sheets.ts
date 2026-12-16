@@ -21,6 +21,11 @@ export interface Numbered {
 }
 
 /** Sort key for a sheet number such as "M-104". */
+/** The series a sheet number belongs to by its letter (M-128 is medical), or undefined for a letter no series uses. */
+export function seriesOf(sheet: string): Series | undefined {
+  return (Object.keys(SERIES) as Series[]).find((s) => SERIES[s].letter === sheet.charAt(0))
+}
+
 export function sheetValue(sheet: string): number {
   const m = SHEET.exec(sheet)
   return m ? Number(m[2]) : Number.POSITIVE_INFINITY

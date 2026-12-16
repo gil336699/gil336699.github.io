@@ -19,9 +19,11 @@ const NAV: { key: NavKey; href: string; label: string; tip: string }[] = [
   { key: 'contact', href: '/contact/', label: 'Contact', tip: 'How to reach me' },
 ]
 
-export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revised, children }: {
+export function Layout({ site, sheet, plan = sheet, sheetTitle, pageTitle, address, nav, revised, children }: {
   site: Site
   sheet: string
+  /** The sheet whose garden the key plan marks, when it isn't this one: a moved sheet's old address marks where it went. */
+  plan?: string
   sheetTitle: string
   /** The page's own title and full address, for the printed title block. */
   pageTitle: string
@@ -77,7 +79,7 @@ export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revis
               </TipLink>
               <TipLink href="#key-plan" tip="The full key plan, at the foot of this sheet" className="ts-plan">
                 <span className="vh">Full key plan</span>
-                <KeyPlan sheet={sheet} copy="kps" letters={false} />
+                <KeyPlan sheet={plan} copy="kps" letters={false} />
               </TipLink>
               <span className="ts-nav">
                 {NAV.map((n) => (
@@ -128,7 +130,7 @@ export function Layout({ site, sheet, sheetTitle, pageTitle, address, nav, revis
             <div className="tb-num" id="key-plan" style={{ '--pw': String(VIEW.w) } as CSSProperties}>
               <span className="label">Sheet</span>
               <span className="mono">{sheet}</span>
-              <KeyPlan sheet={sheet} interactive />
+              <KeyPlan sheet={plan} interactive />
             </div>
           </footer>
         </div>

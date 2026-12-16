@@ -82,6 +82,14 @@ describe('loading content', () => {
     expect(() => loadContent(root)).toThrow('content/work/a/index.md videos #1: "top" should be true or false')
   })
 
+  it('keeps the old number of a sheet that moved series taken, with no second address (Gil, 16 Dec 2026: "M-128 belong to fun")', () => {
+    work('a', head('F-401', '\nformerly:\n  - sheet: M-128\n  - slug: old-study\n    sheet: M-129').replace('field: medical', 'field: fun'))
+    const [w] = loadContent(root).works
+    expect(w?.formerly).toEqual([{ slug: undefined, sheet: 'M-128' }, { slug: 'old-study', sheet: 'M-129' }])
+    work('b', head('M-128'))
+    expect(() => loadContent(root)).toThrow(/sheet M-128 is already used by content\/work\/b\/index.md/)
+  })
+
   it('shows a card picture, a card loop or the sheet’s card video on the card, each with what it shows (15 Dec 2026)', () => {
     const cut = '\n  - file: ./cut.mp4\n    poster: ./pic.png\n    title: Coronal cut\n    alt: A brain cut front to back'
     file('work/a/cut.mp4', mp4({ seconds: 13.2 }))

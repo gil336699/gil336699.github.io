@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0 2026-12-16
+
+- **Fifteen new sheets from review R-1 (Round B).** Medical: M-136 Endoscopic pituitary surgery, step by step (the nine steps Gil drew for Surgical Illustration 2 in 2022, led by the painted plate of steps 7 and 8), M-137 Reactive astrocytes, acid and Asic1 (a graphical abstract for a manuscript in preparation), M-138 PAR-binding protein screen (the graphical abstract published in Nucleic Acids Research in 2025, with an earlier workflow option) and M-139 Plum blossom cover concept (noting that part of it was made with Adobe Firefly). Design: D-213 INSANE comic pages (Gil's 2025 and 2026 pages for a comic book by medical illustrators sold at the AMI annual meeting), D-214 Science stickers, D-215 GiL tag and D-216 Bioreactor room. Fun: F-421 Reaction-diffusion eye, F-422 iPad paintings, F-423 Skid-steer loader, F-424 Dendrites on purple, F-425 Edge-wave dish (with its 3D model), F-426 Tangles and F-427 Dual-network scaffold (crediting DoubleMesh).
+- **More cards move.** Gil asked for video previews wherever a piece has motion, so nine more cards play a loop, eleven in all: the skull base surgery step by step, an INSANE page going from bare grey tones to finished panels, the eye's three stages, the loader drawn step by step, the dish turning, M-132's four instruments in turn, a mitochondrion splitting and joining on M-134, and F-402's orbit and F-414's flowing stripes in place of their stills.
+- **M-134 Mitochondrial dynamics now leads with Gil's 3D animation** from graduate school (2022): 56 silent seconds from inside the cell, through fission and fusion, to a sheet of cells, with the 2023 paintings below.
+- **The neuron and mitochondrion line studies move to Fun as F-428**, with the mitochondrion on the card. The address stays the same, M-128 stays retired so it never names another sheet, and M-129's old address still forwards (its page now marks Fun in the key plan).
+- **M-131 Organ line drawings comes down** (hidden, not deleted).
+- **Contact lists Gil's Instagram**, @gilsartzone.
+- **The home page's line now ends "where art, science and technology meet"**, Gil's wording, in place of "engineering".
+- **Spelling fixed in new copies of Gil's files.** "Spenopalatine", "spenoid", "Acitvated", "Extracelluar", "Actyltransferase", "Effcacy" and "kindney" are corrected in new versions, using his own type and lettering; the originals are untouched.
+- F-408 Flame figures links to the skid-steer loader, which wears the same flames.
+
 ## 0.25.0 2026-12-16
 
 - **New pictures from Gil's iPad and Claude's work folder.** Gil marked a printed review (R-1) on his iPad, and these went up: F-401 shows the render of the holder he actually printed, the reprint that came out whole, the overhang test coupon and the concept sketch; F-402 adds an orbit render, the shadow photo and the "How it was grown" explainer; F-403 its sea-slug-colour renders; F-410 the Voronoi Lab colour disc, the lacewing wing before and after, and a cell grid; F-414 two flow fields from 2025; F-415 the same growth on a glass ring, a comparison with a real brain from MRI and the ring's key frames; D-204 the first candle sketch; D-206 the 3D render made for the Conn Lectureship; F-418 two weaving patterns, four marks and a short Cinema 4D loop.

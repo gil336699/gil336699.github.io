@@ -9,7 +9,7 @@ import { readImage, type Img } from './images'
 import { readModel, type Model } from './models'
 import { readVideo, type Video } from './videos'
 import { linkSheetNumbers, renderMarkdown } from './markdown'
-import { checkSheets, sheetValue, withRevisions, type Field } from './sheets'
+import { checkSheets, seriesOf, sheetValue, withRevisions, type Field } from './sheets'
 
 export interface Link {
   label: string
@@ -73,7 +73,8 @@ export interface Work {
 }
 
 export interface Former {
-  slug: string
+  /** The old address, which forwards to the sheet. None when the sheet kept its address and only its number changed. */
+  slug?: string
   sheet: string
 }
 
@@ -361,7 +362,7 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     year: e.head.optionalText('year'),
     credit: e.head.optionalText('credit'),
     status: e.head.optionalText('status'),
-    formerly: e.head.items('formerly').map((f) => ({ slug: f.text('slug'), sheet: f.text('sheet') })),
+    formerly: e.head.items('formerly').map((f) => ({ slug: f.optionalText('slug'), sheet: f.text('sheet') })),
     model: model(e),
     ...moving,
     ...cardOf(e, picture, moving.cardVideo),
@@ -388,7 +389,8 @@ export function loadContent(root: string, options: LoadOptions = {}): Content {
     ...works.map((w) => ({ sheet: w.sheet, series: w.field, file: `content/work/${w.slug}/index.md` })),
     ...tools.map((t) => ({ sheet: t.sheet, series: 'tools' as const, file: `content/tools/${t.slug}/index.md` })),
     // a merged sheet's old number stays taken, so its old address never points at two different works
-    ...works.flatMap((w) => w.formerly.map((f) => ({ sheet: f.sheet, series: w.field, file: `content/work/${w.slug}/index.md` }))),
+    // in the series its letter names, so a sheet that moved series (M-128 to Fun, 16 Dec 2026) keeps its old number
+    ...works.flatMap((w) => w.formerly.map((f) => ({ sheet: f.sheet, series: seriesOf(f.sheet) ?? w.field, file: `content/work/${w.slug}/index.md` }))),
   ])
   // Drafts keep their sheet numbers in the check above, so a number can't be given out twice.
   const shownWorks = works.filter((w) => options.includeDrafts || !w.draft)

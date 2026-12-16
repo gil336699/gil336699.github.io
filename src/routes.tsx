@@ -23,13 +23,13 @@ export interface Route {
 export function buildRoutes(c: Content): Route[] {
   const revised = c.revised ?? c.posts[0]?.date
   const page = (path: string, sheet: string, sheetTitle: string, nav: NavKey, title: string, description: string,
-    body: ReactElement, image?: string): Route => ({
+    body: ReactElement, image?: string, plan?: string): Route => ({
     path,
     title: title === c.site.name ? title : `${title} | ${c.site.name}`,
     description,
     image,
     element: (
-      <Layout site={c.site} sheet={sheet} sheetTitle={sheetTitle} pageTitle={title} address={`${c.site.url}${path === '/404.html' ? '/' : path}`}
+      <Layout site={c.site} sheet={sheet} plan={plan} sheetTitle={sheetTitle} pageTitle={title} address={`${c.site.url}${path === '/404.html' ? '/' : path}`}
         nav={nav} revised={revised}>
         {body}
       </Layout>
@@ -62,11 +62,11 @@ export function buildRoutes(c: Content): Route[] {
       `How to reach ${c.site.name}.`, <ContactPage c={c} />, lead?.card.src),
     page('/404.html', 'X-404', 'Not found', 'none', 'Sheet not found', 'This page is not in the set.', <NotFoundPage />),
     // merged sheets keep their old addresses (review, 12 Dec 2026)
-    ...c.works.flatMap((w) => w.formerly.map((f): Route => ({
+    ...c.works.flatMap((w) => w.formerly.flatMap((f): Route[] => (f.slug ? [{
       ...page(`/work/${f.slug}/`, f.sheet, 'Moved', 'work', `${f.sheet} is now part of ${w.sheet}`, `${f.sheet} joined ${w.sheet}, ${w.title}.`,
-        <MovedPage from={f.sheet} to={w} />, w.card.src),
+        <MovedPage from={f.sheet} to={w} />, w.card.src, w.sheet),
       redirect: `/work/${w.slug}/`,
-    }))),
+    }] : []))),
   ]
   const seen = new Set<string>()
   for (const r of routes) {

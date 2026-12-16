@@ -193,7 +193,7 @@ describe('the key plan', () => {
   }
   for (const w of site.works) expected[`/work/${w.slug}/`] = [series[w.sheet.charAt(0)] ?? '?']
   // a merged sheet's old address sits in the same garden as the sheet it joined
-  for (const w of site.works) for (const f of w.formerly) expected[`/work/${f.slug}/`] = [series[w.sheet.charAt(0)] ?? '?']
+  for (const w of site.works) for (const f of w.formerly) if (f.slug) expected[`/work/${f.slug}/`] = [series[w.sheet.charAt(0)] ?? '?']
   for (const p of site.posts) expected[`/journal/${p.slug}/`] = ['Journal']
 
   const nav = (html: string) => /<nav class="kp-nav" aria-label="Key plan">([\s\S]*?)<\/nav>/.exec(html)?.[1] ?? ''

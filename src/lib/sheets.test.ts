@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { checkSheets, nextSheet, sheetValue, withRevisions, type Numbered } from './sheets'
+import { checkSheets, nextSheet, seriesOf, sheetValue, withRevisions, type Numbered } from './sheets'
 
 const item = (sheet: string, series: Numbered['series'], file = `${sheet}.md`): Numbered => ({ sheet, series, file })
 
@@ -66,5 +66,11 @@ describe('journal revisions', () => {
     const expected = ['R-03 making-a-molecular-figure', 'R-02 how-claude-and-i-build-web-apps', 'R-01 zebra']
     expect(numbers(withRevisions([a, b, older]))).toEqual(expected)
     expect(numbers(withRevisions([older, b, a]))).toEqual(expected)
+  })
+})
+
+describe('seriesOf', () => {
+  it('names the series a sheet number belongs to by its letter', () => {
+    expect([seriesOf('M-128'), seriesOf('F-428'), seriesOf('T-301'), seriesOf('X-1')]).toEqual(['medical', 'fun', 'tools', undefined])
   })
 })

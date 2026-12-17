@@ -173,6 +173,25 @@ img { display: block; max-width: 100%; height: auto; }
 }
 .tb-head nav a:hover { border-bottom-color: var(--ink); }
 .tb-head nav a[aria-current="page"] { color: var(--red); border-bottom-color: var(--red); }
+/* the Flock control (src/client/flockcontrol.ts adds it, so it never shows without the script that makes it work): a
+   small ruled button at the title block's top right that lets a flock of simulated cursors out and calls it back */
+.tb-head { position: relative; }
+.tb-head > .flock-ctl { position: absolute; top: var(--space-2xs); right: var(--margin); padding: 0; border: 0; }
+.flock-button {
+  display: inline-flex; align-items: center; gap: 0.4em; min-height: var(--target); padding: 0 var(--space-2xs);
+  font: var(--step-note)/1 var(--mono); letter-spacing: 0.02em; color: var(--ink-2); background: var(--paper);
+  border: var(--rule) solid transparent; cursor: pointer;
+}
+.flock-button svg { width: 0.62rem; height: 0.93rem; flex: none; fill: var(--paper); stroke: currentColor; stroke-width: 1.1; stroke-linejoin: round; }
+.flock-button:focus-visible, .flock-button[aria-pressed="true"] { border-color: var(--line); color: var(--ink); }
+.flock-button[aria-pressed="true"] svg { fill: var(--red); stroke: var(--red); }
+@media (hover: hover) { .flock-button:hover { border-color: var(--line); color: var(--ink); } }
+.flock-ctl .tip { left: auto; right: 0; }
+/* a touch screen keeps :hover on the last thing tapped, so the tip stayed up after a tap (QA, 17 Dec 2026) */
+@media (hover: none) { .flock-ctl .tip { display: none; } }
+/* the flock itself: a canvas over the window, under the pinned strip, that never takes a click */
+.flock-layer { position: fixed; left: 0; top: 0; z-index: 29; pointer-events: none; }
+@media (forced-colors: active), (prefers-contrast: more) { .flock-ctl, .flock-layer { display: none; } }
 
 /* ---------- the pinned title strip ---------- */
 /* Its holder sits under the header with no height and sticks to the top of the window, so the strip lines up with
@@ -1008,6 +1027,9 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 
 /* under 360 px a card's field goes to its own row of the title block, so the title has the width (QA, 11 Dec) */
 @media (max-width: 22.5rem) {
+  /* the Flock control is its arrow alone here, so the tagline keeps two lines (QA, 17 Dec 2026) */
+  .flock-word { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .tb-head:has(> .flock-ctl) .brand { padding-right: 2.75rem; }
   .card .tag { grid-template-columns: max-content minmax(0, 1fr); }
   .card .tag .end { grid-column: 1 / -1; border-left: 0; border-top: var(--rule) solid var(--line); }
 }
@@ -1020,6 +1042,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .tb-head > * + * { border-left: 0; padding-left: 0; border-top: var(--rule) solid var(--line); }
   .tb-head nav { justify-content: space-between; padding-top: 0; padding-bottom: 0; gap: 0 var(--space-2xs); } /* five links on one line at 320 */
   .tb-head nav a { align-items: center; }
+  .tb-head:has(> .flock-ctl) .brand { padding-right: 4.75rem; } /* the tagline wraps short of the Flock control */
   .sec-end { margin-left: 0; width: 100%; }
   table.rev thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* overflow: hidden does nothing on a table-header-group, so its row clips too: its cells pushed big text sideways */
@@ -1106,7 +1129,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
     --park-lawn: #d6d6d6; --park-water: #aeaeae;
   }
   body { padding: 0; background: #ffffff; }
-  .skip, .zone-strip, .tb-head, .tb-pin, .tb-dock, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos, .media-row { display: none !important; }
+  .flock-layer, .skip, .zone-strip, .tb-head, .tb-pin, .tb-dock, .tb-foot, .filters, .pager, .tip, .sec-end, .model, .videos, .media-row { display: none !important; }
   .sheet {
     padding: 15mm 15mm 39mm 25mm; border: 0; min-height: 0; display: block; background: none;
     box-decoration-break: clone; -webkit-box-decoration-break: clone;

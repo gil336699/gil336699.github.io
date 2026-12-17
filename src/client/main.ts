@@ -7,7 +7,9 @@
 // and on the home page it loads the growth line (src/client/growth.ts) as its own file once the page has drawn; on
 // Journal and Tools it loads their field background (src/client/field.ts) the same way, and on About and Contact
 // their school of fish (src/client/boids.ts).
-// It also slides any tooltip that would run off the window back in (src/client/tips.ts).
+// It also slides any tooltip that would run off the window back in (src/client/tips.ts), and adds the Flock control:
+// a small button in the title block (and the F key) that lets a flock of simulated cursors out over any page
+// (src/client/flockcontrol.ts; the flock itself, src/client/cursorflock.ts, is its own file).
 // Everything else is plain HTML.
 import { cornerCopy, parkForPage } from '../lib/keyplan'
 import { loadPlan, megabytes } from '../viewer/drawing'
@@ -19,6 +21,7 @@ import { setUpZoneCursor } from './zonecursor'
 import { setUpFullView } from './fullview'
 import { setUpPack } from './pack'
 import { setUpTips } from './tips'
+import { setUpFlockControl } from './flockcontrol'
 import { lookFor } from '../lib/fieldpages'
 
 document.documentElement.classList.add('js')
@@ -222,6 +225,7 @@ setUpFullView()
 setUpZoneCursor()
 setUpPack()
 setUpTips()
+setUpFlockControl()
 
 // ---- the growth line on the home page (src/client/growth.ts): its own file, loaded after the page has drawn ----
 function setUpGrowth() {

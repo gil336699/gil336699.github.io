@@ -16,6 +16,8 @@ import { STILL } from '../lib/current'
 import { EGG, loopCircle } from '../lib/egg'
 import { bucket, swell } from '../lib/lens'
 import { houseColour } from './lens'
+import { lineBoxes } from './lines'
+import { sharkSpots } from './sharks'
 
 const HB = 10 // heat steps a frame strokes
 const AB = 6 // streak age steps
@@ -24,21 +26,6 @@ const L = BOIDS
 const OWN = 'a, button, input, select, textarea, summary, label, .plate, .card, .model-stage, .video-stage'
 const TEXT = 'h1, h2, h3, p, li, dt, dd, td, th, time, figcaption' // judged line by line
 const BLOCKS = 'figure, img, video, pre, .tblock, .card, .plate, .model-stage, .video-stage' // judged by their boxes
-
-/** The visible lines of text an element holds, in window px: one box per line, not the whole block (the UX review:
- *  35 % of the paper that looked open on Contact was inside a full-width paragraph or cell box). A hidden tooltip
- *  inside a link still has boxes, so hidden text is left out. */
-function lineBoxes(el: Element): DOMRect[] {
-  const out: DOMRect[] = [], r = document.createRange(), w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
-  for (let t = w.nextNode(); t; t = w.nextNode()) {
-    const p = t.parentElement
-    if (!t.nodeValue?.trim() || !p || p.closest('.tip, [role=tooltip], [hidden]')) continue
-    if (typeof p.checkVisibility === 'function' && !p.checkVisibility({ opacityProperty: true, visibilityProperty: true })) continue
-    r.selectNodeContents(t)
-    for (const q of r.getClientRects()) if (q.width > 1 && q.height > 1) out.push(q)
-  }
-  return out
-}
 
 export function startBoids(main: HTMLElement, page: BoidsPage): void {
   // high contrast asks for plain paper, and no halo round the letters (as the field, QA 15 Dec 2026)
@@ -332,6 +319,9 @@ export function startBoids(main: HTMLElement, page: BoidsPage): void {
     const open = egg && now - egg.t < EGG.appear + EGG.hold
     const at: [number, number] | null = open && egg ? [egg.x, egg.y] : pointer
     const fastest = flock.step(dt, { pointer: at, push: open ? false : flipped, land, settling, blocks, scroll: [scrollX, scrollY], t: (now / 1000) * 0.02 })
+    // where the shark is, for the cursor flock (src/client/cursorflock.ts), which scatters from it too
+    sharkSpots.n = Math.min(4, flock.hunt.n)
+    for (let h = 0; h < sharkSpots.n; h++) { sharkSpots.xy[2 * h] = flock.hunt.x[h] ?? 0; sharkSpots.xy[2 * h + 1] = flock.hunt.y[h] ?? 0 }
     draw()
     stillFor = land >= 1 && fastest < 2 ? stillFor + dt : 0
     if (stillFor > L.tail + 0.3 && !rings.length && !egg && !trace.length) { running = false; return }

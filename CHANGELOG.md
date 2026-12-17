@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.28.0 2026-12-17
+
+- **A flock of cursors, an easter egg on every page.** Press F, or the small Flock control at the top right of the title block, and a flock of simulated cursors flies over the page. Each follows its 7 nearest neighbours, and your pointer counts as one of them, so they go where you go with nobody leading. They fly round pictures and cards, and on About and Contact they scatter from the shark. Rest, and they land: one on each work in view, which turns red, and the rest on open paper, off the words; then they all click once together. The flock comes along to the next page until you call it back with F or the control. They are simulated, and nothing is sent anywhere.
+
 ## 0.27.1 2026-12-16
 
 - **The first journal post now says "art, science and technology", as the home page does.** The 5 Dec post explaining why the site is a drawing set used to say "art, science and engineering".

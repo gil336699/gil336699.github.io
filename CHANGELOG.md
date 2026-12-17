@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.27.1 2026-12-16
+
+- **The first journal post now says "art, science and technology", as the home page does.** The 5 Dec post explaining why the site is a drawing set used to say "art, science and engineering".
+
 ## 0.27.0 2026-12-16
 
 - **About and Contact get a school of fish behind the page.** The cursor pulls them, a click on open paper switches it to push, one shark hunts, and it all goes still 5 s after you stop. On a phone a tap on open paper scatters them.

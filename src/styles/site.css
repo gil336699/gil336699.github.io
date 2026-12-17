@@ -174,10 +174,12 @@ img { display: block; max-width: 100%; height: auto; }
 .tb-head nav a:hover { border-bottom-color: var(--ink); }
 .tb-head nav a[aria-current="page"] { color: var(--red); border-bottom-color: var(--red); }
 /* the Sound and Flock controls (src/client/soundcontrol.ts and flockcontrol.ts add them, so they never show without the
-   script that makes them work): small ruled buttons in a row at the title block's top right. Sound turns the page's
-   sound on and off; Flock lets a flock of simulated cursors out and calls it back */
+   script that makes them work): small ruled buttons in a row at the title block's top right, their words level with the
+   name and the Sheet label, and Flock's word ending on the nav's right edge (the button's padding and border sit in the
+   margin; QA, 17 Dec 2026). Sound turns the page's sound on and off; Flock lets a flock of simulated cursors out and
+   calls it back. Phones put them in a ruled column beside the name (the 40rem block) */
 .tb-head { position: relative; }
-.tb-head > .tb-tools { position: absolute; top: var(--space-2xs); right: var(--margin); display: flex; gap: 0.25rem; padding: 0; border: 0; }
+.tb-head > .tb-tools { position: absolute; top: var(--space-2xs); right: calc(var(--margin) - var(--space-2xs) - var(--rule)); display: flex; gap: 0.25rem; padding: 0; border: 0; }
 .flock-button {
   display: inline-flex; align-items: center; gap: 0.4em; min-height: var(--target); padding: 0 var(--space-2xs);
   font: var(--step-note)/1 var(--mono); letter-spacing: 0.02em; color: var(--ink-2); background: var(--paper);
@@ -1044,10 +1046,22 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet { --zone: 20px; }
   .tb-head { grid-template-columns: minmax(0, 1fr); }
   .tb-head > * + * { border-left: 0; padding-left: 0; border-top: var(--rule) solid var(--line); }
-  .tb-head nav { justify-content: space-between; padding-top: 0; padding-bottom: 0; gap: 0 var(--space-2xs); } /* five links on one line at 320 */
+  .tb-head nav { justify-content: space-between; padding: 0 var(--margin); margin: 0 calc(-1 * var(--margin)); gap: 0 var(--space-2xs); } /* five links on one line at 320; its top rule runs frame to frame */
   .tb-head nav a { align-items: center; }
-  .tb-head > .tb-tools { flex-direction: column; align-items: flex-end; } /* Sound over Flock, so the tagline keeps its width */
-  .tb-head:has(> .tb-tools) .brand { padding-right: 5rem; }
+  /* Sound and Flock: a ruled column of two fields beside the name, a cell of the title block like the rest (Gil's pick,
+     17 Dec 2026). Before, they floated stacked at the top right, ran past the name, and their paper covered the end of
+     the rule under it (and "Contact" at 600 px). A page without them (no script) keeps the one column */
+  .tb-head:has(> .tb-tools) { grid-template-columns: minmax(0, 1fr) auto; }
+  .tb-head:has(> .tb-tools) > .brand { grid-column: 1; grid-row: 1; padding-right: var(--gutter); }
+  .tb-head:has(> .tb-tools) > nav { grid-column: 1 / -1; grid-row: 2; }
+  /* the rules run to the frame, as the title block's own bottom rule does, with no gap at the ends (Gil, 17 Dec 2026):
+     the column reaches the right edge, and the rule over the nav spans the whole width */
+  .tb-head > .tb-tools { position: static; grid-column: 2; grid-row: 1; display: grid; grid-auto-rows: 1fr; gap: 0; padding: 0; border-top: 0; border-left: var(--rule) solid var(--line); margin-right: calc(-1 * var(--margin)); }
+  .tb-head > .tb-tools > .has-tip { display: flex; }
+  .tb-head > .tb-tools > .has-tip + .has-tip { border-top: var(--rule) solid var(--line); }
+  /* the right padding matches the margin the column reaches into, so the word keeps its distance from the frame */
+  .tb-head > .tb-tools .flock-button { flex: 1; border: 0; justify-content: flex-start; padding: 0 var(--margin) 0 var(--space-xs); }
+  .tb-head > .tb-tools .flock-button:focus-visible { outline-offset: -4px; } /* inside its field, clear of the rules */
   .sec-end { margin-left: 0; width: 100%; }
   table.rev thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   /* overflow: hidden does nothing on a table-header-group, so its row clips too: its cells pushed big text sideways */
@@ -1069,10 +1083,13 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .stamp { float: none; margin: 0 0 var(--space-s); }
 }
 
-/* the narrowest phones: Sound and Flock are their icons alone, so "Gil Chen" keeps one line; after the 40rem block,
-   which would otherwise win (QA, 17 Dec 2026) */
+/* the narrowest phones, after the 40rem block, which would otherwise win: 16 px zone strips and smaller gaps, so the five
+   links keep one line (with the zone marks on all four edges "Contact" wrapped at 320 px; QA, 17 Dec 2026). Sound
+   and Flock are their icons alone here, so "Gil Chen" keeps one line */
 @media (max-width: 22.5rem) {
-  .tb-head:has(> .tb-tools) .brand { padding-right: 2.75rem; }
+  .sheet { --zone: 16px; }
+  .tb-head nav { gap: 0 0.25rem; }
+  .tb-head > .tb-tools .flock-button { justify-content: center; padding: 0; min-width: var(--target); } /* the icon in the middle of a field a finger's width */
 }
 
 /* Under 20rem: a phone with its text made very large (320 px at 200% text is 10rem), or a very narrow window.
@@ -1081,6 +1098,13 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   /* big titles break their long words with a hyphen (the page is lang="en") rather than anywhere */
   .page-head h1, .hero h1, .pager a { hyphens: auto; }
   .brand { flex-wrap: wrap; }
+  /* Sound and Flock leave the name's side and become a row of two fields under it, frame to frame (at 200 % text the
+     name ran under the column; QA, 17 Dec 2026) */
+  .tb-head:has(> .tb-tools) { grid-template-columns: minmax(0, 1fr); }
+  .tb-head:has(> .tb-tools) > .brand { padding-right: 0; }
+  .tb-head > .tb-tools { grid-column: 1; grid-row: 2; grid-auto-flow: column; grid-auto-columns: 1fr; border-left: 0; border-top: var(--rule) solid var(--line); margin: 0 calc(-1 * var(--margin)); }
+  .tb-head > .tb-tools > .has-tip + .has-tip { border-top: 0; border-left: var(--rule) solid var(--line); }
+  .tb-head:has(> .tb-tools) > nav { grid-row: 3; }
   .tb-foot { grid-template-columns: minmax(0, 1fr); }
   .tb-foot > div:nth-child(odd):not(:first-child) { border-left: 0; padding-left: var(--margin); }
   .tb-foot > div:last-child:nth-child(even) { grid-column: auto; }

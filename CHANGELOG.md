@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.29.1 2026-12-17
+
+- **Sound and Flock sit properly on phones.** They are now a ruled column beside your name, Sound over Flock, a cell of the title block like the others, with its rules running all the way to the sheet's frame. In 0.29.0 they floated stacked at the top right, ran past the name, covered the end of the rule under it, and at 600 px covered "Contact". At 360 px and under they show their icons alone in fields a finger wide; with very large text they become a row of two fields under the name.
+- **The five links fit on one line at 320 px again.** The zone strips are 16 px wide on the narrowest phones, so "Contact" no longer wraps (it did once the zone marks went round all four edges).
+- **On bigger screens, Flock's word now ends exactly on the nav's right edge**, in line with "Contact".
+
 ## 0.29.0 2026-12-17
 
 - **The site can play.** A new Sound control beside Flock (or the S key) turns on the page's own sound. It is off until you press it. Then a sweep of the mouse across the home page's lines bows them like strings, each line its own note; a click on a line plucks it, lower the longer it is; the works ring like a xylophone as the mouse passes over them; the fish on About and Contact shake like a shaker near your pointer, and the shark hums a low bass. The cursor flock plays a score: the first seven come out on seven rising notes, the flock clicks like mice as it flies, a held chord follows how in step it flies, each cursor rings its place's note as it lands, and the click together strums every note that landed. Every note comes from one five-note scale, so it always sounds well together. The choice lasts the visit, and a hidden tab is silent.

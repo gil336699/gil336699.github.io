@@ -1062,3 +1062,43 @@ describe('previews and the detail callout (Gil, 15 Dec 2026)', () => {
     expect(css).toMatch(/\.card-video, \.loop-toggle, \.detail-layer, \.plate-tb,/)
   })
 })
+
+describe('Sound and Flock in the title block (Gil’s pick 2, 17 Dec 2026)', () => {
+  const css = readFileSync(join(root, 'src/styles/site.css'), 'utf8')
+  /** the body of the media block that holds `marker` */
+  const block = (query: string, marker: string) => {
+    let at = css.indexOf(`@media (${query}) {`)
+    while (at >= 0) {
+      const end = css.indexOf('\n}\n', at)
+      const body = css.slice(at, end)
+      if (body.includes(marker)) return { body, at }
+      at = css.indexOf(`@media (${query}) {`, end)
+    }
+    return { body: '', at: -1 }
+  }
+  it('makes them a ruled column beside the name on phones, its rules running to the frame', () => {
+    const { body } = block('max-width: 40rem', '.tb-head > .tb-tools {')
+    expect(body).toContain('.tb-head:has(> .tb-tools) { grid-template-columns: minmax(0, 1fr) auto; }')
+    expect(body).toContain('.tb-head > .tb-tools { position: static; grid-column: 2; grid-row: 1; display: grid; grid-auto-rows: 1fr;')
+    expect(body).toContain('border-left: var(--rule) solid var(--line); margin-right: calc(-1 * var(--margin)); }') // to the frame
+    expect(body).toContain('.tb-head > .tb-tools > .has-tip + .has-tip { border-top: var(--rule) solid var(--line); }')
+    expect(body).toContain('padding: 0 var(--margin) 0 var(--space-xs); }') // the word keeps clear of the frame
+    expect(body).toContain('.tb-head nav { justify-content: space-between; padding: 0 var(--margin); margin: 0 calc(-1 * var(--margin));') // the rule over the nav, frame to frame
+    expect(body).not.toContain('padding-right: 5rem') // the old float's room
+  })
+  it('keeps the five links on one line at 320 px, with icon fields a finger wide, after the 40rem block', () => {
+    const phones = block('max-width: 40rem', '.tb-head > .tb-tools {'), narrow = block('max-width: 22.5rem', '.sheet { --zone: 16px; }')
+    expect(narrow.at).toBeGreaterThan(phones.at)
+    expect(narrow.body).toContain('.tb-head nav { gap: 0 0.25rem; }')
+    expect(narrow.body).toContain('min-width: var(--target); }')
+  })
+  it('stacks them under the name as a row of two fields when the text is very large', () => {
+    const { body } = block('max-width: 19.9rem', '.tb-head > .tb-tools {')
+    expect(body).toContain('.tb-head:has(> .tb-tools) { grid-template-columns: minmax(0, 1fr); }')
+    expect(body).toContain('grid-auto-flow: column; grid-auto-columns: 1fr;')
+    expect(block('max-width: 19.9rem', '.tb-head > .tb-tools {').at).toBeGreaterThan(block('max-width: 40rem', '.tb-head > .tb-tools {').at)
+  })
+  it('ends Flock’s word on the nav’s right edge on wide screens', () => {
+    expect(css).toContain('.tb-head > .tb-tools { position: absolute; top: var(--space-2xs); right: calc(var(--margin) - var(--space-2xs) - var(--rule));')
+  })
+})

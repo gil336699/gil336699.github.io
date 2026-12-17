@@ -5,14 +5,16 @@
 //   home page's curve (swell, src/lib/lens.ts), each seed in its own slightly different red.
 // - The current drifts: 60 frames a second while the cursor stirs it, 20 once only the current moves, and none in a
 //   hidden tab. On a touch screen there is no cursor: it only drifts, at 10 frames a second.
-// - Nobody using the page, it goes still: 5 s after the last mouse move, scroll or resize the current has eased to a
-//   stop (STILL in src/lib/field.ts), and once the lines settle no more frames are asked for. A move or scroll wakes it.
+// - Nobody using the page, it goes still: 15 s after the last mouse move, scroll or resize the current has eased to a
+//   stop (5 s after arriving if nobody has touched the page yet, WCAG 2.2.2; STILL in src/lib/current.ts), and once
+//   the lines settle no more frames are asked for. A move or scroll wakes it.
 // - With reduced motion it is drawn once, still, and the cursor leaves it alone. Without scripts the page is plain,
 //   and so it is with forced colours or more contrast.
 // - One mono note line under the intro says what it is, as on the home page and the boids pages (16 Dec 2026).
 // - The easter egg, as on the home page and the boids pages: a loop drawn on open paper (or a finger held still) opens
 //   a dashed compass circle that shows the seeds the field lives on, each in its own Voronoi cell.
-import { LOOKS, STILL, SeedField, driftSpeed, type Look } from '../lib/field'
+import { LOOKS, SeedField, driftSpeed, stillAfter, type Look } from '../lib/field'
+import { used } from './used'
 import { bucket, swell } from '../lib/lens'
 import { houseColour, houseRed } from './lens'
 import { Delaunay } from 'd3-delaunay'
@@ -259,7 +261,8 @@ export function startField(main: HTMLElement, name: Look): void {
       return
     }
     const idle = now - lastInput
-    const speed = drift ? driftSpeed(idle) : 0
+    const after = stillAfter(used.yes)
+    const speed = drift ? driftSpeed(idle, after) : 0
     const quiet = stirred < 1 && idle > 1500
     if (field && (!quiet || now - lastStep >= restMs)) {
       const dt = Math.min(0.06, (now - lastStep) / 1000)
@@ -278,7 +281,7 @@ export function startField(main: HTMLElement, name: Look): void {
       dirty = false
     }
     // on while the current moves or the lines still turn toward it; a second after it stops, still whatever is left
-    if (speed > 0 || (calmFor < 1.5 && idle < STILL.after + 1000)) wake()
+    if (speed > 0 || (calmFor < 1.5 && idle < after + 1000)) wake()
     else if (egg || trace.length) wake()
   }
   function wake() {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { current, driftSpeed, LOOKS, neighbours, perlin, perlinSlope, SeedField, seedPaper, STILL } from './field'
+import { current, driftSpeed, LOOKS, neighbours, perlin, perlinSlope, SeedField, seedPaper, STILL, stillAfter } from './field'
 import { lookFor } from './fieldpages'
 
 const look = { ...LOOKS.stream, spacing: 12 } // a coarser paper keeps the tests quick
@@ -148,8 +148,21 @@ function nearest(f: SeedField, x: number, y: number): number {
 }
 
 describe('the field goes still when nobody uses the page (Gil, 16 Dec 2026; WCAG 2.2.2)', () => {
-  it('drifts at full speed, eases to a stop over the last 1.5 s, and is still 5 s after the last input', () => {
-    expect(STILL.after).toBeLessThanOrEqual(5000) // moving content that starts by itself stops within 5 s
+  it('stays alive 15 s after someone uses the page, but motion that starts by itself stops within 5 s', () => {
+    expect(STILL.first).toBeLessThanOrEqual(5000) // WCAG 2.2.2: moving content that starts by itself stops within 5 s
+    expect(stillAfter(false)).toBe(STILL.first)
+    expect(STILL.after).toBe(15000) // Gil, 17 Dec 2026: 5 s "is too short"
+    expect(stillAfter(true)).toBe(STILL.after)
+    // on arrival, nobody has touched the page: still by 5 s
+    expect(driftSpeed(STILL.first - STILL.ease, stillAfter(false))).toBe(1)
+    expect(driftSpeed(STILL.first, stillAfter(false))).toBe(0)
+    // once used: still moving at 5 s and 10 s, still at 15 s
+    expect(driftSpeed(5000, stillAfter(true))).toBe(1)
+    expect(driftSpeed(10000, stillAfter(true))).toBe(1)
+    expect(driftSpeed(15000, stillAfter(true))).toBe(0)
+  })
+
+  it('drifts at full speed, eases to a stop over the last 1.5 s, and is still `after` ms after the last input', () => {
     expect(driftSpeed(0)).toBe(1)
     expect(driftSpeed(STILL.after - STILL.ease)).toBe(1)
     expect(driftSpeed(STILL.after - STILL.ease / 2)).toBeCloseTo(0.5, 5)

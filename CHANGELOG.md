@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.28.1 2026-12-17
+
+- **The backgrounds stay alive longer.** The fish on About and Contact and the field lines on Journal, Tools and the work pages now keep moving for 15 s after your last mouse move, scroll or key, so they don't stop while you pause to read. They used to go still after 5 s. If nobody touches a page, its motion still stops within 5 s of arriving, as accessibility guidelines ask.
+- **The cursor flock waits longer before landing.** It now lands after the pointer has rested for 6 s (7 s on a phone), so it keeps flying through short pauses. It used to land after 1.5 s (2.5 s on a phone).
+
 ## 0.28.0 2026-12-17
 
 - **A flock of cursors, an easter egg on every page.** Press F, or the small Flock control at the top right of the title block, and a flock of simulated cursors flies over the page. Each follows its 7 nearest neighbours, and your pointer counts as one of them, so they go where you go with nobody leading. They fly round pictures and cards, and on About and Contact they scatter from the shark. Rest, and they land: one on each work in view, which turns red, and the rest on open paper, off the words; then they all click once together. The flock comes along to the next page until you call it back with F or the control. They are simulated, and nothing is sent anywhere.

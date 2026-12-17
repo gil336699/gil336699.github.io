@@ -48,10 +48,10 @@ describe('the flock behind About and Contact (agreed with Gil 16 Dec 2026)', () 
     expect(out / seen).toBeLessThan(0.005)
   })
 
-  it('goes still on the field pages’ clock: easing over the last 1.5 s, still by a second after the 5 s', () => {
+  it('goes still on the field pages’ clock: easing over the last 1.5 s, still by a second after the 15 s', () => {
     const f = new Flock(300, box, BOIDS, rng())
     let land = 0, fastest = Infinity, stillAt = -1
-    for (let k = 0; k < 60 * 8; k++) {
+    for (let k = 0; k < 60 * (STILL.after / 1000 + 3); k++) {
       const ms = (k * 1000) / 60, settling = ms > STILL.after - STILL.ease
       if (settling) land = Math.min(1, land + 1 / 60 / (STILL.ease / 1000))
       fastest = f.step(1 / 60, calm({ land, settling, pointer: ms < 1000 ? [400, 300] : null, t: k / 60 }))

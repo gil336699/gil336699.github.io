@@ -41,6 +41,9 @@ export interface CursorLook {
   landing: number
   /** s all down before they click together */
   clickAfter: number
+  /** s the pointer rests before they land, with a mouse and on a touch screen (Gil, 17 Dec 2026: 6 s) */
+  restFor: number
+  restForTouch: number
   /** px² of window per cursor, and the fewest and most a window gets */
   area: number
   fewest: number
@@ -52,7 +55,7 @@ export const CURSORS: CursorLook = {
   you: 5, pull: 0.5, pullFrom: 260,
   fear: 120, margin: 40,
   first: 7, firstFor: 0.6, restAt: 1.6, pour: 1.8,
-  landing: 420, clickAfter: 0.45,
+  landing: 420, clickAfter: 0.45, restFor: 6, restForTouch: 7,
   area: 3600, fewest: 60, most: 380,
 }
 

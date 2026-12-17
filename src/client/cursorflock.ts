@@ -3,7 +3,7 @@
 // - A canvas fixed over the window, above the page and under the pinned title strip, that never takes a click. The
 //   cursors are small arrow pointers drawn as the shark is, ink round paper; the first seven are red while they gather
 //   round yours, with fine lines to it (your 7 neighbours), and a cursor that lands on a work turns red: seen.
-// - Rest for 1.5 s (2.5 s on a touch screen) and they land: one on each work in view, the rest on open paper, off the
+// - Rest for 6 s (7 s on a touch screen) and they land: one on each work in view, the rest on open paper, off the
 //   words. All down, they click once together, a dashed ring round each, and nothing more is drawn until you move.
 // - With reduced motion they don't fly: they are drawn already down, once, and land again where you scroll to.
 import { ARROW, CURSORS, CursorFlock, REST, St, cursorCount, paperSpots, type Rect } from '../lib/cursorflock'
@@ -170,7 +170,7 @@ function make(): FlockApi {
     then = now
     if (pointer && now - lastMove > 60) { const k = Math.exp(-dt * 6); pointer.vx *= k; pointer.vy *= k } // a still hand
     // rest: they land
-    if (!landed && now - lastActive > (fine ? 1500 : 2500)) {
+    if (!landed && now - lastActive > (fine ? CURSORS.restFor : CURSORS.restForTouch) * 1000) {
       const { works, paper } = spots()
       flock.land(works, paper)
       landed = true

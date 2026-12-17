@@ -54,7 +54,7 @@ export const LOOKS: Record<Look, FieldLook> = {
 // ---------- noise ----------
 
 /** A repeatable number in [0, 1) for a pair of integers. */
-export { STILL, current, driftSpeed, hash, perlin, perlinSlope } from './current'
+export { STILL, current, driftSpeed, hash, perlin, perlinSlope, stillAfter } from './current'
 
 // ---------- the seeds ----------
 

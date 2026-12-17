@@ -30,6 +30,13 @@ function flying(n = 200, seed = 7) {
 }
 const mean = (a: Float32Array, n: number) => { let s = 0; for (let i = 0; i < n; i++) s += a[i] ?? 0; return s / n }
 
+describe('how long the pointer rests before they land (Gil, 17 Dec 2026)', () => {
+  it('waits 6 s with a mouse and 7 s on a touch screen', () => {
+    expect(CURSORS.restFor).toBe(6)
+    expect(CURSORS.restForTouch).toBe(7)
+  })
+})
+
 describe('the cursor flock (storyboard E, Gil’s picks 17 Dec 2026)', () => {
   it('keeps 7 nearest neighbours and sizes the flock to the window', () => {
     expect(CURSORS).toMatchObject({ nearest: 7, first: 7, fewest: 60, most: 380 })

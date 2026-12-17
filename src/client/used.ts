@@ -1,5 +1,5 @@
 // Whether someone has used this page yet: a real mouse move, tap, wheel or key, not a scroll the browser restores or a
-// resize. The backgrounds stay alive 15 s after the last input once it has (Gil, 17 Dec 2026), but motion that starts
+// resize. The backgrounds stay alive 60 s after the last input once it has (Gil, 17 Dec 2026), but motion that starts
 // by itself on arrival stops within 5 s (WCAG 2.2.2; STILL in src/lib/current.ts).
 export const used = { yes: false }
 

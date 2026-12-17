@@ -5,4 +5,6 @@ export const sharkSpots = {
   n: 0,
   /** x, y of each, in window px */
   xy: new Float32Array(8),
+  /** each one's mouth: x, y in window px and how far round it a bite reaches (px) */
+  mouth: new Float32Array(12),
 }

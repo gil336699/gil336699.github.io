@@ -9,6 +9,9 @@
 //   stretch, faster than the fish but turning slower. Fish flee away and to the side they already go, so the school
 //   splits round it and joins up behind (the fountain effect, Hall et al. 1986). Its tail beats faster as it speeds up
 //   (Bainbridge 1958).
+// - Now and then it lunges: a sudden dash at its mark, about three times its cruising speed for half a second, then a
+//   while before the next. What its mouth touches is gone (Gil, 17 Dec 2026: "kill mean when touch the dots or cursor
+//   dissapear"); a new fish joins from just outside the sheet, unseen, so the school keeps its size.
 // - With nothing to do they drift with the field pages' calm current (current in src/lib/field.ts), swim round the
 //   words like water round stones, and stay inside the sheet's drawing space.
 // - Gil's pick from the board ("Gil's dots": fine red dots by kind, the shark in ink), made calmer by the QA.
@@ -35,6 +38,15 @@ export interface BoidsLook {
   hunterSpeed: number
   hunterSize: number
   fear: number
+  /** the lunge: its top speed as a multiple of the shark's cruise, how long it lasts (s), the mean wait between two (s),
+   *  and how close the mark must be to start one (px); the bite: its radius as a share of the shark's length; how near
+   *  its mouth a fish darts away at full speed, as a share of its length */
+  lunge: number
+  lungeFor: number
+  lungeEvery: number
+  lungeFrom: number
+  bite: number
+  startle: number
   /** the calm current: strength and feature size (px); how much of a scroll carries the school with the page */
   flow: number
   scale: number
@@ -56,6 +68,7 @@ export const BOIDS: BoidsLook = {
   speed: 60, sight: 80, nearest: 7, space: 14, separate: 1, align: 1.2, cohere: 0.8, jitter: 0.05,
   pull: 0.8, reach: 260, ring: 60, swirl: 0.8,
   hunters: 1, hunterSpeed: 1.25, hunterSize: 40, fear: 100,
+  lunge: 3.6, lungeFor: 0.6, lungeEvery: 7, lungeFrom: 140, bite: 0.16, startle: 0.6,
   flow: 0.2, scale: 900, carry: 0.4,
   dot: 0.8, tail: 0.05, base: 0.2, peak: 1.8, rest: 0.59, strength: 0.9,
   heatReach: 60, trail: 1, soft: 0.5,
@@ -72,6 +85,11 @@ export function boidCount(page: BoidsPage, area: number, small: boolean): number
 }
 /** The shark's length on a small screen: a 40 px shark was 14 % of a phone's sheet. */
 export const sharkSize = (small: boolean): number => (small ? Math.min(BOIDS.hunterSize, 32) : BOIDS.hunterSize)
+
+/** Where a shark's mouth is: a little behind the nose, along the way it faces; and how far round it a bite reaches. */
+export function mouth(x: number, y: number, hx: number, hy: number, size: number, look: BoidsLook = BOIDS): [number, number, number] {
+  return [x + hx * size * 0.42, y + hy * size * 0.42, size * look.bite]
+}
 
 /** A shark seen from above, nose to tail along u (0.5 to -0.5), half-width along v, in a requiem shark's proportions
  *  (checked by the content reviewer, 16 Dec 2026): pectorals a fifth of the way back, pelvics at mid-length, a tail a
@@ -143,7 +161,14 @@ export class Flock {
     phase: new Float32Array(HMAX),
     /** 1, or 0.3 while it lies on words */
     fade: new Float32Array(HMAX).fill(1),
+    /** s left in a lunge (0: none), and s before the next may start */
+    lunge: new Float32Array(HMAX),
+    wait: new Float32Array(HMAX),
+    /** px: its length as drawn (the page sets a shorter one on a small screen), for the bite */
+    size: 40,
   }
+  /** where the shark bit this step, x, y pairs in window px (the page plays a chomp) */
+  readonly bites: number[] = []
   box: Box
   private steps = 0
   private cs = 80
@@ -177,7 +202,9 @@ export class Flock {
       const left = rng() < 0.5, x = left ? box.x0 - 20 : box.x1 + 20
       H.x[h] = x; H.y[h] = box.y0 + rng() * (box.y1 - box.y0)
       H.vx[h] = (left ? 1 : -1) * look.speed; H.hx[h] = left ? 1 : -1
+      H.wait[h] = look.lungeEvery * 0.5 // the first one comes soon, so a visitor sees it
     }
+    H.size = look.hunterSize
   }
 
   /** The page scrolled by dy: the school is carried a little with it. */
@@ -269,6 +296,7 @@ export class Flock {
     const [sx, sy] = input.scroll, blocks = input.blocks
     this.grid()
     this.steps++
+    this.bites.length = 0
     let fastest = 0
     for (let i = 0; i < n; i++) {
       const x = px[i] ?? 0, y = py[i] ?? 0
@@ -307,6 +335,7 @@ export class Flock {
       }
       // the shark: away, and to the side it already goes, so the school splits round it (the fountain)
       const H = this.hunt
+      let dartX = 0, dartY = 0
       for (let h = 0; h < H.n; h++) {
         const dx = (H.x[h] ?? 0) - x, dy = (H.y[h] ?? 0) - y, d = Math.hypot(dx, dy) || 0.001
         if (d >= L.fear) continue
@@ -314,6 +343,10 @@ export class Flock {
         const ex = ax * 0.75 - ay * side * 0.66, ey = ay * 0.75 + ax * side * 0.66, el = Math.hypot(ex, ey) || 1
         fx += (ex / el) * S * 12 * f; fy += (ey / el) * S * 12 * f
         hot = Math.max(hot, 1 - d / L.fear)
+        // right at its mouth, a fast start: a dart away at full speed (the C-start, Domenici and Blake 1997). A
+        // cruising shark misses; a lunge is faster, so the catches come in the lunges, as they do at sea
+        const mx = (H.x[h] ?? 0) + (H.hx[h] ?? 1) * H.size * 0.42 - x, my = (H.y[h] ?? 0) + (H.hy[h] ?? 0) * H.size * 0.42 - y
+        if (mx * mx + my * my < (H.size * L.startle) ** 2) { dartX = ex / el; dartY = ey / el }
       }
       // round the words like water round stones
       const [ox, oy] = this.offWords(x, y, blocks, sx, sy, S)
@@ -335,6 +368,7 @@ export class Flock {
       if (sp < 1 && awake > 0.05 && !input.settling) { nvx = (hx[i] ?? 1) * S * 0.25 * awake; nvy = (hy[i] ?? 0) * S * 0.25 * awake; sp = Math.hypot(nvx, nvy) } // take off
       const top = S * 2.5
       if (sp > top) { nvx *= top / sp; nvy *= top / sp; sp = top }
+      if ((dartX || dartY) && awake > 0.5) { nvx = dartX * top; nvy = dartY * top; sp = top }
       vx[i] = nvx; vy[i] = nvy
       px[i] = x + nvx * dt; py[i] = y + nvy * dt
       if (sp > 2) {
@@ -388,7 +422,9 @@ export class Flock {
         let best = Infinity
         t = -1
         for (let i = 0; i < n; i += 3) {
-          const d = Math.hypot((px[i] ?? 0) - x, (py[i] ?? 0) - y)
+          const xi = px[i] ?? 0, yi = py[i] ?? 0
+          if (xi < box.x0 || xi > box.x1 || yi < box.y0 || yi > box.y1) continue // only in the sheet: not one swimming in
+          const d = Math.hypot(xi - x, yi - y)
           if (d > 600) continue
           const score = d - 4 * (iso[i] ?? 0)
           if (score < best) { best = score; t = i }
@@ -398,11 +434,21 @@ export class Flock {
       }
       let fx = 0, fy = 0
       const vxh = H.vx[h] ?? 0, vyh = H.vy[h] ?? 0
+      // now and then a lunge at a close mark, then a while before the next (Gil, 17 Dec 2026)
+      H.wait[h] = (H.wait[h] ?? 0) - dt
+      let lunging = (H.lunge[h] ?? 0) > 0
+      if (lunging) H.lunge[h] = Math.max(0, (H.lunge[h] ?? 0) - dt)
       if (t >= 0) {
         // aim a little ahead of the mark; stalk, then burst over the last stretch
         const tx = (px[t] ?? 0) + (vx[t] ?? 0) * 0.3, ty = (py[t] ?? 0) + (vy[t] ?? 0) * 0.3
-        const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 0.001, burst = d < 160 ? 1.9 : 1
-        fx += ((dx / d) * top * burst - vxh) * 1.4; fy += ((dy / d) * top * burst - vyh) * 1.4
+        const dx = tx - x, dy = ty - y, d = Math.hypot(dx, dy) || 0.001
+        if (!lunging && (H.wait[h] ?? 0) <= 0 && d < L.lungeFrom && awake > 0.5 && !input.settling) {
+          H.lunge[h] = L.lungeFor
+          H.wait[h] = L.lungeEvery * (0.5 + this.rng())
+          lunging = true
+        }
+        const pace = lunging ? L.lunge : d < 160 ? 1.9 : 1, grip = lunging ? 9 : 1.4 // a lunge starts hard
+        fx += ((dx / d) * top * pace - vxh) * grip; fy += ((dy / d) * top * pace - vyh) * grip
       } else {
         const [cx, cy] = current(x, y, input.t, L.scale)
         fx += (cx * S - vxh) * 0.8; fy += (cy * S - vyh) * 0.8
@@ -424,10 +470,12 @@ export class Flock {
       let nvx = (vxh + fx * dt * awake) * damp, nvy = (vyh + fy * dt * awake) * damp
       let sp = Math.hypot(nvx, nvy)
       if (sp < 1 && awake > 0.05 && !input.settling) { nvx = (H.hx[h] ?? 1) * S * 0.25; nvy = (H.hy[h] ?? 0) * S * 0.25; sp = Math.hypot(nvx, nvy) }
-      if (sp > top * 1.9) { nvx *= (top * 1.9) / sp; nvy *= (top * 1.9) / sp; sp = top * 1.9 }
+      // after a lunge it glides back down to its burst over about a third of a second, rather than stopping dead
+      const cap = (H.lunge[h] ?? 0) > 0 ? top * L.lunge : Math.max(top * 1.9, Math.hypot(vxh, vyh) * Math.exp(-dt * 2.5))
+      if (sp > cap) { nvx *= cap / sp; nvy *= cap / sp; sp = cap }
       H.vx[h] = nvx; H.vy[h] = nvy
-      // the tail beats faster the faster it swims: about 1 to 4 beats a second
-      H.phase[h] = ((H.phase[h] ?? 0) + dt * 2 * Math.PI * (1 + 3 * Math.min(1, sp / (top * 1.9)))) % (2 * Math.PI * 64)
+      // the tail beats faster the faster it swims: about 1 to 4 beats a second, and thrashes in a lunge
+      H.phase[h] = ((H.phase[h] ?? 0) + dt * 2 * Math.PI * (1 + 3 * Math.min(1.6, sp / (top * 1.9)))) % (2 * Math.PI * 64)
       H.x[h] = x + nvx * dt; H.y[h] = y + nvy * dt
       if (sp > 2) {
         const a = 1 - Math.exp(-dt * 6)
@@ -436,8 +484,36 @@ export class Flock {
         ux /= l; uy /= l
         H.hx[h] = ux; H.hy[h] = uy
       }
+      this.bite(h)
       fastest = Math.max(fastest, sp)
     }
     return fastest
+  }
+
+  /** Shark h's bite: each fish its mouth touches is gone, and a new one joins the school from outside the sheet. */
+  private bite(h: number): void {
+    const H = this.hunt, { px, py, n } = this
+    const [mx, my, r] = mouth(H.x[h] ?? 0, H.y[h] ?? 0, H.hx[h] ?? 1, H.hy[h] ?? 0, H.size, this.look)
+    const r2 = r * r
+    for (let i = 0; i < n; i++) {
+      const dx = (px[i] ?? 0) - mx, dy = (py[i] ?? 0) - my
+      if (dx * dx + dy * dy >= r2) continue
+      this.bites.push(mx, my)
+      this.rejoin(i)
+    }
+  }
+
+  /** Fish i joins again just outside a side of the sheet, swimming in. The canvas stops at the sheet, so it comes in
+   *  unseen; its streak and warmth start afresh, and a shark that had it as its mark looks for another. */
+  private rejoin(i: number): void {
+    const { box, look: L, n } = this, side = Math.floor(this.rng() * 4), u = this.rng(), out = 24
+    const x = side === 0 ? box.x0 - out : side === 1 ? box.x1 + out : box.x0 + u * (box.x1 - box.x0)
+    const y = side === 2 ? box.y0 - out : side === 3 ? box.y1 + out : box.y0 + u * (box.y1 - box.y0)
+    const ix = side === 0 ? 1 : side === 1 ? -1 : 0, iy = side === 2 ? 1 : side === 3 ? -1 : 0
+    this.px[i] = x; this.py[i] = y; this.vx[i] = ix * L.speed; this.vy[i] = iy * L.speed; this.hx[i] = ix; this.hy[i] = iy
+    this.heat[i] = 0; this.iso[i] = L.sight * 2; this.nbc[i] = 0
+    for (let k = 0; k < T; k++) { this.trX[k * n + i] = x; this.trY[k * n + i] = y }
+    const H = this.hunt
+    for (let o = 0; o < H.n; o++) if (H.target[o] === i) { H.target[o] = -1; H.retarget[o] = 0 }
   }
 }

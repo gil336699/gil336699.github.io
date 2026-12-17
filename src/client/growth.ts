@@ -23,6 +23,8 @@ import { Delaunay } from 'd3-delaunay'
 import { easeAround } from '../lib/relax'
 import { relaxAround } from '../lib/relax' // the easter egg's rounds
 import { startLens } from './lens'
+import { emit, sound } from './soundhook'
+import { bowLevel, degreeAt, degreeHz, lineDegree, lineLength, panAt, pluckHz } from '../lib/sound'
 import { EGG, FIELD, canPlant, canvasInset, circle, fieldSeeds, fieldTint, hemSeeds, growthParams, lineAt, loopCircle, nodesWithin, PATH_SCALE, pathOf, rectRing, ruleStrand, type Rect } from '../lib/growth'
 
 const svgNs = 'http://www.w3.org/2000/svg'
@@ -391,7 +393,11 @@ export function startGrowth(hero: HTMLElement): void {
     if (!sec) return
     if (!sec.joined) return join(sec)
     const hit = lineAt(x, y, strands, FIELD.pickReach)
+    const pan = panAt(x, canvas[2] + canvas[0])
     if (hit >= 0) {
+      // with the sound on, the line is a string: a click plucks it, lower the longer it is (a rule too, which stays)
+      const s = strands[hit]
+      if (sound.on && s && !pending.removes.has(hit)) emit({ k: 'pluck', f: pluckHz(lineLength(s.points, s.closed)), pan, level: isRule(hit) ? 0.9 : 0.75 })
       // the whole loop goes (Gil, 15 Dec 2026: "when click should delete the whole loop"); the section rules stay
       if (isRule(hit) || pending.removes.has(hit)) return
       pending.removes.add(hit)
@@ -400,6 +406,7 @@ export function startGrowth(hero: HTMLElement): void {
     }
     if (!canPlant(x, y, canvas, [], [...strands, ...waiting()])) return
     add(sec, [seedRing(x, y)], FIELD.seedNodes)
+    emit({ k: 'bell', f: degreeHz(degreeAt(x / Math.max(1, canvas[2]), 7, 14)), pan, level: 0.3, bright: true }) // a seed drops in
   }
 
   // where the paper sits in the page, and the scroll, kept from layout and scroll events, so a pointer move never
@@ -498,6 +505,23 @@ export function startGrowth(hero: HTMLElement): void {
     hush = [e.clientX, e.clientY]
     brush = null
   })
+
+  // with the sound on, a sweep of the mouse across a line bows it: each line its own note, louder the quicker the sweep,
+  // gliding from line to line (src/lib/sound.ts)
+  let bowAt = { x: 0, y: 0, t: 0 }
+  if (fine) {
+    main.addEventListener('pointermove', (e) => {
+      if (!sound.on || e.pointerType !== 'mouse') return
+      const now = performance.now()
+      const dt = Math.max(1, now - bowAt.t)
+      const speed = (Math.hypot(e.clientX - bowAt.x, e.clientY - bowAt.y) / dt) * 1000
+      bowAt = { x: e.clientX, y: e.clientY, t: now }
+      if (dt > 200 || (e.target instanceof Element && e.target.closest('a, button, .plate, .card, .model-stage, .video-stage'))) return
+      const hit = lineAt(e.clientX - (paperAt.left - sx), e.clientY - (paperAt.top - sy), strands, FIELD.pickReach)
+      if (hit < 0) return
+      emit({ k: 'bow', f: degreeHz(lineDegree(hit) + (isRule(hit) ? -5 : 0)), pan: panAt(e.clientX, innerWidth), level: bowLevel(speed) })
+    }, { passive: true })
+  }
 
   // with a mouse, the folds under the pointer ease out; not over links, cards and pictures, which hide the paper
   let pointer: [number, number] | null = null // where the pointer is in the window

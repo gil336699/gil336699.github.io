@@ -31,9 +31,9 @@ function flying(n = 200, seed = 7) {
 const mean = (a: Float32Array, n: number) => { let s = 0; for (let i = 0; i < n; i++) s += a[i] ?? 0; return s / n }
 
 describe('how long the pointer rests before they land (Gil, 17 Dec 2026)', () => {
-  it('waits 6 s with a mouse and 7 s on a touch screen', () => {
-    expect(CURSORS.restFor).toBe(6)
-    expect(CURSORS.restForTouch).toBe(7)
+  it('waits 30 s, with a mouse or on a touch screen', () => {
+    expect(CURSORS.restFor).toBe(30)
+    expect(CURSORS.restForTouch).toBe(30)
   })
 })
 
@@ -187,6 +187,22 @@ describe('the cursor flock (storyboard E, Gil’s picks 17 Dec 2026)', () => {
         expect(hits).toBe(false)
       }
     }
+  })
+
+  it('loses the cursors the shark’s mouth touches, out for good, and none still waiting to come out', () => {
+    const f = flying(40, 5)
+    for (let i = 0; i < f.n; i++) { f.px[i] = 2000; f.py[i] = 2000 }
+    f.px[0] = 500; f.py[0] = 400 // in its mouth
+    f.px[1] = 509; f.py[1] = 400 // just inside the reach
+    f.px[2] = 515; f.py[2] = 400 // outside it, at 1.5 × the reach
+    f.st[3] = St.Waiting; f.px[3] = 500; f.py[3] = 400 // not out yet: not there to bite
+    expect(f.eat(500, 400, 10)).toBe(2)
+    expect([f.st[0], f.st[1], f.st[2], f.st[3]]).toEqual([St.Gone, St.Gone, St.Flying, St.Waiting])
+    for (let k = 0; k < 30; k++) f.step(1 / 60, input())
+    expect(f.st[0]).toBe(St.Gone) // gone for good
+    for (let i = 0; i < f.n; i++) if (f.st[i] !== St.Gone) { f.px[i] = 100; f.py[i] = 100; f.st[i] = St.Flying }
+    f.eat(100, 100, 5)
+    expect(f.out).toBe(false) // all eaten: the page stops and the control turns off
   })
 
   it('flies back into your pointer when called back, and is gone', () => {

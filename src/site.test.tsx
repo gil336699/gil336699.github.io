@@ -697,7 +697,7 @@ describe('the field behind About, Journal, Tools and Contact (QA, 15 Dec 2026)',
     expect(field).toContain('const speed = drift ? driftSpeed(idle, after) : 0')
     expect(field).toContain('field.step(dt, at, last, speed)')
     expect(field).toContain('if (speed > 0 || (calmFor < 1.5 && idle < after + 1000)) wake()')
-    // 15 s once used, 5 s on arrival (17 Dec 2026): only real input counts as using the page, never a scroll the
+    // 60 s once used, 5 s on arrival (17 Dec 2026): only real input counts as using the page, never a scroll the
     // browser restores or a resize, so motion that starts by itself still stops within 5 s (WCAG 2.2.2)
     const used = readFileSync(join(root, 'src/client/used.ts'), 'utf8')
     expect(used).toContain('if (e.isTrusted) used.yes = true')

@@ -5,14 +5,14 @@
 //   or the shark warms them (swell, src/lib/lens.ts), and one shark drawn as an ink outline with a dash-dot centre line.
 // - The cursor pulls them round a quiet middle. A plain click on open paper, not on words, links or pictures, switches
 //   it to a push and back: a dashed ring where you clicked shows which, and the note line's verb turns red for 2 s.
-// - Nobody using the page, it goes still: the school eases down over STILL.ease and lands 15 s after the last input
+// - Nobody using the page, it goes still: the school eases down over STILL.ease and lands 60 s after the last input
 //   (5 s after arriving if nobody has touched the page yet, WCAG 2.2.2), then no more frames. A mouse move, a scroll
 //   or a resize wakes it.
 // - The easter egg, as on the home page: a loop drawn on open paper (or a finger held still) opens a dashed compass
 //   circle that calls the school in and shows each fish inside it and the 7 neighbours it keeps track of.
 // - On a touch screen there is no cursor: a tap scatters them, the school is sized to the sheet, at most 30 steps a
 //   second. With reduced motion it is drawn once, still. Forced colours or more contrast: plain paper.
-import { BOIDS, FIN, Flock, PAD, SHARK, T, boidCount, sharkSize, type BoidsPage } from '../lib/boids'
+import { BOIDS, FIN, Flock, PAD, SHARK, T, boidCount, mouth, sharkSize, type BoidsPage } from '../lib/boids'
 import { STILL, stillAfter } from '../lib/current'
 import { used } from './used'
 import { EGG, loopCircle } from '../lib/egg'
@@ -20,6 +20,8 @@ import { bucket, swell } from '../lib/lens'
 import { houseColour } from './lens'
 import { lineBoxes } from './lines'
 import { sharkSpots } from './sharks'
+import { emit, sound } from './soundhook'
+import { SchoolScore, degreeHz, panAt } from '../lib/sound'
 
 const HB = 10 // heat steps a frame strokes
 const AB = 6 // streak age steps
@@ -308,22 +310,33 @@ export function startBoids(main: HTMLElement, page: BoidsPage): void {
   let land = 0
   let stillFor = 0
   let pointer: [number, number] | null = null
+  const score = new SchoolScore()
   function frame(now: number) {
     if (!flock) { running = false; return }
     if (now - then < (fine ? 14 : 30)) { requestAnimationFrame(frame); return }
     const dt = Math.min(1 / 30, (now - then) / 1000)
     then = now
-    // settle as the field pages do: ease over the last STILL.ease, still 15 s after the last input (5 s on arrival)
+    // settle as the field pages do: ease over the last STILL.ease, still 60 s after the last input (5 s on arrival)
     const settling = now - lastInput > stillAfter(used.yes) - STILL.ease
     land = settling ? Math.min(1, land + dt / (STILL.ease / 1000)) : Math.max(0, land - dt / 0.4)
     bounds()
     // while the egg's circle is open it is the pull's middle, so the school swims in and its links fill the circle
     const open = egg && now - egg.t < EGG.appear + EGG.hold
     const at: [number, number] | null = open && egg ? [egg.x, egg.y] : pointer
+    flock.hunt.size = sharkSize(small())
     const fastest = flock.step(dt, { pointer: at, push: open ? false : flipped, land, settling, blocks, scroll: [scrollX, scrollY], t: (now / 1000) * 0.02 })
     // where the shark is, for the cursor flock (src/client/cursorflock.ts), which scatters from it too
     sharkSpots.n = Math.min(4, flock.hunt.n)
-    for (let h = 0; h < sharkSpots.n; h++) { sharkSpots.xy[2 * h] = flock.hunt.x[h] ?? 0; sharkSpots.xy[2 * h + 1] = flock.hunt.y[h] ?? 0 }
+    for (let h = 0; h < sharkSpots.n; h++) {
+      const H = flock.hunt, x = H.x[h] ?? 0, y = H.y[h] ?? 0
+      sharkSpots.xy[2 * h] = x; sharkSpots.xy[2 * h + 1] = y
+      sharkSpots.mouth.set(mouth(x, y, H.hx[h] ?? 1, H.hy[h] ?? 0, H.size, L), 3 * h)
+    }
+    if (sound.on) {
+      const H = flock.hunt
+      const shark = H.n ? { x: H.x[0] ?? 0, y: H.y[0] ?? 0, vx: H.vx[0] ?? 0, vy: H.vy[0] ?? 0 } : null
+      for (const e of score.frame({ n: flock.n, px: flock.px, py: flock.py, vx: flock.vx, vy: flock.vy, shark, speed: L.speed, sharkSpeed: L.speed * L.hunterSpeed, pointer: at, width: innerWidth, bites: flock.bites }, dt)) emit(e)
+    }
     draw()
     stillFor = land >= 1 && fastest < 2 ? stillFor + dt : 0
     if (stillFor > L.tail + 0.3 && !rings.length && !egg && !trace.length) { running = false; return }
@@ -403,6 +416,10 @@ export function startBoids(main: HTMLElement, page: BoidsPage): void {
       const push = !fine || flipped // on a touch screen a tap only scatters them
       rings.push({ x: e.clientX, y: e.clientY, t: performance.now(), push })
       flock.nudge(e.clientX, e.clientY, push)
+      // with the sound on: a pull rings low, a push high, and the fish nearby shake as they turn
+      const pan = panAt(e.clientX, innerWidth)
+      emit({ k: 'pluck', f: degreeHz(push ? 7 : 0), pan, level: 0.6 })
+      for (let k = 0; k < 4; k++) emit({ k: 'shake', pan, level: 0.4 - k * 0.06 })
       noteSays(true)
       stir()
     })

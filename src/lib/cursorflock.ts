@@ -41,7 +41,7 @@ export interface CursorLook {
   landing: number
   /** s all down before they click together */
   clickAfter: number
-  /** s the pointer rests before they land, with a mouse and on a touch screen (Gil, 17 Dec 2026: 6 s) */
+  /** s the pointer rests before they land, with a mouse and on a touch screen (Gil, 17 Dec 2026: 6 s, then 30 s) */
   restFor: number
   restForTouch: number
   /** px² of window per cursor, and the fewest and most a window gets */
@@ -55,7 +55,7 @@ export const CURSORS: CursorLook = {
   you: 5, pull: 0.5, pullFrom: 260,
   fear: 120, margin: 40,
   first: 7, firstFor: 0.6, restAt: 1.6, pour: 1.8,
-  landing: 420, clickAfter: 0.45, restFor: 6, restForTouch: 7,
+  landing: 420, clickAfter: 0.45, restFor: 30, restForTouch: 30,
   area: 3600, fewest: 60, most: 380,
 }
 
@@ -211,6 +211,19 @@ export class CursorFlock {
       else if (s !== St.Gone) this.st[i] = St.Leaving
     }
     this.clickedAt = -1
+  }
+
+  /** The shark's bite at x, y (page px), r px round it: the cursors there are gone, and stay gone (Gil, 17 Dec 2026).
+   *  Returns how many. */
+  eat(x: number, y: number, r: number): number {
+    let k = 0
+    for (let i = 0; i < this.n; i++) {
+      const s = this.st[i]
+      if (s === St.Gone || s === St.Waiting) continue
+      const dx = (this.px[i] ?? 0) - x, dy = (this.py[i] ?? 0) - y
+      if (dx * dx + dy * dy < r * r) { this.st[i] = St.Gone; k++ }
+    }
+    return k
   }
 
   /** Whether any are out (waiting, flying, landing, down or on their way back). */

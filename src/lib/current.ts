@@ -6,12 +6,12 @@
  * The field goes still when nobody is using the page (Gil, 16 Dec 2026, after QA: it drifted forever, cost 9 to 14 %
  * of the main thread at rest and up to 43 % while scrolling). From the last mouse move, scroll or resize, the current
  * drifts at full speed, then eases to a stop over `ease` ms. The next move or scroll wakes it where it stopped.
- * - Once someone has used the page (a real move, tap, wheel or key), it is still `after` ms on: 15 s, so it keeps
- *   moving through a pause to read (Gil, 17 Dec 2026: 5 s "is too short").
+ * - Once someone has used the page (a real move, tap, wheel or key), it is still `after` ms on: 60 s, so it keeps
+ *   moving through a pause to read (Gil, 17 Dec 2026: 5 s, then 15 s, were too short).
  * - Before that, moving content that starts by itself on arrival must stop within 5 s (WCAG 2.2.2), so it is still
  *   `first` ms after the page opens.
  */
-export const STILL = { after: 15000, first: 5000, ease: 1500 } as const
+export const STILL = { after: 60000, first: 5000, ease: 1500 } as const
 /** How long a page stays alive after its last input: `after` once someone has used it, else `first`. */
 export function stillAfter(used: boolean): number {
   return used ? STILL.after : STILL.first

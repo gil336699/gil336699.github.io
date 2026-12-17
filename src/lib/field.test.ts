@@ -148,18 +148,19 @@ function nearest(f: SeedField, x: number, y: number): number {
 }
 
 describe('the field goes still when nobody uses the page (Gil, 16 Dec 2026; WCAG 2.2.2)', () => {
-  it('stays alive 15 s after someone uses the page, but motion that starts by itself stops within 5 s', () => {
+  it('stays alive 60 s after someone uses the page, but motion that starts by itself stops within 5 s', () => {
     expect(STILL.first).toBeLessThanOrEqual(5000) // WCAG 2.2.2: moving content that starts by itself stops within 5 s
     expect(stillAfter(false)).toBe(STILL.first)
-    expect(STILL.after).toBe(15000) // Gil, 17 Dec 2026: 5 s "is too short"
+    expect(STILL.after).toBe(60000) // Gil, 17 Dec 2026: 5 s, then 15 s, were too short
     expect(stillAfter(true)).toBe(STILL.after)
     // on arrival, nobody has touched the page: still by 5 s
     expect(driftSpeed(STILL.first - STILL.ease, stillAfter(false))).toBe(1)
     expect(driftSpeed(STILL.first, stillAfter(false))).toBe(0)
-    // once used: still moving at 5 s and 10 s, still at 15 s
+    // once used: still moving at 5 s, 15 s and 50 s, still at 60 s
     expect(driftSpeed(5000, stillAfter(true))).toBe(1)
-    expect(driftSpeed(10000, stillAfter(true))).toBe(1)
-    expect(driftSpeed(15000, stillAfter(true))).toBe(0)
+    expect(driftSpeed(15000, stillAfter(true))).toBe(1)
+    expect(driftSpeed(50000, stillAfter(true))).toBe(1)
+    expect(driftSpeed(60000, stillAfter(true))).toBe(0)
   })
 
   it('drifts at full speed, eases to a stop over the last 1.5 s, and is still `after` ms after the last input', () => {

@@ -3,12 +3,14 @@
 // - A canvas fixed over the window, above the page and under the pinned title strip, that never takes a click. The
 //   cursors are small arrow pointers drawn as the shark is, ink round paper; the first seven are red while they gather
 //   round yours, with fine lines to it (your 7 neighbours), and a cursor that lands on a work turns red: seen.
-// - Rest for 6 s (7 s on a touch screen) and they land: one on each work in view, the rest on open paper, off the
+// - Rest for 30 s and they land: one on each work in view, the rest on open paper, off the
 //   words. All down, they click once together, a dashed ring round each, and nothing more is drawn until you move.
 // - With reduced motion they don't fly: they are drawn already down, once, and land again where you scroll to.
 import { ARROW, CURSORS, CursorFlock, REST, St, cursorCount, paperSpots, type Rect } from '../lib/cursorflock'
 import { lineBoxes } from './lines'
 import { sharkSpots } from './sharks'
+import { emit, sound } from './soundhook'
+import { FlockScore, panAt } from '../lib/sound'
 
 /** What the control asks of the flock. */
 export interface FlockApi {
@@ -153,6 +155,7 @@ function make(): FlockApi {
 
   // ---------- the loop ----------
   let running = false, then = 0, landed = false, ringAt = -1, firstAt = -1
+  const score = new FlockScore() // with the sound on, the flock plays (src/lib/sound.ts)
   function active() {
     lastActive = performance.now()
     if (!flock.out || reduced) return
@@ -180,6 +183,12 @@ function make(): FlockApi {
     for (let h = 0; h < sharkSpots.n; h++) { sharks[2 * h] = (sharkSpots.xy[2 * h] ?? 0) + scrollX; sharks[2 * h + 1] = (sharkSpots.xy[2 * h + 1] ?? 0) + scrollY }
     const before = flock.clickedAt
     const r = flock.step(dt, { pointer, view: view(), blocks, sharks })
+    // the shark's bite: the cursors at its mouth are gone (a cursor is bigger than a fish's dot: 4 px more)
+    let eaten = 0
+    for (let h = 0; h < sharkSpots.n; h++) eaten += flock.eat((sharkSpots.mouth[3 * h] ?? 0) + scrollX, (sharkSpots.mouth[3 * h + 1] ?? 0) + scrollY, (sharkSpots.mouth[3 * h + 2] ?? 0) + 4)
+    if (eaten && sound.on) emit({ k: 'chomp', pan: panAt((sharkSpots.mouth[0] ?? 0), innerWidth), level: 0.8 })
+    if (eaten && !flock.out) dispatchEvent(new CustomEvent('flock-eaten')) // the Flock control turns off
+    if (sound.on) for (const e of score.frame({ n: flock.n, st: flock.st, px: flock.px, vx: flock.vx, vy: flock.vy, onWork: flock.onWork, clickedAt: flock.clickedAt, left: scrollX, width: innerWidth }, dt)) emit(e)
     if (before < 0 && flock.clickedAt >= 0) ringAt = now
     draw(now)
     const ringing = ringAt >= 0 && now - ringAt < 800

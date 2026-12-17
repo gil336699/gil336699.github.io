@@ -5,6 +5,7 @@
 // on the next page the flock pours out from where you clicked. Forced colours or more contrast: no control, as the
 // backgrounds there are plain paper.
 import { flockKey } from '../lib/flockkey'
+import { tools } from './tbtools'
 
 const KEY = 'cursor-flock'
 const AT = 'cursor-flock-at'
@@ -34,7 +35,7 @@ export function setUpFlockControl(): void {
   said.className = 'vh'
   said.setAttribute('role', 'status')
   wrap.append(button, tip, said)
-  head.append(wrap)
+  tools(head).append(wrap)
 
   // where your pointer last was, in window px: the flock comes out there, and on the next page
   let at: [number, number] | null = null
@@ -47,11 +48,11 @@ export function setUpFlockControl(): void {
 
   let out = false
   let busy = false
-  const show = (on: boolean, n = 0) => {
+  const show = (on: boolean, n = 0, why = 'The flock is back.') => {
     out = on
     button.setAttribute('aria-pressed', String(on))
     tip.textContent = on ? TIP_ON : TIP_OFF
-    said.textContent = on ? `A flock of ${String(n)} cursors is out.` : 'The flock is back.'
+    said.textContent = on ? `A flock of ${String(n)} cursors is out.` : why
     try {
       if (on) sessionStorage.setItem(KEY, '1')
       else sessionStorage.removeItem(KEY)
@@ -69,9 +70,12 @@ export function setUpFlockControl(): void {
       .catch(() => undefined) // no flock: the page is as it was
       .finally(() => { busy = false })
   }
+  // the shark ate the last of them (src/client/cursorflock.ts)
+  addEventListener('flock-eaten', () => { if (out) show(false, 0, 'The shark ate the flock.') })
   button.addEventListener('click', (e) => {
     // a click from the keyboard has no place: out from the button itself
     toggle(e.detail ? [e.clientX, e.clientY] : buttonAt())
+    if (e.detail) button.blur() // as the Sound control: no tooltip left up by the next key
   })
   addEventListener('keydown', (e) => {
     const t = e.target instanceof Element ? e.target : null

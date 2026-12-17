@@ -5,7 +5,7 @@
 //   home page's curve (swell, src/lib/lens.ts), each seed in its own slightly different red.
 // - The current drifts: 60 frames a second while the cursor stirs it, 20 once only the current moves, and none in a
 //   hidden tab. On a touch screen there is no cursor: it only drifts, at 10 frames a second.
-// - Nobody using the page, it goes still: 15 s after the last mouse move, scroll or resize the current has eased to a
+// - Nobody using the page, it goes still: 60 s after the last mouse move, scroll or resize the current has eased to a
 //   stop (5 s after arriving if nobody has touched the page yet, WCAG 2.2.2; STILL in src/lib/current.ts), and once
 //   the lines settle no more frames are asked for. A move or scroll wakes it.
 // - With reduced motion it is drawn once, still, and the cursor leaves it alone. Without scripts the page is plain,
@@ -15,6 +15,8 @@
 //   a dashed compass circle that shows the seeds the field lives on, each in its own Voronoi cell.
 import { LOOKS, SeedField, driftSpeed, stillAfter, type Look } from '../lib/field'
 import { used } from './used'
+import { emit, sound } from './soundhook'
+import { windLevel } from '../lib/sound'
 import { bucket, swell } from '../lib/lens'
 import { houseColour, houseRed } from './lens'
 import { Delaunay } from 'd3-delaunay'
@@ -252,6 +254,7 @@ export function startField(main: HTMLElement, name: Look): void {
   let lastInput = 0
   let stirred = 0
   let calmFor = 0
+  let wind = 0 // with the sound on: how much the lines were stirred lately, smoothed over a few frames
   let dirty = true
   function frame(now: number) {
     running = false
@@ -270,6 +273,8 @@ export function startField(main: HTMLElement, name: Look): void {
       band()
       const at: [number, number] | null = win ? [win[0] - (geo.left - sx), win[1] - (geo.top - sy)] : null
       const r = field.step(dt, at, last, speed)
+      wind = Math.max(windLevel(r.stirred), wind * 0.9)
+      if (sound.on && wind > 0.01) emit({ k: 'wind', level: wind })
       last = at
       stirred = r.stirred
       calmFor = r.busy < 1 ? calmFor + dt : 0

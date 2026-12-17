@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.29.0 2026-12-17
+
+- **The site can play.** A new Sound control beside Flock (or the S key) turns on the page's own sound. It is off until you press it. Then a sweep of the mouse across the home page's lines bows them like strings, each line its own note; a click on a line plucks it, lower the longer it is; the works ring like a xylophone as the mouse passes over them; the fish on About and Contact shake like a shaker near your pointer, and the shark hums a low bass. The cursor flock plays a score: the first seven come out on seven rising notes, the flock clicks like mice as it flies, a held chord follows how in step it flies, each cursor rings its place's note as it lands, and the click together strums every note that landed. Every note comes from one five-note scale, so it always sounds well together. The choice lasts the visit, and a hidden tab is silent.
+- **The shark lunges, and eats.** Now and then the shark on About and Contact dashes at a fish, about three and a half times its usual speed for half a second, then glides back down. What its mouth touches disappears: fish, and the cursors of the flock. Fish dart away from its mouth, so it catches them mostly in a lunge; a new fish slips in from the sheet's edge for each one eaten, so the school stays full. The cursors it eats don't come back, and if it eats the whole flock the Flock control turns off. With the sound on, each bite chomps.
+- **The backgrounds and the cursor flock wait longer still.** The fish and field lines now keep moving for 60 s after your last move, tap, wheel or key (15 s in 0.28.1), and the cursor flock lands after the pointer has rested for 30 s (6 s in 0.28.1). A page nobody touches still goes still within 5 s of opening, as accessibility guidelines ask.
+- **Phones show the whole sheet.** The zone marks now run round all four edges on a phone, as they do on bigger screens; before, phones showed only the top and right, as the drawing standard does for small sheets.
+- **No tooltip left on screen by a shortcut key.** After clicking Flock (or the new Sound) with the mouse, pressing F or S used to pop that button's tooltip up and leave it there; now a mouse click lets go of the button. From the keyboard, the tooltip still shows while the button has focus.
+- **On phones, the title block's controls stack** (Sound over Flock), so "Gil Chen" stays on one line and the tagline keeps its width.
+
 ## 0.28.1 2026-12-17
 
 - **The backgrounds stay alive longer.** The fish on About and Contact and the field lines on Journal, Tools and the work pages now keep moving for 15 s after your last mouse move, scroll or key, so they don't stop while you pause to read. They used to go still after 5 s. If nobody touches a page, its motion still stops within 5 s of arriving, as accessibility guidelines ask.

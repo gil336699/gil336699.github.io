@@ -22,6 +22,7 @@ import { setUpFullView } from './fullview'
 import { setUpPack } from './pack'
 import { setUpTips } from './tips'
 import { setUpFlockControl } from './flockcontrol'
+import { setUpSoundControl } from './soundcontrol'
 import { lookFor } from '../lib/fieldpages'
 
 document.documentElement.classList.add('js')
@@ -66,7 +67,8 @@ function drawScaleBars() {
     bar.style.setProperty('--len', String(length))
     bar.style.setProperty('--seg', String(block))
     const labels = bar.querySelectorAll('.sb-n')
-    if (labels[1]) labels[1].textContent = String(length / 2)
+    // a 10 mm bar is too short for a middle label: "5" ran into "10 mm" on a 320 px phone (QA, 17 Dec 2026)
+    if (labels[1]) labels[1].textContent = length <= 10 ? '' : String(length / 2)
     if (labels[2]) labels[2].textContent = `${String(length)} mm`
   }
 }
@@ -225,6 +227,7 @@ setUpFullView()
 setUpZoneCursor()
 setUpPack()
 setUpTips()
+setUpSoundControl()
 setUpFlockControl()
 
 // ---- the growth line on the home page (src/client/growth.ts): its own file, loaded after the page has drawn ----

@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.2 2026-12-17
+
+- **Sound stays on from page to page.** Once Sound is on, it stays on until you turn it off. Browsers let a page play sound only after a click on that page; Chrome also counts the click on a link from the page before, so there the next page sounds at once. After a reload, in a new tab, or in Safari, the page waits for your first click, and the Sound button shows it with dim, breathing waves and a tooltip that says so. Before, the first click on Sound on such a page turned it off, so you had to press it twice; now that click (or the S key, or a tap anywhere on a phone) wakes the sound and leaves it on. On phones the first tap often did nothing at all; it now works.
+
 ## 0.29.1 2026-12-17
 
 - **Sound and Flock sit properly on phones.** They are now a ruled column beside your name, Sound over Flock, a cell of the title block like the others, with its rules running all the way to the sheet's frame. In 0.29.0 they floated stacked at the top right, ran past the name, covered the end of the rule under it, and at 600 px covered "Contact". At 360 px and under they show their icons alone in fields a finger wide; with very large text they become a row of two fields under the name.

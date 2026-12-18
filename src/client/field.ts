@@ -1,7 +1,8 @@
 // The field behind the pages without art (agreed with Gil 15 Dec 2026; the rules and arithmetic are in
-// src/lib/field.ts). Loaded by main.ts on About, Journal, Tools and Contact once the page has drawn.
+// src/lib/field.ts). Loaded by main.ts on Journal and Tools once the page has drawn (About and Contact have the school
+// of fish, src/client/boids.ts; src/lib/fieldpages.ts says which page has which).
 // - A canvas fixed to the window, under the words like the home page's growth, draws the seeds near the window:
-//   streamlets on the reading pages, wing hairs on Tools and Contact. Thin red lines swell under the cursor with the
+//   streamlets on Journal, wing hairs on Tools. Thin red lines swell under the cursor with the
 //   home page's curve (swell, src/lib/lens.ts), each seed in its own slightly different red.
 // - The current drifts: 60 frames a second while the cursor stirs it, 20 once only the current moves, and none in a
 //   hidden tab. On a touch screen there is no cursor: it only drifts, at 10 frames a second.

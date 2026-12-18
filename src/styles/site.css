@@ -196,6 +196,10 @@ img { display: block; max-width: 100%; height: auto; }
 .sound-button svg { width: 1rem; height: 0.88rem; }
 .sound-button svg .wv { fill: none; opacity: 0; stroke-linecap: round; }
 .sound-button[aria-pressed="true"] svg .wv { opacity: 1; }
+/* on, but this page waits for a first press before it may sound (src/lib/soundwake.ts): the waves breathe, dim */
+.sound-button.is-waiting svg .wv { animation: sound-wait 2s ease-in-out infinite alternate; }
+@keyframes sound-wait { from { opacity: 0.15; } to { opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .sound-button.is-waiting svg .wv { animation: none; opacity: 0.35; } }
 /* the flock itself: a canvas over the window, under the pinned strip, that never takes a click */
 .flock-layer { position: fixed; left: 0; top: 0; z-index: 29; pointer-events: none; }
 @media (forced-colors: active), (prefers-contrast: more) { .flock-ctl, .flock-layer { display: none; } } /* the sound stays */

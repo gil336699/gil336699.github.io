@@ -329,7 +329,7 @@ export function makeVoices(ctx: BaseAudioContext, out: AudioNode = ctx.destinati
   }
 }
 
-/** The works as a xylophone: a card or plate the mouse comes onto rings a bar, higher the further right it sits. */
+/** The works as a marimba: a card or plate the mouse comes onto rings a bar, higher the further right it sits. */
 export function playCards(): void {
   document.addEventListener('pointerover', (e) => {
     if (e.pointerType !== 'mouse') return

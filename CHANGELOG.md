@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.29.5 2026-12-27
+
+Label errors in five pictures, found by the science fact-check on 26 December, are corrected. The originals are kept as they were.
+
+- **GLP-1 drugs in brain disease (M-123).** In the brain figure, three names in the hypothalamus each pointed at the wrong nucleus: the paraventricular nucleus (PVN) is the front one, the dorsomedial (DMH) sits behind it, and the arcuate (ARC) is on the floor, by the pituitary stalk. The card picture is corrected too, and the sheet says that this differs from the printed figure.
+- **Muscles of the neck (M-120).** Splenius capitis and longissimus capitis had each other's names, on the plate and on its card.
+- **Reactive astrocytes, acid and Asic1 (M-137).** "Neuronal degradation" is now "Neuronal degeneration".
+- **Pathways of neurodegeneration in Parkinson's disease (M-124).** "PH" is now "pH".
+- **Take-apart bench (D-211).** The top is 14a long, not 12a, and the front view, which was stretched sideways by 16%, now matches the plan.
+
 ## 0.29.4 2026-12-27
 
 - **Meeting details are blurred on the lecture posters (D-206).** Two of the ten posters carried joining details for past online lectures, and those are now hidden, QR codes included. The other eight posters are unchanged.

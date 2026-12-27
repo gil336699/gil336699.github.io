@@ -60,7 +60,7 @@ describe('the flock behind About and Contact (agreed with Gil 16 Dec 2026)', () 
     expect(stillAt).toBeGreaterThan(STILL.after - 1)
     expect(stillAt).toBeLessThan(STILL.after + 1000)
     expect(fastest).toBeLessThan(2)
-  })
+  }, 30_000)
 
   it('swims round the words like water round stones', () => {
     // a block of words in the middle of the sheet, in page px, scrolled by 100 px

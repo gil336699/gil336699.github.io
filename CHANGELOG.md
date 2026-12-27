@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.29.4 2026-12-27
+
+- **Meeting details are blurred on the lecture posters (D-206).** Two of the ten posters carried joining details for past online lectures, and those are now hidden, QR codes included. The other eight posters are unchanged.
+
 ## 0.29.3 2026-12-27
 
 Four reviews of the whole site (three visitors with real tasks, a developer, a UI and UX designer, and a science fact-check), and the fixes.

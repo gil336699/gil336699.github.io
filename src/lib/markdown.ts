@@ -1,6 +1,7 @@
 // Turns a post or page body into HTML. Images written as ![alt](./photo.jpg "caption") are resolved
 // next to the Markdown file, get their real width and height, and become a figure when they have a caption.
 import { Marked, type Tokens } from 'marked'
+import { linkDois } from './doi'
 import { readImage } from './images'
 
 export interface MarkdownContext {
@@ -53,7 +54,8 @@ export function renderMarkdown(body: string, ctx: MarkdownContext): string {
       },
     },
   })
-  return marked.parse(body, { async: false })
+  // a sheet number that is a link's whole text keeps together ("M-" and "107" were on two lines; QA, 26 Dec 2026)
+  return linkDois(marked.parse(body, { async: false })).replace(/<a (href="[^"]*")>(?=[A-Z]-\d{3}<\/a>)/g, '<a class="no-link" $1>')
 }
 
 /**
@@ -73,7 +75,7 @@ export function linkSheetNumbers(html: string, hrefs: ReadonlyMap<string, string
       if (inLink) return part
       return part.replace(/\b([A-Z]-\d{3})\b/g, (no: string) => {
         const href = hrefs.get(no)
-        return href && no !== self ? `<a href="${href}">${no}</a>` : no
+        return href && no !== self ? `<a class="no-link" href="${href}">${no}</a>` : no
       })
     })
     .join('')

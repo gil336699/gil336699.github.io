@@ -303,18 +303,26 @@ function setUpCorner() {
   )
   for (const b of blocks) watch.observe(b)
   // And it fades while a card or the home page's plate is under it, so it never sits on a card's corner or title
-  // block (QA 15 Dec 2026, Gil's pick); over open paper it comes back.
+  // block (QA 15 Dec 2026, Gil's pick), or while a paragraph is, as it hid the ends of up to four lines of a sheet's
+  // notes (QA, 26 Dec 2026); over open paper it comes back.
   const corner = document.querySelector<HTMLElement>('[data-corner]')
   const cards = document.querySelectorAll('main .card, main .hero-plate')
-  if (!corner || cards.length === 0) return
+  const words = [...document.querySelectorAll('main :is(p, li, h1, h2, h3, td, th, dt, dd, figcaption)')].filter((el) => !el.closest('.card, .hero-plate'))
+  if (!corner || cards.length + words.length === 0) return
+  const line = document.createRange()
   let queued = false
   const check = () => {
     queued = false
     const c = corner.getBoundingClientRect() // the box with its border; nothing while it is hidden
-    const hit = c.width > 0 && [...cards].some((el) => {
-      const r = el.getBoundingClientRect()
-      return r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top
-    })
+    const over = (r: DOMRect) => r.left < c.right && r.right > c.left && r.top < c.bottom && r.bottom > c.top
+    // a paragraph counts by its words, not its box, which may run wider; the whole paragraph's, so the plan doesn't
+    // blink as longer and shorter lines pass under it
+    const wordsUnder = (el: Element) => {
+      if (!over(el.getBoundingClientRect())) return false
+      line.selectNodeContents(el)
+      return over(line.getBoundingClientRect())
+    }
+    const hit = c.width > 0 && ([...cards].some((el) => over(el.getBoundingClientRect())) || words.some(wordsUnder))
     document.documentElement.classList.toggle('kp-over', hit)
   }
   const queue = () => {

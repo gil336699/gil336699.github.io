@@ -140,6 +140,24 @@ describe('the flock as a score', () => {
     expect(notes).toHaveLength(SCORE.first)
     expect(notes).toEqual([0, 1, 2, 3, 4, 5, 6].map((d) => degreeHz(d)))
   })
+  it('plays the seven rising notes every time the flock is let out, not only the first (QA, 26 Dec 2026)', () => {
+    const n = 12
+    const s = new FlockScore()
+    const px = new Array<number>(n).fill(500)
+    const out = () => {
+      s.reset()
+      s.frame(frame(n, new Array<number>(n).fill(0), px), 1 / 60)
+      return bells(s.frame(frame(n, new Array<number>(n).fill(1), px), 1 / 60)).map((b) => b.f)
+    }
+    const seven = [0, 1, 2, 3, 4, 5, 6].map((d) => degreeHz(d))
+    expect(out()).toEqual(seven)
+    s.frame(frame(n, new Array<number>(n).fill(3), px), 1 / 60) // they land, and are called back
+    s.frame(frame(n, new Array<number>(n).fill(4), px), 1 / 60)
+    expect(out()).toEqual(seven)
+    // and nothing that landed last time is strummed this time
+    const chord = s.frame(frame(n, new Array<number>(n).fill(1), px, { clickedAt: 1 }), 1 / 60).find((e) => e.k === 'chord')
+    expect(chord && chord.k === 'chord' ? chord.fs : null).toEqual([])
+  })
   it('rings each cursor’s place as it lands, higher further right and an octave up on a work, and strums every landed note when they click together', () => {
     const n = 3
     const s = new FlockScore()

@@ -1,6 +1,7 @@
 // Every page of the site, as a sheet in the set. Each takes the loaded content and returns its body.
 import type { CSSProperties } from 'react'
 import type { Content, Post, Tool, Work } from '../lib/content'
+import { doiParts } from '../lib/doi'
 import { formatDate } from '../lib/format'
 import { SERIES, type Field } from '../lib/sheets'
 import { PLATE, plateOf } from '../lib/images'
@@ -430,7 +431,7 @@ export function WorkPage({ c, w }: { c: Content; w: Work }) {
           {rows.map(([k, v]) => (
             <div key={k}>
               <dt>{k}</dt>
-              <dd>{v}</dd>
+              <dd>{doiParts(v).map((p) => (p.href ? <a key={p.text} className="doi" href={p.href}>{p.text}</a> : p.text))}</dd>
             </div>
           ))}
         </dl>

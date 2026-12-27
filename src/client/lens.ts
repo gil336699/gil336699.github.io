@@ -107,7 +107,16 @@ export function startLens(main: HTMLElement, svg: SVGSVGElement, strands: () => 
     return field
   }
 
+  let sameFor = 0 // frames in a row that drew nothing new
+  let resting = 0
   function wake() {
+    sameFor = 0
+    if (resting) {
+      clearTimeout(resting)
+      resting = 0
+      requestAnimationFrame(frame)
+      return
+    }
     if (running) return
     running = true
     then = performance.now()
@@ -156,10 +165,14 @@ export function startLens(main: HTMLElement, svg: SVGSVGElement, strands: () => 
     const next = `${heat.toFixed(2)} ${String(v)} ${ox.toFixed(1)} ${oy.toFixed(1)} ${String(stamp)} ${String(rings.length)}`
     if (next !== sig) {
       sig = next
+      sameFor = 0
       draw(f, ox, oy, lines)
-    }
-    if (f.active.length || pointer || rings.length) requestAnimationFrame(frame)
-    else running = false
+    } else sameFor++
+    if (!f.active.length && !pointer && !rings.length) running = false
+    // a mouse left resting on the paper: once the picture has stopped changing, look a few times a second, not sixty;
+    // the next move looks at once (QA, 26 Dec 2026)
+    else if (sameFor > 30) resting = window.setTimeout(() => { resting = 0; requestAnimationFrame(frame) }, 200)
+    else requestAnimationFrame(frame)
   }
 
   function draw(f: HeatField, ox: number, oy: number, lines: readonly Strand[]) {

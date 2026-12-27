@@ -140,6 +140,7 @@ function make(): FlockApi {
   document.documentElement.addEventListener('pointerleave', () => { pointer = null })
   let scrollTimer = 0
   addEventListener('scroll', () => {
+    if (!flock.out) return // no flock to steer round the text: letting it out measures the page again
     moved += 10
     active()
     clearTimeout(scrollTimer)
@@ -293,6 +294,7 @@ function make(): FlockApi {
       sizeCanvas()
       measure()
       flock.release(x + scrollX, y + scrollY, first && !reduced)
+      score.reset()
       firstAt = first && !reduced ? performance.now() : -1
       landed = false
       ringAt = -1

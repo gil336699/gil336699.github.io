@@ -2,10 +2,15 @@
 // over the whole window, fitted at first; "1 : 1" shows the file's own pixels, and a double-click or double-tap
 // switches between them, keeping the point under it in place. 1 : 1 is a file pixel to a CSS pixel, as when a browser
 // opens a picture on its own; Fit never enlarges past it. A drag, the arrow keys or a finger move round a
-// picture bigger than the window, and a phone can pinch as usual. Esc or Close goes back, to the button. This is the
+// picture bigger than the window, and a phone can pinch as usual. Esc, Close or the browser's Back goes back, to the
+// button: opening it adds a step to the history, and closing it takes the step away (QA, 26 Dec 2026: on a phone, Back
+// is how people close a picture, and it left the page). This is the
 // way in for a keyboard and a screen reader, so the detail callout is never the only way to see a detail.
 
 let dialog: HTMLDialogElement | null = null
+/** The history step the open picture stands on. */
+const STEP = 'fullView'
+const onStep = () => !!(history.state as Record<string, unknown> | null)?.[STEP]
 
 function build(): HTMLDialogElement {
   const d = document.createElement('dialog')
@@ -75,11 +80,21 @@ function build(): HTMLDialogElement {
   pan.addEventListener('pointerup', stop)
   pan.addEventListener('lostpointercapture', stop)
   pan.addEventListener('pointercancel', stop)
-  d.addEventListener('close', () => document.documentElement.classList.remove('fv-open'))
+  d.addEventListener('close', () => {
+    document.documentElement.classList.remove('fv-open')
+    if (onStep()) history.back() // closed by Esc or Close: its step goes too, so the next Back leaves the page
+  })
   return d
 }
 
 export function setUpFullView(): void {
+  let reopen: (() => void) | null = null
+  // a reload keeps the step but not the open picture: the step is then the page itself
+  if (onStep()) history.replaceState(null, '')
+  addEventListener('popstate', () => {
+    if (!onStep()) dialog?.close()
+    else if (!dialog?.open) reopen?.() // Forward again
+  })
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a.full-button')) {
     const img = link.closest('figure')?.querySelector<HTMLImageElement>('.plate > img, .post-pic > img')
     if (!img) continue
@@ -87,6 +102,11 @@ export function setUpFullView(): void {
       // a new tab or window, or a download, opens the file itself, as the link says
       if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
       e.preventDefault()
+      show()
+      history.pushState({ [STEP]: true }, '')
+      reopen = show
+    })
+    const show = () => {
       dialog ??= build()
       const big = dialog.querySelector<HTMLImageElement>('.fv-pan img')!
       big.src = img.currentSrc || img.src
@@ -98,7 +118,7 @@ export function setUpFullView(): void {
       dialog.showModal()
       dialog.querySelector<HTMLElement>('.fv-pan')!.focus()
       dialog.dispatchEvent(new Event('zoom-check'))
-    })
+    }
   }
   // In a row beside the 3D model, the picture's title block is as tall as the model's, so their top rules are level
   // whether the model's buttons take one line or three.

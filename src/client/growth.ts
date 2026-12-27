@@ -87,6 +87,7 @@ export function startGrowth(hero: HTMLElement): void {
   let stopSent = false
   let again = false
   let settleFrom: number | null = null
+  let full = false // it has grown all it can: only a new line, a cleared one or the hover ease starts it again
   let size = ''
   let frames = 0
   let stale = 0 // frames whose lines did not match the page's: there should be none
@@ -219,6 +220,7 @@ export function startGrowth(hero: HTMLElement): void {
     if (!changed) return false
     client.load(strands, step, params, rings())
     settleFrom = null // room to grow again
+    full = false
     progress = null // and a fresh window to judge the stop over
     return true
   }
@@ -312,7 +314,7 @@ export function startGrowth(hero: HTMLElement): void {
       if (!progress || fr.step < progress.step) progress = { step: fr.step, nodes: fr.nodes }
       else if (fr.step - progress.step >= FIELD.stopWindow) {
         if (fr.nodes - progress.nodes < FIELD.stopGain && !stopSent && pending.adds.length === 0 && pending.removes.size === 0) {
-          stopSent = true
+          stopSent = full = true
           client?.stop()
         }
         progress = { step: fr.step, nodes: fr.nodes }
@@ -321,7 +323,7 @@ export function startGrowth(hero: HTMLElement): void {
     else {
       settleFrom ??= fr.step
       if (!stopSent && (fr.filled || fr.step - settleFrom >= FIELD.settleSteps)) {
-        stopSent = true
+        stopSent = full = true
         client?.stop()
       }
     }
@@ -446,7 +448,7 @@ export function startGrowth(hero: HTMLElement): void {
     lens?.reset()
     client?.dispose()
     client = null
-    running = stopSent = again = napping = false
+    running = stopSent = again = napping = full = false
     settleFrom = null
     for (const s of sections) s.rule?.classList.remove('grows')
     sections = []
@@ -478,7 +480,7 @@ export function startGrowth(hero: HTMLElement): void {
       napping = false
       if (running) again = true // its stop hasn't landed yet: go on when it has
       else play()
-    } else if (!document.hidden && !running && settleFrom === null) play()
+    } else if (!document.hidden && !running && !full) play() // a scroll must not start a finished drawing again
     state()
   }
   const soon = () => {
@@ -637,6 +639,7 @@ export function startGrowth(hero: HTMLElement): void {
     if (e.pointerType === 'mouse') {
       // a loop drawn on open paper with the button held
       e.preventDefault() // no words get selected while it is drawn
+      getSelection()?.removeAllRanges() // which also keeps the browser from clearing words selected before (QA, 26 Dec 2026)
       try {
         main.setPointerCapture(e.pointerId)
       } catch { /* a pointer the browser no longer knows */ }

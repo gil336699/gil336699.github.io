@@ -19,6 +19,12 @@ const NAV: { key: NavKey; href: string; label: string; tip: string }[] = [
   { key: 'contact', href: '/contact/', label: 'Contact', tip: 'How to reach me' },
 ]
 
+/** An address that breaks after its @ where it must break at all: a narrow phone's footer cut it at "jh.e / du". */
+function Email({ address }: { address: string }) {
+  const [name, host] = address.split('@')
+  return <>{name}@<wbr />{host}</>
+}
+
 export function Layout({ site, sheet, plan = sheet, sheetTitle, pageTitle, address, nav, revised, children }: {
   site: Site
   sheet: string
@@ -107,7 +113,7 @@ export function Layout({ site, sheet, plan = sheet, sheetTitle, pageTitle, addre
             </div>
             <div>
               <span className="label">Contact</span>
-              {site.email ? <a href={`mailto:${site.email}`}>{site.email}</a> : <a href="/contact/">Contact page</a>}
+              {site.email ? <a href={`mailto:${site.email}`}><Email address={site.email} /></a> : <a href="/contact/">Contact page</a>}
             </div>
             <div>
               <span className="label">Elsewhere</span>

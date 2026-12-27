@@ -5,9 +5,12 @@
 // - The choice lasts the visit (sessionStorage). Browsers let a page sound only after a press on it, so on the next page
 //   the sound starts at once where the browser allows it (Chrome, after a link), or else waits, with dim waves, for
 //   the first press anywhere; a press on Sound or the S key then wakes it and leaves it on (src/lib/soundwake.ts).
+// - Back can bring a page back as it was left, sound and all: it then follows the choice made since (`follow`).
+// - After a few silent seconds the audio sleeps, and the next sound wakes it (src/lib/soundnap.ts).
 // - A hidden tab is silent. With forced colours or more contrast the control stays: sound is not decoration there.
 import { soundKey } from '../lib/flockkey'
 import type { SoundEvent } from '../lib/sound'
+import { SoundNap } from '../lib/soundnap'
 import { PRESSES, SoundWake, canSoundNow, type Press } from '../lib/soundwake'
 import { sound } from './soundhook'
 import { tools } from './tbtools'
@@ -15,6 +18,7 @@ import { tools } from './tbtools'
 const KEY = 'page-sound'
 const TIP_OFF = 'Turn the page’s sound on (S). Sweep across a line and it hums; click one and it plucks. Fish shake, the shark hums low, and the flock clicks as it flies and rings as it lands.'
 const TIP_ON = 'Turn the sound off (S)'
+const TIP_FAIL = 'The sound didn’t load. Reload the page to try again.'
 const TIP_WAIT = 'Sound is on. Click anywhere to hear this page: the browser waits for a click on each new page.'
 
 type Voices = import('./sound').Voices
@@ -50,6 +54,8 @@ export function setUpSoundControl(): void {
   let live: Live | null = null
   let on = false
   const wake = new SoundWake()
+  const nap = new SoundNap()
+  let napping = 0
   const show = (v: boolean, quiet = false) => {
     on = v
     button.setAttribute('aria-pressed', String(v))
@@ -78,6 +84,16 @@ export function setUpSoundControl(): void {
     live = { ctx, voices: null }
     return live
   }
+  /** Suspends the audio once nothing has been played for a while; a silent page then costs nothing. */
+  function sleepLater(ms = nap.wait(performance.now())) {
+    clearTimeout(napping)
+    napping = window.setTimeout(() => {
+      if (!on || !live) return
+      const left = nap.wait(performance.now())
+      if (left > 0) sleepLater(left)
+      else { napping = 0; void live.ctx.suspend() }
+    }, Math.max(50, ms))
+  }
   function connect(l: Live) {
     import('./sound')
       .then(({ makeVoices, playCards }) => {
@@ -89,13 +105,28 @@ export function setUpSoundControl(): void {
         const log = (window as { __soundLog?: Log }).__soundLog
         // a recording asked for the log: give it the same voices, so its soundtrack can be made offline, exactly
         if (log) Object.assign(window, { __makeVoices: makeVoices })
+        nap.heard(performance.now())
+        sleepLater()
         sound.play = (e) => {
+          nap.heard(performance.now())
+          if (!napping) {
+            // asleep: the note is set at the clock's standstill, so it sounds as the audio wakes
+            if (l.ctx.state === 'suspended' && !document.hidden) void l.ctx.resume()
+            sleepLater()
+          }
           voices.play(e, l.ctx.currentTime)
           log?.push({ t: performance.now(), e })
         }
         sound.on = on
       })
-      .catch(() => { sound.on = false }) // no voices: the page stays silent
+      .catch(() => {
+        // no voices (a tab left open while a new version was put up): the button must not say the sound is on
+        sound.on = false
+        if (!on) return
+        show(false, true)
+        tip.textContent = said.textContent = TIP_FAIL
+        void l.ctx.suspend()
+      })
   }
   function turnOn() {
     const had = !!live
@@ -105,8 +136,10 @@ export function setUpSoundControl(): void {
     show(true)
     connect(l)
   }
-  function turnOff() {
-    show(false)
+  function turnOff(quiet = false) {
+    show(false, quiet)
+    clearTimeout(napping)
+    napping = 0
     sound.on = false
     if (!live) return
     const l = live
@@ -130,7 +163,7 @@ export function setUpSoundControl(): void {
   document.addEventListener('visibilitychange', () => {
     if (!live) return
     if (document.hidden) void live.ctx.suspend()
-    else if (on) void live.ctx.resume()
+    else if (on && napping) void live.ctx.resume() // asleep already: the next sound wakes it
   })
 
   /** A press while waiting: try to start the sound inside it, until the sound really runs. */
@@ -154,18 +187,31 @@ export function setUpSoundControl(): void {
     if (on && live) connect(live)
   }
 
-  // the next page: on again if it was on, sounding at once where the browser allows, else at the first press
-  let kept = false
-  try { kept = sessionStorage.getItem(KEY) === '1' } catch { kept = false }
-  if (!kept) return
-  if (canSoundNow(navigator)) {
-    show(true, true)
-    const l = context()
-    void l.ctx.resume()
-    connect(l)
-    return
+  const kept = () => {
+    try { return sessionStorage.getItem(KEY) === '1' } catch { return on } // no storage: as this page was
   }
-  wake.waiting = true
-  show(true, true)
-  for (const k of PRESSES) addEventListener(k, onPress, { capture: true, passive: true })
+  /** On again if it was on, sounding at once where the browser allows, else at the first press. */
+  function start() {
+    if (canSoundNow(navigator)) {
+      show(true, true)
+      const l = context()
+      void l.ctx.resume()
+      connect(l)
+      return
+    }
+    wake.waiting = true
+    show(true, true)
+    for (const k of PRESSES) addEventListener(k, onPress, { capture: true, passive: true })
+  }
+  // the next page follows the choice; and so does a page the browser kept and brings back (Back and Forward), which
+  // still has the sound as it was left, whatever was chosen on the pages after it (QA, 26 Dec 2026)
+  function follow() {
+    if (kept() === on) return
+    if (!on) return start()
+    wake.ran()
+    for (const k of PRESSES) removeEventListener(k, onPress, true)
+    turnOff(true)
+  }
+  follow()
+  addEventListener('pageshow', (e) => { if (e.persisted) follow() })
 }

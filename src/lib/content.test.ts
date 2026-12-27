@@ -235,9 +235,9 @@ describe('loading content', () => {
     work('b', head('M-102'))
     work('c', head('M-103', '\ndraft: true'))
     const html = loadContent(root).works[0]?.html ?? ''
-    expect(html).toContain('See sheet <a href="/work/b/">M-102</a>, sheet M-103 and <a href="/x/">M-102</a>. This is M-101.')
+    expect(html).toContain('See sheet <a class="no-link" href="/work/b/">M-102</a>, sheet M-103 and <a class="no-link" href="/x/">M-102</a>. This is M-101.')
     // every series' numbers link, not only the first three
-    expect(linkSheetNumbers('After S-501 and T-301.', new Map([['S-501', '/work/d/']]))).toBe('After <a href="/work/d/">S-501</a> and T-301.')
+    expect(linkSheetNumbers('After S-501 and T-301.', new Map([['S-501', '/work/d/']]))).toBe('After <a class="no-link" href="/work/d/">S-501</a> and T-301.')
   })
 })
 

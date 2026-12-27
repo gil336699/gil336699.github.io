@@ -164,7 +164,7 @@ img { display: block; max-width: 100%; height: auto; }
 .logo { flex: none; width: 2.75rem; height: 2.75rem; fill: var(--logo); }
 .brand-text { min-width: 0; }
 .brand b { display: block; font-size: var(--step-1); font-weight: 600; letter-spacing: -0.01em; line-height: 1.2; }
-.brand .tagline { display: block; color: var(--ink-2); font-size: var(--step-ui); }
+.brand .tagline { display: block; color: var(--ink-2); font-size: var(--step-ui); text-wrap: balance; } /* never "tools" alone on a line */
 .tb-sheet .mono { font-size: var(--step-ui); }
 .tb-head nav { display: flex; justify-content: flex-end; align-items: flex-end; gap: 0 clamp(1rem, 2.2vw, 2rem); flex-wrap: wrap; }
 .tb-head nav a {
@@ -177,7 +177,7 @@ img { display: block; max-width: 100%; height: auto; }
    script that makes them work): small ruled buttons in a row at the title block's top right, their words level with the
    name and the Sheet label, and Flock's word ending on the nav's right edge (the button's padding and border sit in the
    margin; QA, 17 Dec 2026). Sound turns the page's sound on and off; Flock lets a flock of simulated cursors out and
-   calls it back. Phones put them in a ruled column beside the name (the 40rem block) */
+   calls it back. Tablets and phones put them in a ruled column (the 64rem and 40rem blocks) */
 .tb-head { position: relative; }
 .tb-head > .tb-tools { position: absolute; top: var(--space-2xs); right: calc(var(--margin) - var(--space-2xs) - var(--rule)); display: flex; gap: 0.25rem; padding: 0; border: 0; }
 .flock-button {
@@ -295,8 +295,15 @@ html.kp-over .kp-corner { opacity: 0; visibility: hidden; transition: opacity 0.
   translate: var(--tip-x, 0px) 0; /* src/client/tips.ts slides a tip back inside the window */
 }
 .tb-head nav .tip, .ts-nav .tip, .ts-plan + .tip, .sec-end .tip, .filters .tip, .tb-zones .tip, table.rev.contact .tip { left: auto; right: 0; }
-.has-tip:hover .tip, .has-tip:has(:focus-visible) .tip {
+.has-tip:has(:focus-visible) .tip {
   opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
+}
+/* only where a pointer can hover: a touch screen keeps :hover on the last thing tapped, so its tip stayed up over the
+   page after the tap (Sound and Flock, QA 17 Dec 2026; the key plan, QA 26 Dec 2026) */
+@media (hover: hover) {
+  .has-tip:hover .tip {
+    opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
+  }
 }
 .has-tip:has(:focus-visible) .tip { transition-delay: 0ms; }
 html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
@@ -459,7 +466,7 @@ html.fv-open { overflow: hidden; }
 .tag > * + * { border-left: var(--rule) solid var(--line); }
 .tag .no, .page-head .no, .rev .no { font: var(--step--1) var(--mono); color: var(--red); }
 .tag .end { font: var(--step--1) var(--mono); color: var(--ink-2); }
-.tag .title { text-decoration: none; overflow-wrap: anywhere; }
+.tag .title { text-decoration: none; overflow-wrap: anywhere; hyphens: auto; } /* "neurodegenera-tion", not "neurodegenerati on" (QA, 26 Dec 2026) */
 /* a card's status line under its title, such as "Published, Science 2025" (review, 12 Dec 2026) */
 .tag .status { grid-column: 1 / -1; border-left: 0; border-top: var(--rule) solid var(--line); font: var(--step--1) var(--mono); color: var(--ink-2); }
 
@@ -588,6 +595,11 @@ html.fv-open { overflow: hidden; }
 }
 @media (prefers-reduced-motion: reduce) { .card-video { transition: none; } }
 .card-extra { padding-top: var(--space-xs); font-size: var(--step-ui); color: var(--ink-2); }
+/* a card with text under its title block (the tools): the text takes a row's spare height, not the title block, so the
+   blocks are one height and the links under the text stay level (QA, 26 Dec 2026: 84, 84 and 39 px in one row) */
+.card:has(> .card-extra) > .tag { flex: none; }
+.card > .card-extra { flex: 1; display: flex; flex-direction: column; align-items: flex-start; }
+.card > .card-extra > :last-child { margin-top: auto; }
 .card-extra p { margin-bottom: var(--space-2xs); max-width: 44ch; }
 .card-extra .source { position: relative; z-index: 1; color: var(--ink); display: inline-flex; align-items: center; min-height: var(--target); }
 .card-extra .has-tip { position: relative; z-index: 2; }
@@ -753,12 +765,17 @@ html.fv-open { overflow: hidden; }
   font: var(--step--1) var(--mono); color: var(--ink-2); text-align: center;
 }
 .model-hint { position: absolute; right: var(--space-xs); left: var(--space-xs); text-align: right; top: var(--space-2xs); font: var(--step--1) var(--mono); color: var(--ink-2); pointer-events: none; }
+.model-hint { text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 4px var(--paper); } /* readable where the model runs under it */
+.model-stage.is-clay .model-hint { text-shadow: 0 0 2px var(--mat), 0 0 2px var(--mat), 0 0 3px var(--mat), 0 0 4px var(--mat); }
 .model-tb { display: flex; flex-wrap: wrap; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
 .model-tb > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
 .model-tb > * + * { border-left: var(--rule) solid var(--line); }
 .model-k { font: var(--step--1) var(--mono); color: var(--red); }
 .model-size { font: var(--step--1) var(--mono); }
 .model-controls { margin-left: auto; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs); }
+/* with a script, the buttons' room is kept while the model loads; it opened up to 180 px once it had, and pushed the
+   text down under a reader (QA, 26 Dec 2026). Without one there are no buttons and no room */
+html.js .model .model-controls[hidden] { display: flex !important; visibility: hidden; }
 /* the views and Pause, a little closer than the groups; where they can't share a row, Pause fills the next one, as a
    wrapped row of a group does, instead of hanging alone (QA, 11 Dec 2026) */
 .model-pair { display: inline-flex; flex-wrap: wrap; gap: var(--space-2xs); }
@@ -792,6 +809,7 @@ html.fv-open { overflow: hidden; }
    block a second; src/client/videos.ts moves its red playhead. Without a script the browser's own controls show. */
 .videos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr)); gap: var(--space-l); margin-bottom: var(--space-xl); }
 .videos.n1 { max-width: 40rem; }
+.big-plate:has(.top-video) ~ .videos.n1 { margin-inline: auto; } /* under a centred film, a lone one is centred too (QA, 26 Dec 2026) */
 .video { margin: 0; container-type: inline-size; }
 .video [hidden] { display: none !important; }
 .video-stage { position: relative; border: var(--rule) solid var(--line); background: var(--mat); }
@@ -857,6 +875,8 @@ html.fv-open { overflow: hidden; }
 .prose ul, .prose ol { padding-left: 1.25em; }
 .prose li + li { margin-top: var(--space-2xs); }
 .prose code { font: 0.9em var(--mono); }
+.doi { overflow-wrap: anywhere; }
+.no-link { white-space: nowrap; } /* a sheet number in the text, "M-114", never breaks after its hyphen (QA, 26 Dec 2026) */
 .prose blockquote { border-left: var(--rule-heavy) solid var(--red); padding-left: var(--space-s); color: var(--ink-2); }
 .post-figure { margin: var(--space-l) 0; }
 .post-figure img { border: var(--rule) solid var(--line); background: var(--mat); }
@@ -982,15 +1002,17 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
 /* in the footer they go higher, over the cell's top, so they never cover the "Sheet" label and number above the plan;
    main.ts measures --kp-lift, and 3.5 rem is near it before the script runs (QA, 12 Dec 2026) */
 .tb-num .keyplan .tip { bottom: calc(100% + var(--kp-lift, 3.5rem) + 6px); }
-.kp-nav:has(a[data-g="home"]:hover) .tip[data-g="home"],
-.kp-nav:has(a[data-g="M"]:hover) .tip[data-g="M"],
-.kp-nav:has(a[data-g="D"]:hover) .tip[data-g="D"],
-.kp-nav:has(a[data-g="F"]:hover) .tip[data-g="F"],
-.kp-nav:has(a[data-g="S"]:hover) .tip[data-g="S"],
-.kp-nav:has(a[data-g="T"]:hover) .tip[data-g="T"],
-.kp-nav:has(a[data-g="R"]:hover) .tip[data-g="R"],
-.kp-nav:has(a[data-g="office"]:hover) .tip[data-g="office"] {
-  opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
+@media (hover: hover) {
+  .kp-nav:has(a[data-g="home"]:hover) .tip[data-g="home"],
+  .kp-nav:has(a[data-g="M"]:hover) .tip[data-g="M"],
+  .kp-nav:has(a[data-g="D"]:hover) .tip[data-g="D"],
+  .kp-nav:has(a[data-g="F"]:hover) .tip[data-g="F"],
+  .kp-nav:has(a[data-g="S"]:hover) .tip[data-g="S"],
+  .kp-nav:has(a[data-g="T"]:hover) .tip[data-g="T"],
+  .kp-nav:has(a[data-g="R"]:hover) .tip[data-g="R"],
+  .kp-nav:has(a[data-g="office"]:hover) .tip[data-g="office"] {
+    opacity: 1; visibility: visible; transition: opacity var(--ease) 400ms, visibility 0s linear 400ms;
+  }
 }
 /* keyboard focus shows its tip at once, as the other tooltips do */
 .kp-nav:has(a[data-g="home"]:focus-visible) .tip[data-g="home"],
@@ -1034,6 +1056,30 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .sheet-body { grid-template-columns: minmax(0, 1fr); }
   .sheet-body .tblock { grid-column: 1 / -1; max-width: 36rem; }
   .sheet-body .prose { grid-column: 1 / -1; }
+}
+
+/* Tablets, sideways phones and zoomed windows: Sound and Flock take the ruled column phones have (the 40rem block), so
+   they never lie over the menu. Before, they floated at the top right as on a desktop and covered two or three of
+   the five links: at 820 px a tap on Contact let the flock out instead (QA, 26 Dec 2026) */
+@media (min-width: 40.0625rem) and (max-width: 64rem) {
+  .tb-head:has(> .tb-tools) { grid-template-columns: minmax(0, auto) minmax(0, 1fr) auto; }
+  .tb-head > .tb-tools { position: static; grid-column: 3; grid-row: 1; display: grid; grid-auto-rows: 1fr; gap: 0; padding: 0; border-left: var(--rule) solid var(--line); margin-right: calc(-1 * var(--margin)); }
+  .tb-head > .tb-tools > .has-tip { display: flex; }
+  .tb-head > .tb-tools > .has-tip + .has-tip { border-top: var(--rule) solid var(--line); }
+  .tb-head > .tb-tools .flock-button { flex: 1; border: 0; justify-content: flex-start; padding: 0 var(--margin) 0 var(--space-xs); }
+  .tb-head > .tb-tools .flock-button:focus-visible { outline-offset: -4px; }
+  .tb-head:has(> .tb-tools) > nav { grid-column: 2; grid-row: 1; padding-right: var(--gutter); }
+}
+/* and where the name, the menu and the column can't share a row, the menu goes under them, as on a phone */
+@media (min-width: 40.0625rem) and (max-width: 56rem) {
+  .tb-head:has(> .tb-tools) { grid-template-columns: minmax(0, 1fr) auto; }
+  .tb-head > .tb-tools { grid-column: 2; }
+  .tb-head:has(> .tb-tools) > nav { grid-column: 1 / -1; grid-row: 2; justify-content: space-between; border-left: 0; border-top: var(--rule) solid var(--line); padding: 0 var(--margin); margin: 0 calc(-1 * var(--margin)); }
+  .tb-head:has(> .tb-tools) > nav a { align-items: center; }
+}
+/* wide touch screens keep the desktop's row, with the menu moved clear of the taller buttons over it */
+@media (pointer: coarse) and (min-width: 64.0625rem) {
+  .tb-head:has(> .tb-tools) > nav { padding-top: calc(var(--target) + var(--space-2xs) + 2px); }
 }
 
 /* under 360 px a card's field goes to its own row of the title block, so the title has the width (QA, 11 Dec) */
@@ -1203,7 +1249,10 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
     display: grid; grid-template-columns: 3fr 2fr; grid-template-rows: auto 1fr; column-gap: 10mm;
     align-items: start; min-height: 240mm;
   }
-  .sheet-view > .page-head { grid-column: 1 / -1; }
+  .sheet-view > .page-head { grid-column: 1 / -1; max-width: none; }
+  /* the title and lead use the A3 sheet's width: wrapped as on a screen, three long ones pushed the plate over the end of
+     the page (QA, 26 Dec 2026) */
+  .sheet-view > .page-head p { max-width: 90ch; }
   .sheet-view > .big-plate { grid-column: 1; margin: 0; align-self: stretch; }
   .sheet-view > .big-plate .plate { aspect-ratio: auto; height: 100%; max-height: 180mm; }
   /* The picture is fitted inside the plate and adds nothing to its height, so the plate takes only the room the head
@@ -1223,7 +1272,10 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
      notes fit beside the plate on one page. Before, 52 of 73 sheets ran onto a second page, many for a line or two
      (QA, 11 Dec 2026). */
   .sheet-view > .sheet-body .prose { font-size: var(--h-2-5); line-height: var(--lh-2-5); max-width: none; }
-  .sheet-view > .sheet-body .prose p { margin: 0 0 2.5mm; }
+  .sheet-view > .sheet-body .prose :is(p, ul, ol) { margin: 0 0 2.5mm; }
+  /* its headings too, one step up: they kept the screen's 32 px and ran into the paragraph (QA, 26 Dec 2026) */
+  .sheet-view > .sheet-body .prose h2 { font-size: var(--h-3-5); line-height: var(--lh-3-5); margin: 5mm 0 1.5mm; break-after: avoid; }
+  .sheet-view > .sheet-body .prose h3 { font-size: var(--h-2-5); line-height: var(--lh-2-5); margin: 4mm 0 1mm; break-after: avoid; }
   .sheet-view > .sheet-body .post-figure { margin: 3mm 0; }
   .sheet-view > .sheet-body .post-figure img { max-height: 50mm; width: auto; max-width: 100%; }
   .sheet-view > .sheet-body .post-figure figcaption { font-size: var(--h-1-8); line-height: var(--lh-1-8); }

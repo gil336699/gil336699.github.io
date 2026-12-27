@@ -182,8 +182,16 @@ export class FlockScore {
   private clicked = false
   private readonly pulse = new Pulse()
 
+  /** The flock is let out again: its first seven play their rising notes again, and no note is left from last time
+   *  (QA, 26 Dec 2026: only the first flock of a page played them). */
+  reset(): void {
+    this.prev = new Uint8Array(0)
+    this.born = 0
+    this.landed = []
+    this.clicked = false
+  }
   frame(f: FlockFrame, dt: number): SoundEvent[] {
-    if (this.prev.length !== f.n) { this.prev = new Uint8Array(f.n); this.born = 0; this.landed = []; this.clicked = false }
+    if (this.prev.length !== f.n) { this.reset(); this.prev = new Uint8Array(f.n) }
     const out: SoundEvent[] = []
     const u = (x: number) => (x - f.left) / Math.max(1, f.width)
     const pan = (x: number) => panAt(x - f.left, f.width)

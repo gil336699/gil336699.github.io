@@ -7,6 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { IsoSheet, TITLE_FITS } from './components/zones'
 import { fillTemplate, renderSite } from './entry-server'
 import { loadContent } from './lib/content'
+import { renderMarkdown } from './lib/markdown'
 import { ROOMS, cornerCopy } from './lib/keyplan'
 import { PRINT_INSET } from './lib/zones'
 import { cardSource, ogSource } from './lib/images'
@@ -1100,5 +1101,97 @@ describe('Sound and Flock in the title block (Gil’s pick 2, 17 Dec 2026)', () 
   })
   it('ends Flock’s word on the nav’s right edge on wide screens', () => {
     expect(css).toContain('.tb-head > .tb-tools { position: absolute; top: var(--space-2xs); right: calc(var(--margin) - var(--space-2xs) - var(--rule));')
+  })
+})
+
+describe('the four reviews of 26 Dec 2026', () => {
+  const read = (f: string) => readFileSync(join(root, f), 'utf8')
+  const css = read('src/styles/site.css')
+  /** Every rule inside the media blocks with this query, joined. */
+  const inside = (query: string) => {
+    let out = ''
+    for (let at = css.indexOf(`@media ${query} {`); at >= 0; at = css.indexOf(`@media ${query} {`, at + 1)) {
+      let depth = 0, end = css.indexOf('{', at)
+      for (; end < css.length; end++) {
+        if (css[end] === '{') depth++
+        else if (css[end] === '}' && --depth === 0) break
+      }
+      out += css.slice(at, end)
+    }
+    return out
+  }
+
+  it('gives Sound and Flock a column of their own on tablets, so they never lie over the menu', () => {
+    const tablets = inside('(min-width: 40.0625rem) and (max-width: 64rem)')
+    expect(tablets).toContain('.tb-head > .tb-tools { position: static; grid-column: 3; grid-row: 1;')
+    expect(tablets).toContain('.tb-head:has(> .tb-tools) > nav { grid-column: 2; grid-row: 1;')
+    expect(inside('(min-width: 40.0625rem) and (max-width: 56rem)')).toContain('.tb-head:has(> .tb-tools) > nav { grid-column: 1 / -1; grid-row: 2;')
+    expect(inside('(pointer: coarse) and (min-width: 64.0625rem)')).toContain('padding-top: calc(var(--target) + var(--space-2xs) + 2px);')
+  })
+
+  it('shows a tooltip on hover only where a pointer can hover, so none stays up after a tap', () => {
+    const hover = inside('(hover: hover)')
+    expect(hover).toContain('.has-tip:hover .tip {')
+    expect(hover).toContain('.kp-nav:has(a[data-g="home"]:hover) .tip[data-g="home"],')
+    const elsewhere = css.split(hover.length ? '@media (hover: hover) {' : '\0')[0] ?? ''
+    expect(elsewhere).not.toMatch(/\.has-tip:hover \.tip|a\[data-g="home"\]:hover\) \.tip/)
+    expect(css.match(/\.has-tip:hover \.tip/g)).toHaveLength(1)
+    expect(css.match(/a\[data-g="home"\]:hover\) \.tip/g)).toHaveLength(1)
+  })
+
+  it('closes a full-size picture with Back and stays on the page', () => {
+    const full = read('src/client/fullview.ts')
+    expect(full).toContain("history.pushState({ [STEP]: true }, '')")
+    expect(full).toMatch(/addEventListener\('popstate', \(\) => \{\s*if \(!onStep\(\)\) dialog\?\.close\(\)/)
+    expect(full).toContain('if (onStep()) history.back()') // Esc and Close take the step away again
+  })
+
+  it('makes a page brought back by Back follow the Sound and Flock choice made since', () => {
+    expect(read('src/client/soundcontrol.ts')).toContain("addEventListener('pageshow', (e) => { if (e.persisted) follow() })")
+    expect(read('src/client/flockcontrol.ts')).toContain("addEventListener('pageshow', (e) => { if (e.persisted && kept() !== out) toggle(lastAt(), false) })")
+  })
+
+  it('lets a press on Flock or F while the page loads decide, not the flock kept from the last page', () => {
+    const flock = read('src/client/flockcontrol.ts')
+    expect(flock).toContain('if (!chosen && !out) toggle(from, false)')
+    expect(flock.match(/chosen = true/g)).toHaveLength(2) // the button and the key
+  })
+
+  it('says so when the sound or the flock doesn’t load, and turns Sound off', () => {
+    const sound = read('src/client/soundcontrol.ts')
+    expect(sound).toMatch(/sound\.on = false\s*if \(!on\) return\s*show\(false, true\)\s*tip\.textContent = said\.textContent = TIP_FAIL/)
+    expect(read('src/client/flockcontrol.ts')).toContain('.catch(() => { tip.textContent = said.textContent = TIP_FAIL })')
+  })
+
+  it('leaves the home page’s finished growth alone when you scroll, and clears selected words on a click', () => {
+    const growth = read('src/client/growth.ts')
+    expect(growth).toContain('} else if (!document.hidden && !running && !full) play()')
+    expect(growth.match(/stopSent = full = true/g)).toHaveLength(2) // both ways it ends
+    expect(growth).toMatch(/settleFrom = null \/\/ room to grow again\s*full = false/)
+    expect(growth).toContain('getSelection()?.removeAllRanges()')
+  })
+
+  it('fades the corner key plan over a paragraph as over a card', () => {
+    const main = read('src/client/main.ts')
+    expect(main).toContain("document.querySelectorAll('main :is(p, li, h1, h2, h3, td, th, dt, dd, figcaption)')")
+    expect(main).toContain('|| words.some(wordsUnder))')
+  })
+
+  it('keeps the room of the 3D buttons while the model loads', () => {
+    expect(css).toContain('html.js .model .model-controls[hidden] { display: flex !important; visibility: hidden; }')
+    expect(css.indexOf('html.js .model .model-controls[hidden]')).toBeGreaterThan(css.indexOf('.model [hidden] { display: none !important; }'))
+  })
+
+  it('prints a sheet’s headings at the sheet’s own lettering sizes', () => {
+    const print = css.slice(css.indexOf('@media print'))
+    expect(print).toContain('.sheet-view > .sheet-body .prose h2 { font-size: var(--h-3-5); line-height: var(--lh-3-5);')
+    expect(print).toContain('.sheet-view > .page-head { grid-column: 1 / -1; max-width: none; }') // so no plate runs over the page's end
+  })
+
+  it('keeps a sheet number written as a link on one line', () => {
+    const html = renderMarkdown('My thesis ([M-107](/work/x/)) and [the M-107 film](/work/x/).', { dir: root, url: '/x', file: 'x.md' })
+    expect(html).toContain('(<a class="no-link" href="/work/x/">M-107</a>)')
+    expect(html).toContain('<a href="/work/x/">the M-107 film</a>') // a longer link may still wrap
+    expect(css).toContain('.no-link { white-space: nowrap; }')
   })
 })

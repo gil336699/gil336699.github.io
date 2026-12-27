@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.29.3 2026-12-27
+
+Four reviews of the whole site (three visitors with real tasks, a developer, a UI and UX designer, and a science fact-check), and the fixes.
+
+- **The menu is free on tablets.** Sound and Flock lay over the menu on tablets and on phones held sideways, so a tap on Contact could start the sound. They now sit in the same ruled column beside the name that phones got in 0.29.1, up to 1024 px wide, and wide touch screens keep the menu clear of them. Desktops look as before.
+- **Back closes a full-size picture.** Back used to leave the page. Now it closes the picture first, and a second Back leaves.
+- **Sound and Flock stay as you left them when you go back.** A page brought back by the browser's Back button showed the choice made when you left it, not the last one. The F key pressed while a page is still loading also counts now; before, the flock came out and went straight back.
+- **Tooltips don't stick on touch screens.** A tap left the tooltip on the screen. They now show only for a mouse, a trackpad or the keyboard.
+- **The small floating map keeps off the words.** It used to cover the ends of lines in a sheet's notes. It now fades while a paragraph is under it, as it already did for cards, so on long pages you see it less.
+- **3D models don't push the page down.** Their title block grew when the buttons arrived, by up to 180 px on a phone. The room is now held from the start.
+- **DOIs are links**, in the credits and in the notes, and a sheet number such as M-107 never breaks over two lines.
+- **Printed sheets keep their picture whole.** Three sheets with long introductions split it over two pages.
+- **Quieter on the battery.** The sound sleeps after 8 silent seconds and wakes with the next note, a mouse resting on the page is looked at 5 times a second instead of 60, and scrolling no longer restarts a finished drawing on the home page.
+- **If the sound or the flock can't load**, the tooltip says so. Before, Sound showed as on and stayed silent.
+- **Smaller fixes.** A click on open paper clears selected words again. Every flock you let out plays its opening notes, not only the first. Title blocks on the Tools cards line up, and long words in them break with a hyphen.
+- **Facts.** The Tools page has the current versions of Growth Studio (0.20.1), Line Growth (1.7.0) and Voronoi Studio (1.15.0), and M-136's picture description says what the picture shows.
+
 ## 0.29.2 2026-12-17
 
 - **Sound stays on from page to page.** Once Sound is on, it stays on until you turn it off. Browsers let a page play sound only after a click on that page; Chrome also counts the click on a link from the page before, so there the next page sounds at once. After a reload, in a new tab, or in Safari, the page waits for your first click, and the Sound button shows it with dim, breathing waves and a tooltip that says so. Before, the first click on Sound on such a page turned it off, so you had to press it twice; now that click (or the S key, or a tap anywhere on a phone) wakes the sound and leaves it on. On phones the first tap often did nothing at all; it now works.

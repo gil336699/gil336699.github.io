@@ -9,7 +9,7 @@
 //   (src/client/cells.worker.ts), which fade while the plates move and come back round their new places. The
 //   lines' code (src/lib/cells.ts, with d3-delaunay) is its own file, fetched only on these pages.
 // The cards stay below for reading, the keyboard and screen readers, so the plates are skipped by both.
-import { eased, PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate } from '../lib/pack'
+import { eased, PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate, spreadNames } from '../lib/pack'
 import type { CellRequest } from './cells.worker'
 
 const HEAD = PACK.head
@@ -119,6 +119,14 @@ export function setUpPack() {
         return el
       }),
     )
+    // a name can be wider than its plates: keep each inside the frame and off the next one in its row
+    const els = [...labels.children] as HTMLElement[]
+    const wide = els.map((el) => el.offsetWidth)
+    for (const y of new Set(p.labels.map((l) => l.y))) {
+      const row = p.labels.flatMap((l, i) => (l.y === y ? [i] : [])).sort((a, b) => p.labels[a]!.x - p.labels[b]!.x)
+      const xs = spreadNames(row.map((i) => p.labels[i]!.x), row.map((i) => wide[i]!), o.width)
+      row.forEach((i, k) => { els[i]!.style.left = `${String(xs[k])}px` })
+    }
   }
 
   /**
@@ -331,7 +339,7 @@ export function setUpPack() {
       lib = m
       if (art === 'links' && !moving) draw(shown)
       if (art === 'cells' && worker === null) build()
-    })
+    }).catch(() => undefined) // no links or cells: the plates stand on plain paper
   let lastWidth = frame.clientWidth
   new ResizeObserver(() => {
     if (frame.clientWidth === lastWidth || leaving) return

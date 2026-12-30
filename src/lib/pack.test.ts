@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eased, heightAt, heightTable, PACK, packFaults, packOptions, packPlates, plateRadius, RESERVE_SCRIPT, tableWidths, type PackItem, type PackOptions } from './pack'
+import { eased, heightAt, heightTable, PACK, packFaults, packOptions, packPlates, plateRadius, RESERVE_SCRIPT, spreadNames, tableWidths, type PackItem, type PackOptions } from './pack'
 
 // the site's sheets on 10 Dec 2026: 20 medical, 8 design and 9 fun projects
 const items: PackItem[] = [
@@ -294,4 +294,22 @@ describe('the packed work index (board V-15, 10 Dec 2026)', () => {
     expect(none.hidden).toBe(true)
     expect(none.style.height).toBe('')
   })
+})
+
+describe('the series names stay in the frame and off each other (QA, 30 Dec 2026)', () => {
+  const inside = (xs: number[], widths: number[], frame: number) => {
+    xs.forEach((x, i) => {
+      expect(x - widths[i]! / 2).toBeGreaterThanOrEqual(8)
+      expect(x + widths[i]! / 2).toBeLessThanOrEqual(frame - 8)
+      if (i) expect(x - widths[i]! / 2 - (xs[i - 1]! + widths[i - 1]! / 2)).toBeGreaterThanOrEqual(12)
+    })
+  }
+  it('brings back the last name, which ran 26 px past the frame in a 900 px window, and moves the one before it aside', () => {
+    const widths = [140, 131, 180, 164]
+    const xs = spreadNames([110, 333, 509, 705], widths, 761)
+    inside(xs, widths, 761)
+    expect(xs[0]).toBe(110) // the first has room, so it stays over its plates
+  })
+  it('brings a name in from the left edge too', () => inside(spreadNames([20, 100], [120, 80], 400), [120, 80], 400))
+  it('leaves names with room where they are', () => expect(spreadNames([200, 600], [100, 100], 900)).toEqual([200, 600]))
 })

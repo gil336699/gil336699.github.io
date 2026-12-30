@@ -246,6 +246,20 @@ export function fitTurntable(b: TurnBounds, aspect: number, room = 1.06, side = 
   return { left: -x, right: x, top, bottom }
 }
 
+/**
+ * The turning model's frame with the hint's line kept clear above it, where a turn could bring the model under the
+ * hint: on a phone the words ran over the top of M-117's brain (QA, 30 Dec 2026). `hint` is the hint's width and the
+ * height it takes from the stage's top, in px. A model that can't reach the words keeps its size.
+ */
+export function clearOfHint(b: TurnBounds, width: number, height: number, hint: { width: number; height: number }, side = 0) {
+  const fit = fitTurntable(b, width / height, undefined, side)
+  const px = height / (fit.top - fit.bottom)
+  const under = b.half * px > width / 2 - hint.width && (fit.top - b.top) * px < hint.height
+  if (!hint.height || !under || hint.height > height / 4) return fit
+  const low = fitTurntable(b, width / (height - hint.height), undefined, side)
+  return { ...low, top: low.top + (hint.height * (low.top - low.bottom)) / (height - hint.height) }
+}
+
 /** Room round a flat view for its dimension lines (right and below) and the scale bar (bottom left), in px. */
 export const SHEET_MARGINS = { left: 24, right: 72, top: 24, bottom: 96 } as const
 

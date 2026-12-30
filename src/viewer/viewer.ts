@@ -23,7 +23,7 @@ import {
   savedLook,
   type Look,
   TILT_RANGE,
-  fitTurntable,
+  clearOfHint,
   FIELD,
   fieldMoves,
   fieldPush,
@@ -415,15 +415,23 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     if (ready) frameCamera()
   }
 
+  /** The hint's words: how far they reach in from the stage's right edge and down from its top, in px. */
+  function hintRoom() {
+    const hint = stage!.querySelector<HTMLElement>('.model-hint')
+    if (!hint) return { width: 0, height: 0 }
+    const words = document.createRange()
+    words.selectNodeContents(hint)
+    return { width: words.getBoundingClientRect().width + width - hint.offsetLeft - hint.offsetWidth, height: hint.offsetTop + hint.offsetHeight }
+  }
+
   /** Sets the camera's box. Flat views fit the part inside the sheet's margins; the axonometric fits it turning. */
   function frameCamera() {
-    const aspect = width / height
     if (view === 'axo' || view === 'free') {
       // room for the labels at each side, unless it would leave the model less than half the width (a phone,
       // where the labels don't show)
       const side = labels.length ? labelRoom() / width : 0
       // the frame holds the whole model at every layer, so a deeper layer stays where it sits in the brain
-      Object.assign(cam, fitTurntable(turnRoom, aspect, undefined, side <= 0.25 ? side : 0))
+      Object.assign(cam, clearOfHint(turnRoom, width, height, hintRoom(), side <= 0.25 ? side : 0))
     } else {
       const fit = fitFlatView(viewExtents(view, size), width, height)
       const pxPerUnit = fit.pxPerMm * 1000 // the model is in metres

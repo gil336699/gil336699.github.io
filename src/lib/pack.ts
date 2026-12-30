@@ -380,3 +380,25 @@ export function packFaults(p: Packed, width: number): { closest: number; outside
   }
   return { closest, outside }
 }
+
+/**
+ * Where the series' names stand in a row, as centres: each over its plates, moved only as far as it must to stay `pad`
+ * px inside the frame and `gap` px from the next name. `xs` run left to right. (QA, 30 Dec 2026: from 900 to 1,120 px
+ * wide the last name ran up to 26 px past the frame.)
+ */
+export function spreadNames(xs: readonly number[], widths: readonly number[], frame: number, pad = 8, gap = 12): number[] {
+  const out = [...xs]
+  let edge = frame - pad
+  for (let i = out.length - 1; i >= 0; i--) {
+    const half = (widths[i] ?? 0) / 2
+    out[i] = Math.min(out[i]!, edge - half)
+    edge = out[i]! - half - gap
+  }
+  edge = pad
+  for (let i = 0; i < out.length; i++) {
+    const half = (widths[i] ?? 0) / 2
+    out[i] = Math.max(out[i]!, edge + half)
+    edge = out[i]! + half + gap
+  }
+  return out
+}

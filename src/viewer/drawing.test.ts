@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  clearOfHint,
   FOLD_SHADOWS,
   LINE_WEIGHTS,
   LOOKS,
@@ -281,5 +282,22 @@ describe('the viewer after QA (9 Dec 2026)', () => {
     expect(viewerHint(false, true, false).long).toBe('Drag to turn, hover to name')
     expect(viewerHint(true, true, false).long).toBe('Swipe sideways to turn, tap to name')
     expect(viewerHint(false, false, true)).toEqual({ short: 'Drag to turn', long: 'Drag to turn' })
+  })
+})
+
+describe('the hint over the turning model (QA, 30 Dec 2026)', () => {
+  const brain = { half: 0.105, top: 0.095, bottom: -0.095 }
+  /** px from the stage's top to the highest the model can reach. */
+  const clear = (f: { top: number; bottom: number }, b: typeof brain, height: number) => ((f.top - b.top) * height) / (f.top - f.bottom)
+  it('keeps the model below the words on a phone, inside its frame, and in proportion', () => {
+    const f = clearOfHint(brain, 296, 222, { width: 200, height: 26 })
+    expect(clear(f, brain, 222)).toBeGreaterThanOrEqual(26)
+    expect(f.bottom).toBeLessThanOrEqual(brain.bottom)
+    expect((f.right - f.left) / (f.top - f.bottom)).toBeCloseTo(296 / 222, 6)
+  })
+  it('leaves a model that never reaches the words at its size', () => {
+    const flat = { half: 0.105, top: 0.03, bottom: -0.03 }
+    expect(clearOfHint(flat, 900, 560, { width: 200, height: 26 })).toEqual(fitTurntable(flat, 900 / 560))
+    expect(clearOfHint(brain, 296, 222, { width: 0, height: 0 })).toEqual(fitTurntable(brain, 296 / 222))
   })
 })

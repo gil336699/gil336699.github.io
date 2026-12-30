@@ -42,12 +42,15 @@ function build(): HTMLDialogElement {
   /** 1 : 1 is the browser's own: a file pixel to a CSS pixel. When Fit already shows that much, there is nothing more. */
   function check() {
     const one = d.querySelector<HTMLButtonElement>('[data-zoom="full"]')!
-    const more = img.naturalWidth > img.getBoundingClientRect().width + 1
+    const pad = parseFloat(getComputedStyle(img).paddingLeft) + parseFloat(getComputedStyle(img).paddingRight)
+    const more = img.naturalWidth > img.getBoundingClientRect().width - pad + 1
     one.disabled = !more && !full
     one.title = one.disabled ? 'The picture is already at full size' : ''
   }
   img.addEventListener('load', check)
   d.addEventListener('zoom-check', check)
+  // a turned phone or a resized window changes what Fit shows (QA, 30 Dec 2026)
+  addEventListener('resize', () => { if (d.open) check() })
   d.addEventListener('zoom-reset', () => zoom(false))
   for (const b of d.querySelectorAll<HTMLButtonElement>('[data-zoom]')) b.addEventListener('click', () => zoom(b.dataset.zoom === 'full'))
   d.querySelector('.fv-close')!.addEventListener('click', () => d.close())
@@ -89,8 +92,9 @@ function build(): HTMLDialogElement {
 
 export function setUpFullView(): void {
   let reopen: (() => void) | null = null
-  // a reload keeps the step but not the open picture: the step is then the page itself
-  if (onStep()) history.replaceState(null, '')
+  // a reload keeps the step but not the open picture, so the step is taken back too: left there, it was one press of
+  // Back that seemed to do nothing (QA, 30 Dec 2026)
+  if (onStep()) history.back()
   addEventListener('popstate', () => {
     if (!onStep()) dialog?.close()
     else if (!dialog?.open) reopen?.() // Forward again

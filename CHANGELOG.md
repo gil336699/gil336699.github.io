@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.30.0 2026-12-30
+
+**A new idea to try: see it at its real size.** A screen never tells you how big a thing is. On the five sheets with a 3D model, press the size in the model's title block, such as "10.3 × 13.2 × 7.4 mm". Lay a bank card on the screen and slide until the outline is as wide as the card; now the page knows how big your screen is. The model then lies there as big as the real thing: a mouse's brain is a small spot on your card, and my own brain fills a laptop. Hold your hand or a pencil up to it. On a phone, two fingers are the calipers; with a mouse, drag to measure. Nothing sees the card but you: the page uses no camera and sends nothing. Esc, Close or Back leaves, and the sheet is as it was. If you never press the size, nothing changes.
+
+Fixed, from a check of every page on 30 December:
+
+- **The last series name stays in its frame.** On the work index, "S-500 Studio art" ran past the frame's right edge in windows from about 900 to 1,120 px wide.
+- **The hint no longer lies over the brain.** On a phone, "Swipe sideways to turn" was printed across the top of the model on My own brain (M-117).
+- **Back works after a reload.** If you reloaded the page with a picture open at full size, the next press of Back seemed to do nothing.
+- **1 : 1 follows the window.** In the full-size view, the button kept its old state when you turned the phone or resized the window, so it could be dead when it was needed.
+
 ## 0.29.5 2026-12-27
 
 Label errors in five pictures, found by the science fact-check on 26 December, are corrected. The originals are kept as they were.

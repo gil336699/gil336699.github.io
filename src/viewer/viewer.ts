@@ -329,6 +329,10 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   let settling = false // parts still on their way
   let stepAt = 0
   let view: View | 'free' = 'axo'
+  // the scale (CSS px per mm) and the shift from the stage's middle while the model is shown at its real size
+  // (src/client/realsize.ts), or null on the sheet
+  let real: { px: number; x: number; y: number } | null = null
+  const viewChanged = () => fig.dispatchEvent(new Event('view-change'))
   let width = 1
   let height = 1
   let turning = false
@@ -426,7 +430,13 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
 
   /** Sets the camera's box. Flat views fit the part inside the sheet's margins; the axonometric fits it turning. */
   function frameCamera() {
-    if (view === 'axo' || view === 'free') {
+    if (real) {
+      const pxPerUnit = real.px * 1000
+      cam.left = -(width / 2 + real.x) / pxPerUnit
+      cam.right = (width / 2 - real.x) / pxPerUnit
+      cam.top = (height / 2 + real.y) / pxPerUnit
+      cam.bottom = -(height / 2 - real.y) / pxPerUnit
+    } else if (view === 'axo' || view === 'free') {
       // room for the labels at each side, unless it would leave the model less than half the width (a phone,
       // where the labels don't show)
       const side = labels.length ? labelRoom() / width : 0
@@ -470,6 +480,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-view]')) {
       b.setAttribute('aria-pressed', String(b.dataset.view === v))
     }
+    viewChanged()
   }
 
   function setTurning(on: boolean) {
@@ -516,6 +527,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     view = 'free'
     for (const b of fig.querySelectorAll<HTMLButtonElement>('[data-view]')) b.setAttribute('aria-pressed', 'false')
     frameCamera()
+    viewChanged()
   }
 
   function requestDraw() {
@@ -695,7 +707,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function findLabels() {
     anchors = []
     // while the cursor or a tap names one part, that name is the only one, so the eye goes to it
-    if (!labels.length || named || !showLabels(look, turning || dragging || settling)) return
+    if (!labels.length || named || real || !showLabels(look, turning || dragging || settling)) return
     scene.overrideMaterial = facing
     renderer.setRenderTarget(idTarget)
     renderer.setClearColor(0x8080ff, 0)
@@ -870,7 +882,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     const ys = corners.map((c) => c[1])
     const [sx0, sx1, sy0, sy1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
     const [across, up] = viewExtents(view, size)
-    const block = scaleBarBlock(pxPerMm, sx1 - sx0)
+    const block = scaleBarBlock(pxPerMm, Math.min(sx1 - sx0, width - 48)) // a model bigger than the window, at its real size
     const bw = block * pxPerMm
     const x0 = 24
     const y0 = height - 34
@@ -1023,11 +1035,60 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     requestDraw()
   })
   new ResizeObserver(() => resize()).observe(stage)
+  // the model as it stood on the sheet, to go back to when its real size is closed
+  let onSheet: { view: View | 'free'; at: THREE.Vector3; layer: number; turning: boolean } | null = null
+  fig.addEventListener('real-size-open', () => {
+    onSheet = { view, at: cam.position.clone(), layer, turning }
+  })
+  fig.addEventListener('real-size-close', () => {
+    real = null
+    if (!onSheet) return
+    const was = onSheet
+    onSheet = null
+    setView(was.view === 'free' ? 'axo' : was.view)
+    if (layer !== was.layer) setLayer(was.layer)
+    if (was.view === 'axo' || was.view === 'free') {
+      cam.position.copy(was.at)
+      cam.lookAt(centre)
+      if (was.view === 'free') leaveDrawnView()
+    }
+    setTurning(was.turning && !reduceMotion.matches)
+  })
+  fig.addEventListener('real-size', (e) => {
+    real = (e as CustomEvent<typeof real>).detail
+    if (ready) frameCamera()
+  })
   // Turning stops while the viewer is scrolled out of sight, and picks up where it was.
   new IntersectionObserver((seen) => {
     visible = seen.some((s) => s.isIntersecting)
     if (visible) requestDraw()
   }).observe(fig)
+
+  /** The size in the title block opens the model at that size (src/client/realsize.ts, its own file). */
+  function offerRealSize() {
+    const cell = fig.querySelector<HTMLElement>('.model-size')
+    if (!cell || cell.querySelector('button')) return
+    const words = cell.textContent ?? ''
+    const wrap = document.createElement('span')
+    wrap.className = 'has-tip'
+    const button = document.createElement('button')
+    button.type = 'button'
+    button.className = 'model-real'
+    button.textContent = words
+    button.setAttribute('aria-label', `${words}. See it at its real size`)
+    const tip = document.createElement('span')
+    tip.className = 'tip'
+    tip.setAttribute('role', 'tooltip')
+    tip.textContent = 'See it at its real size, with a bank card'
+    wrap.append(button, tip)
+    cell.replaceChildren(wrap)
+    button.addEventListener('click', (e) => {
+      if (e.detail) button.blur() // no tooltip left up
+      import('../client/realsize').then((m) => m.openRealSize(fig)).catch(() => {
+        tip.textContent = told.textContent = 'This didn’t load. Reload the page to try again.'
+      })
+    })
+  }
 
   readColours()
   resize()
@@ -1132,6 +1193,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
         labelWidth = -1
         frameCamera()
       })
+      offerRealSize()
       fig.dataset.ready = 'true'
     },
     undefined,

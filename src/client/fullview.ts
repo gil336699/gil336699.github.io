@@ -7,10 +7,12 @@
 // is how people close a picture, and it left the page). This is the
 // way in for a keyboard and a screen reader, so the detail callout is never the only way to see a detail.
 
+import { reopen, setUpSteps, stepNow } from './steps'
+
 let dialog: HTMLDialogElement | null = null
 /** The history step the open picture stands on. */
 const STEP = 'fullView'
-const onStep = () => !!(history.state as Record<string, unknown> | null)?.[STEP]
+const onStep = () => stepNow() === STEP
 
 function build(): HTMLDialogElement {
   const d = document.createElement('dialog')
@@ -91,13 +93,10 @@ function build(): HTMLDialogElement {
 }
 
 export function setUpFullView(): void {
-  let reopen: (() => void) | null = null
-  // a reload keeps the step but not the open picture, so the step is taken back too: left there, it was one press of
-  // Back that seemed to do nothing (QA, 30 Dec 2026)
-  if (onStep()) history.back()
+  setUpSteps()
   addEventListener('popstate', () => {
     if (!onStep()) dialog?.close()
-    else if (!dialog?.open) reopen?.() // Forward again
+    else if (!dialog?.open) reopen.fullView?.() // Forward again
   })
   for (const link of document.querySelectorAll<HTMLAnchorElement>('a.full-button')) {
     const img = link.closest('figure')?.querySelector<HTMLImageElement>('.plate > img, .post-pic > img')
@@ -108,7 +107,7 @@ export function setUpFullView(): void {
       e.preventDefault()
       show()
       history.pushState({ [STEP]: true }, '')
-      reopen = show
+      reopen.fullView = show
     })
     const show = () => {
       dialog ??= build()

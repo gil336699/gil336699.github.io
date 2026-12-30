@@ -1,0 +1,63 @@
+/* A 3D model at its real size (src/client/realsize.ts), fetched with it. The bar is the full-size view's. */
+.real-size {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--paper); color: var(--ink);
+}
+.real-size[open] { display: grid; grid-template: auto minmax(0, 1fr) / minmax(0, 1fr); }
+.real-size::backdrop { background: var(--paper); }
+.real-size [hidden], .real-size.is-setting .rs-again { display: none; }
+
+/* setting it: the words, the outline to match (only its width counts, so a low window may cut its foot), the slider,
+   all on one left edge */
+.rs-set { display: flex; flex-direction: column; min-height: 0; width: min(100%, 46rem); padding: 0 10px; margin-inline: auto; }
+.rs-set > * { flex: none; }
+.rs-say { padding: var(--space-s) 0 var(--space-xs); max-width: 38em; text-wrap: pretty; }
+.rs-say b { display: block; }
+.rs-set > .rs-room { flex: 0 1 auto; min-height: 0; overflow: hidden; margin: 0 -4px; padding: 4px 4px 0; }
+.rs-card { position: relative; border: var(--rule) solid var(--ink); }
+.rs-card::before { /* the corner to start from */
+  content: ''; position: absolute; left: -2px; top: -2px; width: 28px; height: 28px; border-radius: inherit; border-top-right-radius: 0; border-bottom-left-radius: 0;
+  border: solid var(--red); border-width: 3px 0 0 3px;
+}
+.rs-dial { display: flex; align-items: stretch; gap: var(--space-2xs); padding: var(--space-xs) 0 0; background: var(--paper); }
+.rs-dial input { flex: 1; min-width: 0; min-height: var(--target); margin: 0; accent-color: var(--red); cursor: ew-resize; }
+.rs-dial button {
+  font: var(--step-ui) var(--sans); min-width: var(--target); min-height: var(--target); padding: 0 var(--space-xs);
+  color: var(--ink); background: var(--paper); border: var(--rule) solid var(--line); border-radius: 0; cursor: pointer;
+}
+.rs-dial .rs-fits { background: var(--ink); color: var(--paper); white-space: nowrap; }
+.rs-dial .rs-fits:disabled { background: var(--paper); color: var(--ink-2); border-color: var(--hair); cursor: default; }
+.rs-note { padding: var(--space-xs) 0 var(--space-s); font: var(--step--1)/1.45 var(--mono); color: var(--ink-2); max-width: 62em; text-wrap: pretty; }
+@media (max-height: 30rem) { .rs-say { padding-block: var(--space-2xs) 0; max-width: none; } .rs-say b { display: inline; } .rs-note { padding-block: var(--space-2xs); } }
+
+/* the bench: the figure fills the window, its title block at the foot */
+.rs-bench-room { min-height: 0; }
+.real-size .model { height: 100%; margin: 0; display: grid; grid-template: minmax(0, 1fr) auto / minmax(0, 1fr); }
+.real-size .model-stage { aspect-ratio: auto; border: 0; min-height: 0; }
+.real-size .model-tb { border-width: var(--rule) 0 0; }
+.real-size :is(.model-hint, .model-key) { display: none; }
+/* a phone: the views alone, so the model keeps the height; on its side, not even the size */
+@media (max-width: 40rem), (max-height: 30rem) { .real-size .model .model-controls > .seg { display: none; } }
+@media (max-height: 30rem) {
+  .real-size .model .model-tb > :is(.model-k, .model-size) { display: none; }
+  .real-size .model .model-controls { border: 0; }
+}
+.real-size .is-measuring .model-marks:not(.rs-over) :is(.dim-line, .dim-tick, .dim-ext, .dim-text) { visibility: hidden; }
+.real-size .model-real { text-decoration: none; pointer-events: none; }
+/* on the paper's own colour, over a model that fills the window */
+.rs-hint { position: absolute; left: 0; top: 0; padding: 6px var(--space-xs); max-width: 100%; background: var(--paper); font: var(--step--1) var(--mono); color: var(--ink-2); pointer-events: none; }
+.model-stage.is-clay .rs-hint { background: var(--mat); }
+.rs-outline { fill: none; stroke: var(--ink-2); stroke-width: 0.75px; stroke-dasharray: 5 4; }
+.model-marks .rs-yours { fill: var(--ink-2); }
+.rs-bench { position: absolute; inset: 0; touch-action: none; cursor: crosshair; outline-offset: -4px; }
+.rs-bench.is-off { visibility: hidden; }
+.rs-over .rs-jaw { stroke: var(--red); stroke-width: var(--rule-heavy); }
+.rs-over .rs-jaw-halo { stroke: var(--paper); stroke-width: 5px; }
+.model-stage.is-clay .rs-over .rs-jaw-halo { stroke: var(--mat); }
+.model-marks .rs-reading { font: 600 var(--step-1) var(--mono); fill: var(--red); paint-order: stroke; stroke: var(--paper); stroke-width: 6px; stroke-linejoin: round; }
+.model-stage.is-clay .model-marks .rs-reading { stroke: var(--mat); }
+.rs-knob { position: absolute; left: calc(var(--target) / -2); top: calc(var(--target) / -2); width: var(--target); height: var(--target); display: grid; place-items: center; cursor: grab; }
+/* before the first measuring the jaws are there for the keyboard alone */
+.is-unused .rs-knob { opacity: 0; pointer-events: none; }
+.rs-knob::before { content: ''; width: 9px; height: 9px; border-radius: 50%; background: var(--red); }
+@media print { .real-size { display: none; } }

@@ -381,6 +381,11 @@ export function packFaults(p: Packed, width: number): { closest: number; outside
   return { closest, outside }
 }
 
+/** Whether names this wide fit side by side in the frame at all: with a reader's larger text they may not. */
+export function namesFit(widths: readonly number[], frame: number, pad = 8, gap = 12): boolean {
+  return widths.reduce((sum, w) => sum + w, 0) + gap * Math.max(widths.length - 1, 0) + 2 * pad <= frame
+}
+
 /**
  * Where the series' names stand in a row, as centres: each over its plates, moved only as far as it must to stay `pad`
  * px inside the frame and `gap` px from the next name. `xs` run left to right. (QA, 30 Dec 2026: from 900 to 1,120 px

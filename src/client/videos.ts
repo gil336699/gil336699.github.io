@@ -4,7 +4,7 @@
 // drag or the arrow keys on the bar hold the video at that moment. With reduced motion a video waits for Play; with
 // Save-Data it loads only after a button that gives its size. Without this script the browser's own controls show.
 import { megabytes } from '../viewer/drawing'
-import { secondsLine, stepTime, timeAt, videoPlan } from '../lib/videobar'
+import { gaveUp, holdAt, secondsLine, stepTime, timeAt, videoPlan } from '../lib/videobar'
 
 type Plan = ReturnType<typeof videoPlan>
 
@@ -40,16 +40,20 @@ function wire(fig: HTMLElement, plan: Plan) {
   }
   const play = () => {
     if (load) load.hidden = true
-    video.play().catch(() => {
-      // blocked, as in iOS Low Power Mode: the poster stays, and Play still works
+    if (video.error) video.load() // the file didn't arrive the last time: ask for it again
+    video.play().catch((e: unknown) => {
+      // blocked, as in iOS Low Power Mode, or no file: the poster stays, and Play still works. Scrolling away before
+      // it has started breaks off the same promise, and that video still plays when it comes back (QA, 2 Jan 2027)
+      if (!gaveUp(e)) return
       wanted = false
+      video.pause() // Safari counts a video with no file as playing
       label()
     })
   }
   const hold = (t: number) => {
     wanted = false
     video.pause()
-    video.currentTime = t
+    video.currentTime = holdAt(t, seconds)
     show(t)
     tell()
   }
@@ -63,6 +67,12 @@ function wire(fig: HTMLElement, plan: Plan) {
     show(video.currentTime)
     tell()
   })
+  const length = fig.querySelector<HTMLElement>('.video-len')
+  const loop = length?.textContent ?? ''
+  if (length) {
+    video.addEventListener('error', () => { length.textContent = 'didn’t load' })
+    video.addEventListener('loadedmetadata', () => { length.textContent = loop })
+  }
   // requestAnimationFrame stops in a hidden tab or pane; the video's own clock still moves the playhead
   video.addEventListener('timeupdate', () => show(video.currentTime))
 

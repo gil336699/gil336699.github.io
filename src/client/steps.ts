@@ -24,3 +24,15 @@ export function setUpSteps(): void {
     if (orphan()) history.replaceState(null, '')
   })
 }
+
+/**
+ * Gives a closed view's button the focus again, without its tooltip, which would lie over the controls beside it
+ * (QA, 2 Jan 2027). The tooltip comes back once the focus has moved on.
+ */
+export function focusQuietly(button: HTMLElement | null): void {
+  const host = button?.closest('.has-tip')
+  if (!button || !host) return
+  host.classList.add('is-quiet')
+  button.focus({ preventScroll: true })
+  button.addEventListener('blur', () => host.classList.remove('is-quiet'), { once: true })
+}

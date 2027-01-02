@@ -9,7 +9,7 @@
 //   (src/client/cells.worker.ts), which fade while the plates move and come back round their new places. The
 //   lines' code (src/lib/cells.ts, with d3-delaunay) is its own file, fetched only on these pages.
 // The cards stay below for reading, the keyboard and screen readers, so the plates are skipped by both.
-import { eased, PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate, spreadNames } from '../lib/pack'
+import { eased, namesFit, PACK, packOptions, packPlates, type PackItem, type PackOptions, type Packed, type Plate, spreadNames } from '../lib/pack'
 import type { CellRequest } from './cells.worker'
 
 const HEAD = PACK.head
@@ -115,15 +115,23 @@ export function setUpPack() {
         const count = document.createElement('span')
         count.className = 'pack-count'
         count.textContent = `(${String(l.count)})`
-        el.append(no, ` ${n?.name ?? ''} `, count)
+        const name = document.createElement('span')
+        name.textContent = ` ${n?.name ?? ''} `
+        el.append(no, name, count)
         return el
       }),
     )
     // a name can be wider than its plates: keep each inside the frame and off the next one in its row
     const els = [...labels.children] as HTMLElement[]
+    const rows = [...new Set(p.labels.map((l) => l.y))].map((y) => p.labels.flatMap((l, i) => (l.y === y ? [i] : [])).sort((a, b) => p.labels[a]!.x - p.labels[b]!.x))
+    // with large text they may not fit at all: then the counts go, and then the names, which the legend above the
+    // plates gives beside the same numbers (QA, 2 Jan 2027: the page ran sideways)
+    for (const spare of ['.pack-count', 'span:not(.no)']) {
+      if (rows.every((row) => namesFit(row.map((i) => els[i]!.offsetWidth), o.width))) break
+      for (const el of els) for (const part of el.querySelectorAll(spare)) part.remove()
+    }
     const wide = els.map((el) => el.offsetWidth)
-    for (const y of new Set(p.labels.map((l) => l.y))) {
-      const row = p.labels.flatMap((l, i) => (l.y === y ? [i] : [])).sort((a, b) => p.labels[a]!.x - p.labels[b]!.x)
+    for (const row of rows) {
       const xs = spreadNames(row.map((i) => p.labels[i]!.x), row.map((i) => wide[i]!), o.width)
       row.forEach((i, k) => { els[i]!.style.left = `${String(xs[k])}px` })
     }

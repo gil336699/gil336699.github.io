@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { stepTime, timeAt, timeBlocks, videoPlan } from './videobar'
+import { gaveUp, holdAt, stepTime, timeAt, timeBlocks, videoPlan } from './videobar'
 
 describe('the time bar', () => {
   it('has one block a second, filled and open in turn, with a short last block', () => {
@@ -37,6 +37,16 @@ describe('the time bar', () => {
 })
 
 describe('how a video starts', () => {
+  it('still wants to play after a pause broke off its start, and not after the browser refused', () => {
+    expect(gaveUp(new DOMException('interrupted by a call to pause()', 'AbortError'))).toBe(false)
+    expect(gaveUp(new DOMException('no gesture', 'NotAllowedError'))).toBe(true)
+    expect(gaveUp(new DOMException('no source', 'NotSupportedError'))).toBe(true)
+  })
+  it('holds the end a moment before it, so a loop does not start over', () => {
+    expect(holdAt(13.2, 13.2)).toBeCloseTo(13.15, 6)
+    expect(holdAt(6, 13.2)).toBe(6)
+    expect(holdAt(0, 0.02)).toBe(0)
+  })
   it('plays by itself on screen, waits for Play with reduced motion, and waits for a button with Save-Data', () => {
     expect(videoPlan({ saveData: false, reducedMotion: false })).toEqual({ load: 'in-view', autoplay: true })
     expect(videoPlan({ saveData: false, reducedMotion: true })).toEqual({ load: 'in-view', autoplay: false })

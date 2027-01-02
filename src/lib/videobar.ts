@@ -26,6 +26,17 @@ export function timeAt(fraction: number, seconds: number): number {
   return Math.min(Math.max(fraction, 0), 1) * seconds
 }
 
+/** The moment the picture is held at: just before the end, because a looping video sent to its very end goes back to
+ *  its start in Safari (QA, 2 Jan 2027). */
+export function holdAt(t: number, seconds: number): number {
+  return Math.min(t, Math.max(seconds - 0.05, 0))
+}
+
+/** Whether a failed play() means the video won't play: not when a pause, such as scrolling away, broke it off. */
+export function gaveUp(error: unknown): boolean {
+  return !(error instanceof Error && error.name === 'AbortError')
+}
+
 /** Arrow keys step half a second (2 s with Shift), Page Up and Down 2 s, Home and End go to the ends. */
 export function stepTime(now: number, key: string, seconds: number, shift = false): number | undefined {
   const step = shift ? 2 : 0.5

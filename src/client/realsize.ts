@@ -6,7 +6,7 @@
 // or Back leaves, and the figure is as it was. Its own file and stylesheet, fetched on the first press.
 import '../styles/realsize.css'
 import { mm, viewExtents, type SizeMm, type View } from '../viewer/drawing'
-import { reopen, stepNow } from './steps'
+import { focusQuietly, reopen, stepNow } from './steps'
 import { between, CARD, cardLies, cardWidth, firstOutline, firstJaws, jaw, keep, kept, mostPx, onCard, onTheWay, PX_RANGE, slide, type Point } from '../lib/realsize'
 
 const KEY = 'gil-real-size'
@@ -386,7 +386,7 @@ function show(fig: HTMLElement): void {
     fig.dispatchEvent(new Event('real-size-close')) // the viewer has the model stand as it did
     d.remove()
     document.documentElement.classList.remove('fv-open')
-    fig.querySelector<HTMLElement>('.model-real')?.focus({ preventScroll: true })
+    focusQuietly(fig.querySelector<HTMLElement>('.model-real'))
     if (onStep()) history.back()
   })
 }

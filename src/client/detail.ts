@@ -52,10 +52,15 @@ export function setUpDetails(): void {
   let on = detailsOn(stored, location.hash)
   let hushed = false // Esc put the live detail away until the pointer comes back
 
-  const read = pinsFromHash(location.hash)
-  pictures.forEach((picture, i) => {
-    picture.pins = letterPins(read.filter((p) => p.picture === i))
-  })
+  /** Takes the pins from the address. */
+  function readPins() {
+    const read = pinsFromHash(location.hash)
+    pictures.forEach((picture, i) => {
+      picture.pins = letterPins(read.filter((p) => p.picture === i))
+    })
+  }
+  const showPinned = () => pictures.find((p) => p.pins.length)?.plate.scrollIntoView({ block: 'center' })
+  readPins()
 
   function share() {
     const pins: Pin[] = pictures.flatMap((p, i) => p.pins.map((q) => ({ picture: i, ...q })))
@@ -260,5 +265,15 @@ export function setUpDetails(): void {
     share()
   })
 
-  if (pictures.some((p) => p.pins.length)) pictures.find((p) => p.pins.length)?.plate.scrollIntoView({ block: 'center' })
+  // a shared link opened while its sheet is already on the screen changes only the address
+  // (QA, 2 Jan 2027); Back from it takes the address's pins away again
+  addEventListener('hashchange', () => {
+    const some = pinsFromHash(location.hash).length > 0
+    if (!some && location.hash) return // another place on the page: the pins stay
+    if (some) on = true
+    readPins()
+    for (const p of pictures) draw(p)
+    showPinned()
+  })
+  showPinned()
 }

@@ -864,6 +864,7 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
   function drawMarks() {
     marks!.replaceChildren()
     if (view === 'axo' || view === 'free') {
+      stage!.classList.remove('is-under-hint')
       // the field's ring, a thin dashed circle round the cursor
       if (fieldWorks()) mark('circle', { class: 'field-ring', cx: field.x, cy: field.y, r: FIELD.share * Math.min(width, height) })
       drawLabels(0)
@@ -899,9 +900,15 @@ export function startViewer(fig: HTMLElement, turnAtStart: boolean): void {
     mark('line', { class: 'dim-line', x1: sx0 - 8, y1: dy, x2: sx1 + 8, y2: dy })
     tick(sx0, dy)
     tick(sx1, dy)
-    mark('text', { class: 'dim-text', x: (sx0 + sx1) / 2, y: dy - 6, 'text-anchor': 'middle' }, mm(across))
+    const wide = mark('text', { class: 'dim-text', x: (sx0 + sx1) / 2, y: dy - 6, 'text-anchor': 'middle' }, mm(across))
+    // a value wider than what it measures goes under its line, clear of the lines down from the part: at its real size
+    // the mouse brain's 10.3 mm was struck through by them (QA, 2 Jan 2027)
+    if (wide.getComputedTextLength() + 12 > sx1 - sx0) wide.setAttribute('y', String(dy + 22))
 
     const dx = sx1 + 28
+    // a flat view fills the height, so the hint steps aside where it would run into the drawing (QA, 2 Jan 2027)
+    const room = hintRoom()
+    stage!.classList.toggle('is-under-hint', dx + 12 > width - room.width && sy0 - 8 < room.height)
     mark('line', { class: 'dim-ext', x1: sx1 + 6, y1: sy0, x2: dx + 6, y2: sy0 })
     mark('line', { class: 'dim-ext', x1: sx1 + 6, y1: sy1, x2: dx + 6, y2: sy1 })
     mark('line', { class: 'dim-line', x1: dx, y1: sy0 - 8, x2: dx, y2: sy1 + 8 })

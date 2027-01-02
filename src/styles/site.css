@@ -306,7 +306,7 @@ html.kp-over .kp-corner { opacity: 0; visibility: hidden; transition: opacity 0.
   }
 }
 .has-tip:has(:focus-visible) .tip { transition-delay: 0ms; }
-html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
+.has-tip.is-quiet .tip, html.tips-off .tip { opacity: 0 !important; visibility: hidden !important; transition: none !important; }
 
 /* ---------- hero ---------- */
 .hero {
@@ -447,6 +447,8 @@ html.fv-open { overflow: hidden; }
   font-family: inherit; font-size: var(--step-ui); color: var(--ink); background: var(--paper); border: 0; border-left: var(--rule) solid var(--line);
   border-radius: 0; padding: 0 var(--space-s); min-height: var(--target); cursor: pointer;
 }
+/* with large text on a small phone the buttons need the whole bar (QA, 2 Jan 2027: Close was cut off) */
+@media (max-width: 14rem) { .fv-title { display: none; } .fv-bar button { flex: 1 1 auto; padding: 0 var(--space-2xs); } }
 .fv-bar .seg { display: flex; }
 .fv-bar button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
 .fv-bar button:disabled { color: var(--ink-2); cursor: default; }
@@ -723,7 +725,8 @@ html.fv-open { overflow: hidden; }
 .model-canvas:focus-visible { outline-offset: -3px; }
 .model-marks { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
 .model-marks text { font-family: var(--mono); font-size: var(--step-note); fill: var(--ink); }
-.model-marks .dim-text { font-size: var(--step--1); fill: var(--red); }
+.model-marks .dim-text { font-size: var(--step--1); fill: var(--red); paint-order: stroke; stroke: var(--paper); stroke-width: 4px; stroke-linejoin: round; }
+.model-stage.is-clay .model-marks .dim-text { stroke: var(--mat); }
 .model-marks .dim-line { stroke: var(--red); stroke-width: var(--rule); }
 .model-marks .dim-tick { stroke: var(--red); stroke-width: var(--rule-heavy); }
 .model-marks .dim-ext { stroke: var(--red); stroke-width: 0.75px; }
@@ -766,6 +769,7 @@ html.fv-open { overflow: hidden; }
 }
 .model-hint { position: absolute; right: var(--space-xs); left: var(--space-xs); text-align: right; top: var(--space-2xs); font: var(--step--1) var(--mono); color: var(--ink-2); pointer-events: none; }
 .model-hint { text-shadow: 0 0 2px var(--paper), 0 0 2px var(--paper), 0 0 3px var(--paper), 0 0 4px var(--paper); } /* readable where the model runs under it */
+.model-stage.is-under-hint .model-hint { visibility: hidden; }
 .model-stage.is-clay .model-hint { text-shadow: 0 0 2px var(--mat), 0 0 2px var(--mat), 0 0 3px var(--mat), 0 0 4px var(--mat); }
 .model-tb { display: flex; flex-wrap: wrap; border: var(--rule) solid var(--line); border-top: 0; font-size: var(--step-ui); }
 .model-tb > * { padding: var(--space-2xs) var(--space-xs); min-height: var(--target); display: flex; align-items: center; }
@@ -906,6 +910,9 @@ table.rev td a:hover { text-decoration: underline; }
 table.rev.contact th { border: 0; border-bottom: var(--rule) solid var(--hair); width: 9rem; font-size: var(--step--1); padding: var(--space-s) var(--space-xs); }
 table.rev.contact td a { text-decoration: underline; overflow-wrap: break-word; display: inline-flex; align-items: center; min-height: var(--target); }
 table.rev.contact td { min-width: 0; }
+/* with very large text on a small phone a long address or status breaks anywhere, rather than push the page sideways
+   (QA, 2 Jan 2027) */
+@media (max-width: 14rem) { table.rev.contact td a, .tag .status { overflow-wrap: anywhere; } }
 .empty { color: var(--ink-2); padding-bottom: var(--space-2xl); }
 
 .pager { display: flex; justify-content: space-between; gap: var(--gutter); border-top: var(--rule) solid var(--line); padding: var(--space-m) 0 var(--space-xl); }
@@ -1133,7 +1140,7 @@ html:not(.js) .tb-zones .scale-bar { display: none; }
   .tb-foot > div:first-child { border-top: 0; }
   .tb-foot > div:nth-child(odd):not(:first-child) { border-left: var(--rule) solid var(--line); padding-left: var(--gutter); }
   .tb-foot > div:last-child:nth-child(even) { grid-column: 1 / -1; }
-  .keyplan .tip { right: auto; left: 0; }
+  .keyplan .tip { right: auto; left: 0; max-width: min(30ch, 68vw); }
   .stamp { float: none; margin: 0 0 var(--space-s); }
 }
 

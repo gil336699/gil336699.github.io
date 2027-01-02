@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { eased, heightAt, heightTable, PACK, packFaults, packOptions, packPlates, plateRadius, RESERVE_SCRIPT, spreadNames, tableWidths, type PackItem, type PackOptions } from './pack'
+import { eased, heightAt, heightTable, namesFit, PACK, packFaults, packOptions, packPlates, plateRadius, RESERVE_SCRIPT, spreadNames, tableWidths, type PackItem, type PackOptions } from './pack'
 
 // the site's sheets on 10 Dec 2026: 20 medical, 8 design and 9 fun projects
 const items: PackItem[] = [
@@ -312,4 +312,10 @@ describe('the series names stay in the frame and off each other (QA, 30 Dec 2026
   })
   it('brings a name in from the left edge too', () => inside(spreadNames([20, 100], [120, 80], 400), [120, 80], 400))
   it('leaves names with room where they are', () => expect(spreadNames([200, 600], [100, 100], 900)).toEqual([200, 600]))
+  it('knows when names are too wide for the frame, as with a reader’s larger text', () => {
+    expect(namesFit([140, 131, 180, 164], 761)).toBe(true)
+    expect(namesFit([280, 262, 360, 328], 761)).toBe(false)
+    expect(namesFit([100, 100], 228)).toBe(true) // 200, one gap of 12 and a margin of 8 each side
+    expect(namesFit([100, 100], 227)).toBe(false)
+  })
 })

@@ -1,9 +1,10 @@
-// The history steps a view over the window stands on: the full-size picture and a model at its real size each add one,
-// so Back closes them. A step outlives its page: after a reload, or on Forward later, it can be a step nobody here
-// opened, one press of Back that seems to do nothing. A page that loads on such a step goes back over it; one met on
-// the way forward becomes the page itself, for going back there would hold Forward in place for good (QA, 30 Dec 2026).
-export type Step = 'fullView' | 'realSize'
-const NAMES: readonly Step[] = ['fullView', 'realSize']
+// The history steps a view over the window stands on: the full-size picture, a model at its real size and Where you look
+// each add one, so Back closes them. A step outlives its page: after a reload, or on Forward later, it can be a
+// step nobody here opened, one press of Back that seems to do nothing. A page that loads on such a step goes back over
+// it; one met on the way forward becomes the page itself, for going back there would hold Forward in place for good
+// (QA, 30 Dec 2026).
+export type Step = 'fullView' | 'realSize' | 'looked'
+const NAMES: readonly Step[] = ['fullView', 'realSize', 'looked']
 
 /** How to open each view again when Forward comes back to its step; a view sets it when it first opens on this page. */
 export const reopen: Partial<Record<Step, () => void>> = {}

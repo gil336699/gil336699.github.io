@@ -1,0 +1,45 @@
+/* Where you look (src/client/looked.ts), fetched with it. The bar is the full-size view's. */
+.looked {
+  width: 100vw; height: 100dvh; max-width: none; max-height: none; margin: 0; padding: 0; border: 0;
+  background: var(--paper); color: var(--ink);
+}
+.looked[open] { display: grid; grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr); }
+.looked::backdrop { background: var(--paper); }
+.looked [hidden] { display: none; }
+.looked .lk-done { background: var(--ink); color: var(--paper); white-space: nowrap; }
+/* the room stays when the words get shorter, so the picture doesn't move */
+.lk-say { margin: 0; padding: var(--space-2xs) var(--space-xs); min-height: calc(1lh + 2 * var(--space-2xs)); font-size: var(--step-ui); text-wrap: pretty; }
+@media (max-width: 24rem) { .looked .fv-title { display: none; } .looked .lk-done { flex: 1; white-space: normal; } }
+@media (max-width: 60rem) { .lk-say { min-height: calc(2lh + 2 * var(--space-2xs)); } }
+@media (max-width: 40rem) { .lk-say { min-height: calc(3lh + 2 * var(--space-2xs)); } }
+@media (max-height: 30rem) { .lk-say { font-size: var(--step--1); } }
+.lk-stage {
+  min-height: 0; display: grid; place-items: center; overflow: hidden; border-top: var(--rule) solid var(--line);
+  background: var(--mat); outline-offset: -4px; cursor: crosshair; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
+}
+.lk-stage.mat-black { background: var(--mat-black); }
+.lk-pic { position: relative; }
+.lk-soft, .lk-seen { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* soft enough that lettering can't be read, and the whole still can */
+.lk-soft { filter: blur(var(--soft)); clip-path: inset(0); transition: filter 0.6s, opacity 0.6s; }
+.is-missed .lk-soft { opacity: 0.35; }
+.is-all .lk-soft { opacity: 1; filter: none; }
+.lk-spot {
+  position: absolute; left: 0; top: 0; width: calc(3.2 * var(--r)); height: calc(3.2 * var(--r)); pointer-events: none; will-change: translate;
+  background-color: var(--mat); background-repeat: no-repeat;
+  -webkit-mask-image: radial-gradient(closest-side, #000 58%, transparent); mask-image: radial-gradient(closest-side, #000 58%, transparent);
+}
+.mat-black .lk-spot { background-color: var(--mat-black); }
+/* a place passed by, marked as a sheet's details are: a red ring and its letter */
+.lk-place { position: absolute; left: 0; top: 0; width: calc(2 * var(--r)); height: calc(2 * var(--r)); border: 1.5px solid var(--mat-red); border-radius: 50%; box-sizing: border-box; pointer-events: none; box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.85), inset 0 0 0 1.5px rgb(255 255 255 / 0.85); /* so it shows on black too */ }
+.lk-place button {
+  position: absolute; translate: -50% -50%; width: var(--target); height: var(--target); padding: 0; border: 0; background: none;
+  display: grid; place-items: center; font: var(--step--1) var(--mono); color: var(--mat-red); cursor: crosshair; pointer-events: auto;
+}
+.lk-place button::before { content: ''; position: absolute; z-index: -1; width: 22px; height: 22px; border-radius: 50%; background: var(--mat); border: 1.5px solid var(--mat-red); box-sizing: border-box; }
+.lk-place button { isolation: isolate; }
+.lk-place.is-found button { color: var(--mat); }
+.lk-place.is-found button::before { background: var(--mat-red); }
+.is-all .lk-place { display: none; }
+@media (prefers-reduced-motion: reduce) { .lk-soft { transition: none; } }
+@media print { .looked { display: none; } }

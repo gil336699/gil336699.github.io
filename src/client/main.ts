@@ -19,6 +19,7 @@ import { setUpCardVideos } from './cardvideos'
 import { setUpDetails } from './detail'
 import { setUpZoneCursor } from './zonecursor'
 import { setUpFullView } from './fullview'
+import { setUpLooked } from './offerlooked'
 import { setUpPack } from './pack'
 import { setUpTips } from './tips'
 import { setUpFlockControl } from './flockcontrol'
@@ -224,6 +225,7 @@ setUpVideos()
 setUpDetails()
 setUpCardVideos()
 setUpFullView()
+setUpLooked()
 setUpZoneCursor()
 setUpPack()
 setUpTips()

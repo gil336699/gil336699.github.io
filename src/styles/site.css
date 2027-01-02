@@ -776,10 +776,12 @@ html.fv-open { overflow: hidden; }
 .model-tb > * + * { border-left: var(--rule) solid var(--line); }
 .model-k { font: var(--step--1) var(--mono); color: var(--red); }
 .model-size { font: var(--step--1) var(--mono); }
-/* the size is also the way to see the model at that size (src/client/realsize.ts): the same words, dotted under */
-.model .model-real { font: var(--step--1) var(--mono); padding: 0; border: 0; background: none; min-height: 0; text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1px; position: relative; }
-.model .model-real::after { content: ''; position: absolute; inset: calc((1lh - var(--target)) / 2) -8px; }
-.model .model-real:hover { background: none; text-decoration-style: solid; }
+/* the size is also the way to see the model at that size (src/client/realsize.ts), and under a picture the way to see
+   where you look (src/client/looked.ts): the same words, dotted under */
+.plate-size .size-button { color: inherit; cursor: pointer; }
+.plate-size .size-button, .model .model-real { font: var(--step--1) var(--mono); padding: 0; border: 0; background: none; min-height: 0; text-decoration: underline dotted; text-underline-offset: 4px; text-decoration-thickness: 1px; position: relative; }
+.plate-size .size-button::after, .model .model-real::after { content: ''; position: absolute; inset: calc((1lh - var(--target)) / 2) -8px; }
+.plate-size .size-button:hover, .model .model-real:hover { background: none; text-decoration-style: solid; }
 .model-controls { margin-left: auto; flex-wrap: wrap; gap: var(--space-2xs) var(--space-xs); }
 /* with a script, the buttons' room is kept while the model loads; it opened up to 180 px once it had, and pushed the
    text down under a reader (QA, 26 Dec 2026). Without one there are no buttons and no room */

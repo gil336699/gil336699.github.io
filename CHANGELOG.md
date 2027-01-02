@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.31.0 2027-01-02
+
+New, a small experiment:
+
+- Where you look. Press the size in pixels under a picture, such as 2353 × 2400 px. The picture turns soft, with one clear spot that follows your mouse or finger, a bit like your own eye. Press Show where I looked, and the page keeps clear what you stopped on and marks up to three places you passed by.
+
+Fixed:
+
+- Videos: one that you scrolled past before it had started never played again. Now it plays when you come back.
+- Videos in Safari: holding the time bar at its end showed the start of the video.
+- Videos: one that can't be loaded now says so, and Play tries again.
+- Magnify: a shared link with pinned details now works when its sheet is already open.
+- Work: with large text in the browser's settings, the page no longer slides sideways.
+- 3D models: the hint no longer runs into the drawing in Plan, Front and Side, no line crosses a size at real size, and Esc leaves no tooltip over the buttons.
+- Full size: with very large text on a small phone, Close stays on the screen.
+
 ## 0.30.0 2026-12-30
 
 **A new idea to try: see it at its real size.** A screen never tells you how big a thing is. On the five sheets with a 3D model, press the size in the model's title block, such as "10.3 × 13.2 × 7.4 mm". Lay a bank card on the screen and slide until the outline is as wide as the card; now the page knows how big your screen is. The model then lies there as big as the real thing: a mouse's brain is a small spot on your card, and my own brain fills a laptop. Hold your hand or a pencil up to it. On a phone, two fingers are the calipers; with a mouse, drag to measure. Nothing sees the card but you: the page uses no camera and sends nothing. Esc, Close or Back leaves, and the sheet is as it was. If you never press the size, nothing changes.
